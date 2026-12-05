@@ -1,46 +1,69 @@
+import 'dart:math' as math;
+
 import 'base_de_datos.dart';
 
 const nombreNegocioPorDefecto = 'nailsCheck';
-// Valores que genera ColorScheme.fromSeed(Colors.pink) en modo claro:
-// fondo = surface, principal = la semilla y texto = onSurface.
-const colorFondoPorDefecto = 0xFFFFF8F7;
+// Fondos neutros de cada modo.
+const colorFondoClaro = 0xFFFAFAFA;
+const colorFondoOscuro = 0xFF121212;
+// Principal: la semilla Colors.pink del tema original.
 const colorPrincipalPorDefecto = 0xFFE91E63;
-const colorTextoPorDefecto = 0xFF22191A;
+// Texto: onSurface de ColorScheme.fromSeed(Colors.pink) en claro y en oscuro.
+const colorTextoClaroPorDefecto = 0xFF22191A;
+const colorTextoOscuroPorDefecto = 0xFFF0DEE0;
 const largoMaximoNombreNegocio = 40;
 
 const _claveNombre = 'nombre_negocio';
-const _claveFondo = 'color_fondo';
+const _claveModo = 'modo';
 const _clavePrincipal = 'color_principal';
-const _claveTexto = 'color_texto';
-// Clave de versiones anteriores: era el color principal. (La del secundario
-// 'color_secundario' se ignora.)
-const _clavePrimarioAntigua = 'color_primario';
+const _claveTextoClaro = 'color_texto_claro';
+const _claveTextoOscuro = 'color_texto_oscuro';
+// Claves de versiones anteriores.
+const _clavePrimarioAntigua = 'color_primario'; // era el principal
+const _claveTextoAntigua = 'color_texto'; // era el texto (modo claro)
+const _claveFondoAntigua = 'color_fondo'; // oscuro => modo oscuro
+const _claveSecundarioAntigua = 'color_secundario'; // se ignora
 
-// Nombre y colores del negocio. Los colores son enteros ARGB opacos.
+// Nombre, modo claro/oscuro y colores del negocio. Los colores son enteros
+// ARGB opacos.
 class AjustesNegocio {
   final String nombre;
-  final int colorFondo;
+  final bool oscuro;
   final int colorPrincipal;
-  final int colorTexto;
+  final int colorTextoClaro;
+  final int colorTextoOscuro;
 
   const AjustesNegocio({
     this.nombre = nombreNegocioPorDefecto,
-    this.colorFondo = colorFondoPorDefecto,
+    this.oscuro = false,
     this.colorPrincipal = colorPrincipalPorDefecto,
-    this.colorTexto = colorTextoPorDefecto,
+    this.colorTextoClaro = colorTextoClaroPorDefecto,
+    this.colorTextoOscuro = colorTextoOscuroPorDefecto,
   });
+
+  // Fondo neutro del modo actual.
+  int get colorFondo => oscuro ? colorFondoOscuro : colorFondoClaro;
+
+  // Texto del modo actual.
+  int get colorTexto => oscuro ? colorTextoOscuro : colorTextoClaro;
 
   @override
   bool operator ==(Object other) =>
       other is AjustesNegocio &&
       other.nombre == nombre &&
-      other.colorFondo == colorFondo &&
+      other.oscuro == oscuro &&
       other.colorPrincipal == colorPrincipal &&
-      other.colorTexto == colorTexto;
+      other.colorTextoClaro == colorTextoClaro &&
+      other.colorTextoOscuro == colorTextoOscuro;
 
   @override
-  int get hashCode =>
-      Object.hash(nombre, colorFondo, colorPrincipal, colorTexto);
+  int get hashCode => Object.hash(
+    nombre,
+    oscuro,
+    colorPrincipal,
+    colorTextoClaro,
+    colorTextoOscuro,
+  );
 }
 
 // Entero ARGB opaco -> "#RRGGBB" en mayúsculas.
@@ -55,17 +78,42 @@ int? hexAColor(String texto) {
   return 0xFF000000 | int.parse(t, radix: 16);
 }
 
-AjustesNegocio _desdeMapa(Map<String, String> m) => AjustesNegocio(
-  nombre: (m[_claveNombre]?.trim().isNotEmpty ?? false)
-      ? m[_claveNombre]!
-      : nombreNegocioPorDefecto,
-  colorFondo: hexAColor(m[_claveFondo] ?? '') ?? colorFondoPorDefecto,
-  colorPrincipal:
-      hexAColor(m[_clavePrincipal] ?? '') ??
-      hexAColor(m[_clavePrimarioAntigua] ?? '') ??
-      colorPrincipalPorDefecto,
-  colorTexto: hexAColor(m[_claveTexto] ?? '') ?? colorTextoPorDefecto,
-);
+double _luminancia(int argb) {
+  double canal(int v) {
+    final c = v / 255;
+    return c <= 0.03928
+        ? c / 12.92
+        : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+  }
+
+  return 0.2126 * canal((argb >> 16) & 0xFF) +
+      0.7152 * canal((argb >> 8) & 0xFF) +
+      0.0722 * canal(argb & 0xFF);
+}
+
+AjustesNegocio _desdeMapa(Map<String, String> m) {
+  final modo = m[_claveModo];
+  final fondoAntiguo = hexAColor(m[_claveFondoAntigua] ?? '');
+  final oscuro = modo != null
+      ? modo == 'oscuro'
+      : (fondoAntiguo != null && _luminancia(fondoAntiguo) < 0.4);
+  return AjustesNegocio(
+    nombre: (m[_claveNombre]?.trim().isNotEmpty ?? false)
+        ? m[_claveNombre]!
+        : nombreNegocioPorDefecto,
+    oscuro: oscuro,
+    colorPrincipal:
+        hexAColor(m[_clavePrincipal] ?? '') ??
+        hexAColor(m[_clavePrimarioAntigua] ?? '') ??
+        colorPrincipalPorDefecto,
+    colorTextoClaro:
+        hexAColor(m[_claveTextoClaro] ?? '') ??
+        hexAColor(m[_claveTextoAntigua] ?? '') ??
+        colorTextoClaroPorDefecto,
+    colorTextoOscuro:
+        hexAColor(m[_claveTextoOscuro] ?? '') ?? colorTextoOscuroPorDefecto,
+  );
+}
 
 Stream<AjustesNegocio> verAjustesNegocio(BaseDeDatos bd) => bd
     .select(bd.ajustes)
@@ -96,29 +144,39 @@ Future<void> guardarNombreNegocio(BaseDeDatos bd, String nombre) async {
   await _guardar(bd, _claveNombre, limpio);
 }
 
+Future<void> guardarModoOscuro(BaseDeDatos bd, bool oscuro) =>
+    _guardar(bd, _claveModo, oscuro ? 'oscuro' : 'claro');
+
 Future<void> guardarColores(
   BaseDeDatos bd, {
-  int? fondo,
   int? principal,
-  int? texto,
+  int? textoClaro,
+  int? textoOscuro,
 }) => bd.transaction(() async {
-  if (fondo != null) await _guardar(bd, _claveFondo, colorAHex(fondo));
   if (principal != null) {
     await _guardar(bd, _clavePrincipal, colorAHex(principal));
   }
-  if (texto != null) await _guardar(bd, _claveTexto, colorAHex(texto));
+  if (textoClaro != null) {
+    await _guardar(bd, _claveTextoClaro, colorAHex(textoClaro));
+  }
+  if (textoOscuro != null) {
+    await _guardar(bd, _claveTextoOscuro, colorAHex(textoOscuro));
+  }
 });
 
-// Borra los colores guardados (también las claves antiguas): vuelven a los
-// de por defecto.
+// Borra modo y colores guardados (también las claves antiguas): vuelven a los
+// de por defecto (modo claro).
 Future<void> restablecerApariencia(BaseDeDatos bd) =>
     (bd.delete(bd.ajustes)..where(
           (a) => a.clave.isIn([
-            _claveFondo,
+            _claveModo,
             _clavePrincipal,
-            _claveTexto,
+            _claveTextoClaro,
+            _claveTextoOscuro,
             _clavePrimarioAntigua,
-            'color_secundario',
+            _claveTextoAntigua,
+            _claveFondoAntigua,
+            _claveSecundarioAntigua,
           ]),
         ))
         .go();
@@ -127,7 +185,8 @@ Future<void> restablecerApariencia(BaseDeDatos bd) =>
 Future<void> restaurarAjustesNegocio(BaseDeDatos bd, AjustesNegocio a) =>
     bd.transaction(() async {
       await _guardar(bd, _claveNombre, a.nombre);
-      await _guardar(bd, _claveFondo, colorAHex(a.colorFondo));
+      await _guardar(bd, _claveModo, a.oscuro ? 'oscuro' : 'claro');
       await _guardar(bd, _clavePrincipal, colorAHex(a.colorPrincipal));
-      await _guardar(bd, _claveTexto, colorAHex(a.colorTexto));
+      await _guardar(bd, _claveTextoClaro, colorAHex(a.colorTextoClaro));
+      await _guardar(bd, _claveTextoOscuro, colorAHex(a.colorTextoOscuro));
     });

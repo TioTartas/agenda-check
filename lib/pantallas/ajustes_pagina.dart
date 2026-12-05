@@ -79,7 +79,9 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Restablecer colores?'),
-        content: const Text('Los colores volverán a los originales de la app.'),
+        content: const Text(
+          'El modo volverá a Claro y los colores a los originales de la app.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -174,12 +176,32 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                         children: [
                           Text('Colores', style: tema.textTheme.titleMedium),
                           const SizedBox(height: 4),
-                          _filaColor(
-                            'Color de fondo',
-                            a.colorFondo,
-                            (c) => guardarColores(widget.bd, fondo: c),
-                            _paletaFondo,
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              const Text('Modo'),
+                              const SizedBox(width: 16),
+                              SegmentedButton<bool>(
+                                segments: const [
+                                  ButtonSegment(
+                                    value: false,
+                                    label: Text('Claro'),
+                                    icon: Icon(Icons.light_mode),
+                                  ),
+                                  ButtonSegment(
+                                    value: true,
+                                    label: Text('Oscuro'),
+                                    icon: Icon(Icons.dark_mode),
+                                  ),
+                                ],
+                                selected: {a.oscuro},
+                                showSelectedIcon: false,
+                                onSelectionChanged: (s) =>
+                                    guardarModoOscuro(widget.bd, s.first),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 8),
                           _filaColor(
                             'Color principal',
                             a.colorPrincipal,
@@ -189,14 +211,18 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                           _filaColor(
                             'Color del texto',
                             a.colorTexto,
-                            (c) => guardarColores(widget.bd, texto: c),
+                            (c) => a.oscuro
+                                ? guardarColores(widget.bd, textoOscuro: c)
+                                : guardarColores(widget.bd, textoClaro: c),
                             _paletaTexto,
                           ),
                           if (contraste(
-                                Color(a.colorTexto),
-                                Color(a.colorFondo),
-                              ) <
-                              contrasteMinimo)
+                                    Color(a.colorTexto),
+                                    Color(a.colorFondo),
+                                  ) <
+                                  contrasteMinimo ||
+                              contraste(Color(a.colorTexto), colorTarjeta(a)) <
+                                  contrasteMinimo)
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Row(
@@ -496,21 +522,6 @@ class _DialogoColorState extends State<_DialogoColor> {
     );
   }
 }
-
-const _paletaFondo = <int>[
-  0xFFFFFFFF, // blanco
-  0xFFFFF8F7, // rosado muy claro (original)
-  0xFFFFF0F1, // rosa pálido
-  0xFFFFF3E0, // durazno
-  0xFFFFFDE7, // crema
-  0xFFF3E5F5, // lila pálido
-  0xFFE3F2FD, // azul pálido
-  0xFFE8F5E9, // verde pálido
-  0xFFF5F5F5, // gris claro
-  0xFFEEEEEE, // gris perla
-  0xFF303030, // gris oscuro
-  0xFF1E1E1E, // casi negro
-];
 
 const _paletaTexto = <int>[
   0xFF22191A, // casi negro rosado (original)

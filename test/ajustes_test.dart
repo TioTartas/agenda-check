@@ -15,6 +15,17 @@ Future<void> _fila(BaseDeDatos bd, String clave, String valor) => bd
       AjustesCompanion.insert(clave: clave, valor: valor),
     );
 
+String _respaldoConAjustes(Map<String, String> filas) => jsonEncode({
+  'app': 'nailsCheck',
+  'formato': 1,
+  'versionBaseDeDatos': 6,
+  'tablas': {
+    'ajustes': [
+      for (final e in filas.entries) {'clave': e.key, 'valor': e.value},
+    ],
+  },
+});
+
 void main() {
   late BaseDeDatos bd;
   setUp(() => bd = BaseDeDatos(NativeDatabase.memory()));
@@ -24,30 +35,38 @@ void main() {
     test('valores por defecto', () async {
       final a = await leerAjustesNegocio(bd);
       expect(a.nombre, 'nailsCheck');
-      expect(a.colorFondo, 0xFFFFF8F7);
+      expect(a.oscuro, false);
+      expect(a.colorFondo, 0xFFFAFAFA);
       expect(a.colorPrincipal, 0xFFE91E63);
+      expect(a.colorTextoClaro, 0xFF22191A);
+      expect(a.colorTextoOscuro, 0xFFF0DEE0);
       expect(a.colorTexto, 0xFF22191A);
       expect(await verAjustesNegocio(bd).first, a);
     });
 
-    test('guardar nombre (con trim) y colores', () async {
+    test('guardar nombre (con trim), modo y colores', () async {
       await guardarNombreNegocio(bd, '  Uñas Ana ');
+      await guardarModoOscuro(bd, true);
       await guardarColores(
         bd,
-        fondo: 0xFF112233,
         principal: 0xFFAABBCC,
-        texto: 0xFF010203,
+        textoClaro: 0xFF010203,
+        textoOscuro: 0xFFF1F2F3,
       );
       final a = await leerAjustesNegocio(bd);
       expect(a.nombre, 'Uñas Ana');
-      expect(a.colorFondo, 0xFF112233);
+      expect(a.oscuro, true);
+      expect(a.colorFondo, 0xFF121212);
+      expect(a.colorTexto, 0xFFF1F2F3);
+      expect(a.colorTextoClaro, 0xFF010203);
       expect(a.colorPrincipal, 0xFFAABBCC);
-      expect(a.colorTexto, 0xFF010203);
+      await guardarModoOscuro(bd, false);
+      expect((await leerAjustesNegocio(bd)).colorTexto, 0xFF010203);
       // Guardar solo uno no toca los otros.
-      await guardarColores(bd, fondo: 0xFF000000);
+      await guardarColores(bd, principal: 0xFF000000);
       final b = await leerAjustesNegocio(bd);
-      expect(b.colorPrincipal, 0xFFAABBCC);
-      expect(b.colorTexto, 0xFF010203);
+      expect(b.colorTextoClaro, 0xFF010203);
+      expect(b.colorTextoOscuro, 0xFFF1F2F3);
     });
 
     test('el stream emite los cambios', () async {
@@ -72,35 +91,77 @@ void main() {
     });
 
     test(
-      'restablecer apariencia borra los 3 colores y conserva el nombre',
+      'restablecer deja modo claro y colores por defecto, conserva el nombre',
       () async {
         await guardarNombreNegocio(bd, 'Mi salón');
+        await guardarModoOscuro(bd, true);
         await guardarColores(
           bd,
-          fondo: 0xFF112233,
           principal: 0xFFAABBCC,
-          texto: 0xFF010203,
+          textoClaro: 0xFF010203,
+          textoOscuro: 0xFFF1F2F3,
         );
         await _fila(bd, 'color_primario', '#123456');
+        await _fila(bd, 'color_fondo', '#000000');
         await restablecerApariencia(bd);
+        expect(
+          await leerAjustesNegocio(bd),
+          const AjustesNegocio(nombre: 'Mi salón'),
+        );
+      },
+    );
+  });
+
+  group('compatibilidad con claves anteriores', () {
+    test(
+      'primario -> principal; texto -> texto claro; secundario se ignora',
+      () async {
+        await _fila(bd, 'color_primario', '#123456');
+        await _fila(bd, 'color_secundario', '#ABCDEF');
+        await _fila(bd, 'color_texto', '#654321');
         final a = await leerAjustesNegocio(bd);
-        expect(a, const AjustesNegocio(nombre: 'Mi salón'));
+        expect(a.colorPrincipal, 0xFF123456);
+        expect(a.colorTextoClaro, 0xFF654321);
+        expect(a.colorTextoOscuro, colorTextoOscuroPorDefecto);
+        expect(a.oscuro, false);
+        // La clave nueva tiene prioridad.
+        await guardarColores(bd, principal: 0xFF111111, textoClaro: 0xFF222222);
+        final b = await leerAjustesNegocio(bd);
+        expect(b.colorPrincipal, 0xFF111111);
+        expect(b.colorTextoClaro, 0xFF222222);
       },
     );
 
     test(
-      'la clave antigua del primario es el principal; el secundario se ignora',
+      'fondo oscuro antiguo -> modo oscuro; fondo claro se ignora',
       () async {
-        await _fila(bd, 'color_primario', '#123456');
-        await _fila(bd, 'color_secundario', '#ABCDEF');
-        var a = await leerAjustesNegocio(bd);
+        await _fila(bd, 'color_fondo', '#202020');
+        expect((await leerAjustesNegocio(bd)).oscuro, true);
+        await _fila(bd, 'color_fondo', '#FFF8F7');
+        expect((await leerAjustesNegocio(bd)).oscuro, false);
+        await _fila(bd, 'color_fondo', '#202020');
+        // El modo explícito manda sobre el fondo antiguo.
+        await guardarModoOscuro(bd, false);
+        expect((await leerAjustesNegocio(bd)).oscuro, false);
+      },
+    );
+
+    test(
+      'respaldo con claves antiguas se importa con las mismas reglas',
+      () async {
+        await importarRespaldo(
+          bd,
+          _respaldoConAjustes({
+            'color_primario': '#123456',
+            'color_secundario': '#ABCDEF',
+            'color_texto': '#654321',
+            'color_fondo': '#101010',
+          }),
+        );
+        final a = await leerAjustesNegocio(bd);
         expect(a.colorPrincipal, 0xFF123456);
-        expect(a.colorFondo, colorFondoPorDefecto);
-        expect(a.colorTexto, colorTextoPorDefecto);
-        // La clave nueva tiene prioridad.
-        await guardarColores(bd, principal: 0xFF654321);
-        a = await leerAjustesNegocio(bd);
-        expect(a.colorPrincipal, 0xFF654321);
+        expect(a.colorTextoClaro, 0xFF654321);
+        expect(a.oscuro, true);
       },
     );
   });
@@ -119,82 +180,69 @@ void main() {
     test('contraste', () {
       expect(contraste(Colors.black, Colors.white), closeTo(21, 0.01));
       expect(contraste(Colors.white, Colors.white), closeTo(1, 0.01));
-      expect(
-        contraste(
-          const Color(colorTextoPorDefecto),
-          const Color(colorFondoPorDefecto),
-        ),
-        greaterThan(contrasteMinimo),
-      );
     });
 
-    test('esquema por defecto y personalizado', () {
-      final e = esquemaDe(const AjustesNegocio());
-      expect(e.primary, const Color(0xFFE91E63));
-      expect(e.onPrimary, Colors.white);
-      expect(e.surface, const Color(0xFFFFF8F7));
-      expect(e.onSurface, const Color(0xFF22191A));
-      expect(e.surfaceContainerLow, isNot(e.surface));
+    for (final oscuro in [false, true]) {
+      test('esquema por defecto (${oscuro ? 'oscuro' : 'claro'})', () {
+        final a = AjustesNegocio(oscuro: oscuro);
+        final e = esquemaDe(a);
+        expect(e.brightness, oscuro ? Brightness.dark : Brightness.light);
+        expect(e.primary, const Color(0xFFE91E63));
+        expect(e.onPrimary, Colors.white);
+        expect(e.surface, Color(a.colorFondo));
+        expect(e.onSurface, Color(a.colorTexto));
+        // Las tarjetas se ven teñidas, distintas del fondo.
+        expect(e.surfaceContainerLow, isNot(e.surface));
+        expect(e.surfaceContainerLow, colorTarjeta(a));
+        // Legibilidad de los defaults: texto sobre fondo y sobre tarjetas.
+        for (final fondo in [
+          e.surface,
+          e.surfaceContainerLow,
+          e.surfaceContainer,
+          e.surfaceContainerHigh,
+          e.surfaceContainerHighest,
+        ]) {
+          expect(contraste(e.onSurface, fondo), greaterThanOrEqualTo(4.5));
+          expect(
+            contraste(e.onSurfaceVariant, fondo),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+        expect(contraste(e.onPrimary, e.primary), greaterThanOrEqualTo(4.0));
+      });
+    }
 
-      final c = esquemaDe(
-        const AjustesNegocio(
-          colorFondo: 0xFF202020,
-          colorPrincipal: 0xFFFFEB3B,
-          colorTexto: 0xFFEEEEEE,
-        ),
-      );
-      expect(c.primary, const Color(0xFFFFEB3B));
-      expect(c.onPrimary, Colors.black);
-      expect(c.surface, const Color(0xFF202020));
-      expect(c.onSurface, const Color(0xFFEEEEEE));
-      expect(c.brightness, Brightness.dark);
-    });
+    test(
+      'principal personalizado fuerza primary y onPrimary por contraste',
+      () {
+        final e = esquemaDe(const AjustesNegocio(colorPrincipal: 0xFFFFEB3B));
+        expect(e.primary, const Color(0xFFFFEB3B));
+        expect(e.onPrimary, Colors.black);
+      },
+    );
   });
 
   group('respaldo', () {
-    test('ida y vuelta incluye nombre y colores', () async {
+    test('ida y vuelta incluye nombre, modo y colores', () async {
       await guardarNombreNegocio(bd, 'Salón Luna');
+      await guardarModoOscuro(bd, true);
       await guardarColores(
         bd,
-        fondo: 0xFF112233,
         principal: 0xFFAABBCC,
-        texto: 0xFF010203,
+        textoClaro: 0xFF010203,
+        textoOscuro: 0xFFF1F2F3,
       );
       final texto = respaldoATexto(await exportarRespaldo(bd, versionApp: '1'));
       final otra = BaseDeDatos(NativeDatabase.memory());
       addTearDown(otra.close);
       await guardarNombreNegocio(otra, 'Otro');
       await importarRespaldo(otra, texto);
+      expect(await leerAjustesNegocio(otra), await leerAjustesNegocio(bd));
       final a = await leerAjustesNegocio(otra);
       expect(a.nombre, 'Salón Luna');
-      expect(a.colorFondo, 0xFF112233);
-      expect(a.colorPrincipal, 0xFFAABBCC);
-      expect(a.colorTexto, 0xFF010203);
+      expect(a.oscuro, true);
+      expect(a.colorTextoOscuro, 0xFFF1F2F3);
     });
-
-    test(
-      'respaldo con claves antiguas usa el primario como principal',
-      () async {
-        await importarRespaldo(
-          bd,
-          jsonEncode({
-            'app': 'nailsCheck',
-            'formato': 1,
-            'versionBaseDeDatos': 6,
-            'tablas': {
-              'ajustes': [
-                {'clave': 'color_primario', 'valor': '#123456'},
-                {'clave': 'color_secundario', 'valor': '#ABCDEF'},
-              ],
-            },
-          }),
-        );
-        final a = await leerAjustesNegocio(bd);
-        expect(a.colorPrincipal, 0xFF123456);
-        expect(a.colorFondo, colorFondoPorDefecto);
-        expect(a.colorTexto, colorTextoPorDefecto);
-      },
-    );
 
     test('respaldo v5 sin tabla ajustes conserva los actuales', () async {
       await guardarNombreNegocio(bd, 'Mío');
@@ -228,32 +276,26 @@ void main() {
       );
     });
 
-    test('borrarTodosLosDatos resetea nombre y colores', () async {
+    test('borrarTodosLosDatos resetea nombre, modo y colores', () async {
       await guardarNombreNegocio(bd, 'Mío');
-      await guardarColores(
-        bd,
-        fondo: 0xFF112233,
-        principal: 0xFFAABBCC,
-        texto: 0xFF010203,
-      );
+      await guardarModoOscuro(bd, true);
+      await guardarColores(bd, principal: 0xFFAABBCC, textoOscuro: 0xFF010203);
       await borrarTodosLosDatos(bd);
       expect(await leerAjustesNegocio(bd), const AjustesNegocio());
     });
 
-    test('datos de ejemplo conservan nombre y colores', () async {
+    test('datos de ejemplo conservan nombre, modo y colores', () async {
       await guardarNombreNegocio(bd, 'Mío');
+      await guardarModoOscuro(bd, true);
       await guardarColores(
         bd,
-        fondo: 0xFF112233,
         principal: 0xFFAABBCC,
-        texto: 0xFF010203,
+        textoClaro: 0xFF010203,
+        textoOscuro: 0xFFF1F2F3,
       );
+      final antes = await leerAjustesNegocio(bd);
       await cargarDatosDeEjemplo(bd, ahora: DateTime(2026, 3, 11, 11, 7));
-      final a = await leerAjustesNegocio(bd);
-      expect(a.nombre, 'Mío');
-      expect(a.colorFondo, 0xFF112233);
-      expect(a.colorPrincipal, 0xFFAABBCC);
-      expect(a.colorTexto, 0xFF010203);
+      expect(await leerAjustesNegocio(bd), antes);
     });
   });
 }

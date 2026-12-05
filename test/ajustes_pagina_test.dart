@@ -85,7 +85,7 @@ void main() {
     await _cerrar(tester, bd);
   });
 
-  testWidgets('muestra los tres colores y avisa si el contraste es bajo', (
+  testWidgets('muestra modo y colores y avisa si el contraste es bajo', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -102,7 +102,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await _esperar(tester);
 
-    expect(find.text('Color de fondo'), findsOneWidget);
+    expect(find.text('Modo'), findsOneWidget);
     expect(find.text('Color principal'), findsOneWidget);
     expect(find.text('Color del texto'), findsOneWidget);
     expect(find.text('Vista previa'), findsOneWidget);
@@ -111,14 +111,79 @@ void main() {
       findsNothing,
     );
 
-    await tester.runAsync(
-      () => guardarColores(bd, fondo: 0xFFFFFFFF, texto: 0xFFEEEEEE),
-    );
+    await tester.runAsync(() => guardarColores(bd, textoClaro: 0xFFEEEEEE));
     await _esperar(tester);
     expect(
       find.text('El texto podría leerse mal con este fondo'),
       findsOneWidget,
     );
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('cambiar a modo Oscuro cambia el tema al instante', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1152, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bd = (await tester.runAsync(
+      () async => BaseDeDatos(NativeDatabase.memory()),
+    ))!;
+
+    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await _esperar(tester);
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    expect(
+      Theme.of(tester.element(find.text('Ajustes'))).brightness,
+      Brightness.light,
+    );
+
+    await tester.tap(find.text('Oscuro'));
+    await _esperar(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      Theme.of(tester.element(find.text('Ajustes'))).colorScheme.surface,
+      const Color(0xFF121212),
+    );
+    expect((await tester.runAsync(() => leerAjustesNegocio(bd)))!.oscuro, true);
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('los íconos de las tarjetas usan el color del texto', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1152, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bd = (await tester.runAsync(() async {
+      final b = BaseDeDatos(NativeDatabase.memory());
+      await guardarColores(b, textoClaro: 0xFF6A1B9A);
+      return b;
+    }))!;
+
+    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await _esperar(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    for (final icono in [
+      Icons.event_note,
+      Icons.loyalty,
+      Icons.spa,
+      Icons.people,
+      Icons.event_available,
+      Icons.schedule,
+      Icons.block,
+      Icons.backup,
+    ]) {
+      final color = IconTheme.of(tester.element(find.byIcon(icono))).color;
+      expect(color, const Color(0xFF6A1B9A), reason: '$icono');
+    }
 
     await _cerrar(tester, bd);
   });

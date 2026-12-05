@@ -19,40 +19,48 @@ const contrasteMinimo = 4.5;
 Color colorSobre(Color fondo) =>
     contraste(Colors.white, fondo) >= 4.0 ? Colors.white : Colors.black;
 
-Color _conLuminosidad(Color c, double delta) {
-  final hsl = HSLColor.fromColor(c);
-  return hsl.withLightness((hsl.lightness + delta).clamp(0.0, 1.0)).toColor();
-}
+// Color de las tarjetas (y del contenedor del calendario): el principal
+// mezclado con el fondo, más fuerte en modo oscuro.
+Color colorTarjeta(AjustesNegocio a) => Color.lerp(
+  Color(a.colorFondo),
+  Color(a.colorPrincipal),
+  a.oscuro ? 0.28 : 0.18,
+)!;
 
-// Esquema de colores a partir de fondo, color principal y color del texto.
+// Esquema de colores a partir del modo, el color principal y el del texto.
 ColorScheme esquemaDe(AjustesNegocio a) {
   final fondo = Color(a.colorFondo);
   final principal = Color(a.colorPrincipal);
   final texto = Color(a.colorTexto);
-  final oscuro = fondo.computeLuminance() < 0.4;
   final base = ColorScheme.fromSeed(
     seedColor: principal,
-    brightness: oscuro ? Brightness.dark : Brightness.light,
+    brightness: a.oscuro ? Brightness.dark : Brightness.light,
   );
-  // Las tarjetas se distinguen un poco del fondo: más oscuras sobre fondos
-  // claros y más claras sobre fondos oscuros.
-  final d = oscuro ? 1.0 : -1.0;
-  Color nivel(double k) => _conLuminosidad(fondo, d * k);
+  Color tinte(double k) => Color.lerp(fondo, principal, k)!;
+  final f = a.oscuro ? 1.0 : 0.0; // oscuro: mezclas algo más fuertes
   return base.copyWith(
     primary: principal,
     onPrimary: colorSobre(principal),
     surface: fondo,
     surfaceDim: fondo,
     surfaceBright: fondo,
-    surfaceContainerLowest: _conLuminosidad(fondo, -d * 0.02),
-    surfaceContainerLow: nivel(0.015),
-    surfaceContainer: nivel(0.03),
-    surfaceContainerHigh: nivel(0.045),
-    surfaceContainerHighest: nivel(0.06),
+    surfaceContainerLowest: tinte(0.06 + 0.04 * f),
+    surfaceContainerLow: colorTarjeta(a),
+    surfaceContainer: tinte(0.22 + 0.10 * f),
+    surfaceContainerHigh: tinte(0.26 + 0.10 * f),
+    surfaceContainerHighest: tinte(0.30 + 0.10 * f),
     onSurface: texto,
     onSurfaceVariant: Color.lerp(fondo, texto, 0.8),
   );
 }
 
-ThemeData temaDe(AjustesNegocio a) =>
-    ThemeData(colorScheme: esquemaDe(a), useMaterial3: true);
+// Los íconos siguen el color del texto (por defecto Flutter los pone negros).
+ThemeData temaDe(AjustesNegocio a) {
+  final esquema = esquemaDe(a);
+  return ThemeData(
+    colorScheme: esquema,
+    useMaterial3: true,
+    iconTheme: IconThemeData(color: esquema.onSurface),
+    listTileTheme: ListTileThemeData(iconColor: esquema.onSurface),
+  );
+}
