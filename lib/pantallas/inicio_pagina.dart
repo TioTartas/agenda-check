@@ -148,23 +148,36 @@ class _InicioPaginaState extends State<InicioPagina>
       body: LayoutBuilder(
         builder: (context, c) {
           if (c.maxWidth >= 900) {
-            // Mosaico de 4 columnas x 3 filas; el calendario ocupa 2x2.
+            // Mosaico de 4 columnas x 5 filas; el calendario ocupa 3x4.
+            final ancho = (c.maxWidth - 2 * sep - 2 * sep - sep) / 4;
             return Padding(
               padding: const EdgeInsets.all(sep),
               child: Column(
                 children: [
                   Expanded(
-                    flex: 2,
-                    child: fila([
-                      calendario,
-                      Column(
-                        children: [
-                          Expanded(child: fila([citas, fidelidad])),
-                          const SizedBox(height: sep),
-                          Expanded(child: fila([servicios, clientas])),
-                        ],
-                      ),
-                    ]),
+                    flex: 4,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: calendario),
+                        const SizedBox(width: sep),
+                        SizedBox(
+                          width: ancho,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: citas),
+                              const SizedBox(height: sep),
+                              Expanded(child: fidelidad),
+                              const SizedBox(height: sep),
+                              Expanded(child: servicios),
+                              const SizedBox(height: sep),
+                              Expanded(child: clientas),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: sep),
                   Expanded(
@@ -228,19 +241,31 @@ class _Tarjeta extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icono, size: 48),
-                const SizedBox(height: 8),
-                Text(titulo, style: const TextStyle(fontSize: 22)),
-              ],
-            ),
-          ),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            // Celdas bajas y anchas: ícono a la izquierda del texto.
+            final horizontal = c.maxWidth / c.maxHeight >= 1.9;
+            final icon = Icon(icono, size: horizontal ? 32 : 48);
+            final texto = Text(
+              titulo,
+              style: TextStyle(fontSize: horizontal ? 20 : 22),
+            );
+            return Padding(
+              padding: const EdgeInsets.all(8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: horizontal
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [icon, const SizedBox(width: 12), texto],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [icon, const SizedBox(height: 8), texto],
+                      ),
+              ),
+            );
+          },
         ),
       ),
     );

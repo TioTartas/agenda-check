@@ -108,6 +108,13 @@ void main() {
     await _esperar(tester);
     expect(find.text('Citas'), findsOneWidget);
     expect(find.text('Respaldo'), findsOneWidget);
+    double ancho(String t) => tester
+        .getSize(find.ancestor(of: find.text(t), matching: find.byType(Card)))
+        .width;
+    final ref = ancho('Respaldo');
+    for (final t in ['Citas', 'Fidelidad', 'Servicios', 'Clientas']) {
+      expect(ancho(t), closeTo(ref, 0.5), reason: t);
+    }
     expect(tester.takeException(), isNull);
     await _cerrar(tester, bd);
   });
