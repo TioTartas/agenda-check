@@ -8,8 +8,9 @@ import 'package:nails_check/main.dart';
 void main() {
   testWidgets('La app usa textos en español y la semana empieza en lunes',
       (WidgetTester tester) async {
-    final bd = BaseDeDatos(NativeDatabase.memory());
-    addTearDown(() => bd.close());
+    final bd = (await tester.runAsync(
+      () async => BaseDeDatos(NativeDatabase.memory()),
+    ))!;
 
     await tester.pumpWidget(NailsCheckApp(bd: bd));
     await tester.pump();
@@ -22,12 +23,14 @@ void main() {
     expect(Localizations.localeOf(context).languageCode, 'es');
 
     await tester.pumpWidget(const SizedBox());
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => bd.close());
   });
 
   testWidgets('showDatePicker se muestra en español', (WidgetTester tester) async {
-    final bd = BaseDeDatos(NativeDatabase.memory());
-    addTearDown(() => bd.close());
+    final bd = (await tester.runAsync(
+      () async => BaseDeDatos(NativeDatabase.memory()),
+    ))!;
 
     await tester.pumpWidget(NailsCheckApp(bd: bd));
     await tester.pump();
@@ -47,6 +50,7 @@ void main() {
     expect(find.text('Cancel'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => bd.close());
   });
 }

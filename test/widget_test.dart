@@ -31,10 +31,10 @@ void main() {
     await _esperar(tester);
 
     expect(find.text('nailsCheck'), findsWidgets);
-    expect(find.text('Agenda'), findsOneWidget);
+    expect(find.text('Citas'), findsOneWidget);
     expect(find.text('Servicios'), findsOneWidget);
     expect(find.text('Clientas'), findsOneWidget);
-    expect(find.text('Promociones'), findsOneWidget);
+    expect(find.text('Fidelidad'), findsOneWidget);
     expect(find.text('Jornada laboral'), findsOneWidget);
     expect(find.text('Bloqueos'), findsOneWidget);
     expect(find.text('Disponibilidad'), findsOneWidget);

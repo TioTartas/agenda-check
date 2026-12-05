@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
+import '../datos/datos_ejemplo.dart';
 import '../datos/respaldo_repo.dart';
 import '../logica/formato.dart';
 import '../logica/recordatorio.dart';
@@ -276,6 +277,54 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
     }
   }
 
+  Future<void> _cargarEjemplo() async {
+    try {
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('¿Cargar datos de ejemplo?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Se crearán clientas, servicios, promociones, citas y premios '
+                'de ejemplo para probar la app.',
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Esto reemplaza TODOS los datos actuales. Antes se guardará '
+                'una copia automática.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Cargar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmado != true) return;
+      setState(() => _ocupado = true);
+      await _hacerCopia('antes_de_datos_ejemplo');
+      await cargarDatosDeEjemplo(widget.bd);
+      await reprogramarRecordatorio(widget.bd);
+      await _cargar();
+      _mensaje('Datos de ejemplo cargados.');
+    } catch (e) {
+      _mensaje(_textoError(e));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
   Future<void> _copiaAutomatica(String prefijo) async {
     final ahora = DateTime.now();
     final info = await PackageInfo.fromPlatform();
@@ -508,6 +557,33 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
             onPressed: _ocupado ? null : _borrarTodo,
             icon: const Icon(Icons.delete_forever),
             label: const Text('Borrar todos los datos…'),
+          ),
+        ),
+        const Divider(height: 32),
+        Row(
+          children: [
+            Icon(Icons.science_outlined, color: tema.colorScheme.error),
+            const SizedBox(width: 8),
+            Text('Cargar datos de ejemplo', style: tema.textTheme.titleMedium),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Reemplaza TODOS los datos de esta tablet con datos de ejemplo '
+          'para probar la app.',
+          style: TextStyle(color: tema.colorScheme.error),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: tema.colorScheme.error,
+              side: BorderSide(color: tema.colorScheme.error),
+            ),
+            onPressed: _ocupado ? null : _cargarEjemplo,
+            icon: const Icon(Icons.science_outlined),
+            label: const Text('Cargar datos de ejemplo'),
           ),
         ),
       ],

@@ -160,7 +160,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Agenda')),
+      appBar: AppBar(title: const Text('Citas')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           final hoy = _soloFecha(DateTime.now());

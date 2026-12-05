@@ -13,7 +13,7 @@ class PromocionesPagina extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Promociones')),
+      appBar: AppBar(title: const Text('Fidelidad')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
