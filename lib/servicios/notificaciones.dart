@@ -41,8 +41,10 @@ class Notificaciones {
   /// Pide el permiso de notificaciones (Android 13+). Devuelve si está concedido.
   static Future<bool> pedirPermiso() async {
     try {
-      final android = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       return await android?.requestNotificationsPermission() ?? false;
     } catch (e) {
       debugPrint('Notificaciones: no se pudo pedir permiso: $e');

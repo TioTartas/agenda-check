@@ -17,24 +17,41 @@ void main() {
   setUp(() => bd = BaseDeDatos(NativeDatabase.memory()));
   tearDown(() async => bd.close());
 
-  Future<List<DateTime>> consultar([DateTime? dia]) =>
-      horasDisponibles(bd, fecha: dia ?? lunes, duracionMinutos: 60, ahora: ahora);
+  Future<List<DateTime>> consultar([DateTime? dia]) => horasDisponibles(
+    bd,
+    fecha: dia ?? lunes,
+    duracionMinutos: 60,
+    ahora: ahora,
+  );
 
-  Future<void> jornada() =>
-      guardarHorarioDia(bd, diaSemana: 1, abierto: true, inicioMinutos: 540, finMinutos: 720);
+  Future<void> jornada() => guardarHorarioDia(
+    bd,
+    diaSemana: 1,
+    abierto: true,
+    inicioMinutos: 540,
+    finMinutos: 720,
+  );
 
   Future<void> crearCita(EstadoCita estado, int h1, int h2) async {
-    final clienta = await bd.into(bd.clientas).insert(ClientasCompanion.insert(nombre: 'Ana'));
+    final clienta = await bd
+        .into(bd.clientas)
+        .insert(ClientasCompanion.insert(nombre: 'Ana'));
     final servicio = await bd
         .into(bd.servicios)
-        .insert(ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 60));
-    await bd.into(bd.citas).insert(CitasCompanion.insert(
-          clientaId: clienta,
-          servicioId: servicio,
-          inicio: DateTime(2026, 12, 7, h1),
-          fin: DateTime(2026, 12, 7, h2),
-          estado: Value(estado),
-        ));
+        .insert(
+          ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 60),
+        );
+    await bd
+        .into(bd.citas)
+        .insert(
+          CitasCompanion.insert(
+            clientaId: clienta,
+            servicioId: servicio,
+            inicio: DateTime(2026, 12, 7, h1),
+            fin: DateTime(2026, 12, 7, h2),
+            estado: Value(estado),
+          ),
+        );
   }
 
   String h(List<DateTime> l) => l.map((d) => '${d.hour}:${d.minute}').join(',');
@@ -45,13 +62,22 @@ void main() {
 
   test('jornada 9-12 con servicio de 60 min', () async {
     await jornada();
-    expect(h(await consultar()), '9:0,9:15,9:30,9:45,10:0,10:15,10:30,10:45,11:0');
+    expect(
+      h(await consultar()),
+      '9:0,9:15,9:30,9:45,10:0,10:15,10:30,10:45,11:0',
+    );
   });
 
   test('un bloqueo de serie quita sus horas', () async {
     await jornada();
-    await crearSerieBloqueos(bd,
-        desde: lunes, hasta: lunes, diasSemana: {1}, inicioMinutos: 600, finMinutos: 660);
+    await crearSerieBloqueos(
+      bd,
+      desde: lunes,
+      hasta: lunes,
+      diasSemana: {1},
+      inicioMinutos: 600,
+      finMinutos: 660,
+    );
     expect(h(await consultar()), '9:0,11:0');
   });
 
@@ -68,15 +94,29 @@ void main() {
   });
 
   test('vacaciones de varios días dejan vacío el día de en medio', () async {
-    await guardarHorarioDia(bd, diaSemana: 2, abierto: true, inicioMinutos: 540, finMinutos: 720);
-    await crearBloqueo(bd,
-        inicio: DateTime(2026, 12, 7), fin: DateTime(2026, 12, 9), todoElDia: true);
+    await guardarHorarioDia(
+      bd,
+      diaSemana: 2,
+      abierto: true,
+      inicioMinutos: 540,
+      finMinutos: 720,
+    );
+    await crearBloqueo(
+      bd,
+      inicio: DateTime(2026, 12, 7),
+      fin: DateTime(2026, 12, 9),
+      todoElDia: true,
+    );
     expect(await consultar(DateTime(2026, 12, 8)), isEmpty);
   });
 
   test('un bloqueo de otro día no afecta', () async {
     await jornada();
-    await crearBloqueo(bd, inicio: DateTime(2026, 12, 8, 9), fin: DateTime(2026, 12, 8, 12));
+    await crearBloqueo(
+      bd,
+      inicio: DateTime(2026, 12, 8, 9),
+      fin: DateTime(2026, 12, 8, 12),
+    );
     expect((await consultar()).length, 9);
   });
 }

@@ -133,15 +133,9 @@ Future<ResumenFidelidad> _leerFidelidad(BaseDeDatos bd, int clientaId) async {
   final clienta = await (bd.select(
     bd.clientas,
   )..where((t) => t.id.equals(clientaId))).getSingleOrNull();
-  final filas =
-      await (bd.select(bd.citas).join([
-              innerJoin(
-                bd.servicios,
-                bd.servicios.id.equalsExp(bd.citas.servicioId),
-              ),
-            ])
-            ..where(bd.citas.clientaId.equals(clientaId)))
-          .get();
+  final filas = await (bd.select(bd.citas).join([
+    innerJoin(bd.servicios, bd.servicios.id.equalsExp(bd.citas.servicioId)),
+  ])..where(bd.citas.clientaId.equals(clientaId))).get();
   final citas = [
     for (final f in filas)
       (cita: f.readTable(bd.citas), servicio: f.readTable(bd.servicios)),

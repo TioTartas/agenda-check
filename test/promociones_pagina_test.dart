@@ -32,7 +32,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'Nombre'), 'Fiel');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nombre'),
+      'Fiel',
+    );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Visitas necesarias'),
       '10',

@@ -18,10 +18,17 @@ void main() {
   });
 
   test('guarda y lee una clienta y un servicio', () async {
-    await bd.into(bd.clientas).insert(
-          ClientasCompanion.insert(nombre: 'Ana Prueba', telefono: const Value('5551234')),
+    await bd
+        .into(bd.clientas)
+        .insert(
+          ClientasCompanion.insert(
+            nombre: 'Ana Prueba',
+            telefono: const Value('5551234'),
+          ),
         );
-    await bd.into(bd.servicios).insert(
+    await bd
+        .into(bd.servicios)
+        .insert(
           ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 45),
         );
 
@@ -36,13 +43,15 @@ void main() {
   });
 
   test('no permite una cita con una clienta que no existe', () async {
-    await bd.into(bd.servicios).insert(
-          ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60),
-        );
+    await bd
+        .into(bd.servicios)
+        .insert(ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60));
 
     final inicio = DateTime(2026, 12, 10, 10, 0);
     expect(
-      () => bd.into(bd.citas).insert(
+      () => bd
+          .into(bd.citas)
+          .insert(
             CitasCompanion.insert(
               clientaId: 999,
               servicioId: 1,
@@ -55,15 +64,19 @@ void main() {
   });
 
   test('una cita nueva queda como programada', () async {
-    final clientaId = await bd.into(bd.clientas).insert(
-          ClientasCompanion.insert(nombre: 'Luisa'),
-        );
-    final servicioId = await bd.into(bd.servicios).insert(
+    final clientaId = await bd
+        .into(bd.clientas)
+        .insert(ClientasCompanion.insert(nombre: 'Luisa'));
+    final servicioId = await bd
+        .into(bd.servicios)
+        .insert(
           ServiciosCompanion.insert(nombre: 'Pedicure', duracionMinutos: 60),
         );
     final inicio = DateTime(2026, 12, 10, 11, 0);
 
-    await bd.into(bd.citas).insert(
+    await bd
+        .into(bd.citas)
+        .insert(
           CitasCompanion.insert(
             clientaId: clientaId,
             servicioId: servicioId,
@@ -78,7 +91,9 @@ void main() {
   });
 
   test('no permite dos horarios con el mismo día de la semana', () async {
-    await bd.into(bd.horariosBase).insert(
+    await bd
+        .into(bd.horariosBase)
+        .insert(
           HorariosBaseCompanion.insert(
             diaSemana: 1,
             horaInicioMinutos: 540,
@@ -86,7 +101,9 @@ void main() {
           ),
         );
     await expectLater(
-      bd.into(bd.horariosBase).insert(
+      bd
+          .into(bd.horariosBase)
+          .insert(
             HorariosBaseCompanion.insert(
               diaSemana: 1,
               horaInicioMinutos: 600,
@@ -99,7 +116,9 @@ void main() {
 
   test('no permite un horario con día de la semana 8', () async {
     await expectLater(
-      bd.into(bd.horariosBase).insert(
+      bd
+          .into(bd.horariosBase)
+          .insert(
             HorariosBaseCompanion.insert(
               diaSemana: 8,
               horaInicioMinutos: 540,
@@ -111,12 +130,12 @@ void main() {
   });
 
   test('la base rechaza un estado de cita con texto inválido', () async {
-    final clientaId = await bd.into(bd.clientas).insert(
-          ClientasCompanion.insert(nombre: 'Marta'),
-        );
-    final servicioId = await bd.into(bd.servicios).insert(
-          ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60),
-        );
+    final clientaId = await bd
+        .into(bd.clientas)
+        .insert(ClientasCompanion.insert(nombre: 'Marta'));
+    final servicioId = await bd
+        .into(bd.servicios)
+        .insert(ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60));
     await expectLater(
       bd.customStatement(
         'INSERT INTO citas (clienta_id, servicio_id, inicio, fin, estado) '

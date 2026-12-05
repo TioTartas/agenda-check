@@ -16,9 +16,9 @@ Future<List<DateTime>> horasDisponibles(
   final inicioDia = DateTime(fecha.year, fecha.month, fecha.day);
   final finDia = DateTime(fecha.year, fecha.month, fecha.day + 1);
 
-  final horario = await (bd.select(bd.horariosBase)
-        ..where((t) => t.diaSemana.equals(fecha.weekday)))
-      .getSingleOrNull();
+  final horario = await (bd.select(
+    bd.horariosBase,
+  )..where((t) => t.diaSemana.equals(fecha.weekday))).getSingleOrNull();
   final jornada = horario == null
       ? null
       : JornadaDia(
@@ -27,17 +27,27 @@ Future<List<DateTime>> horasDisponibles(
           finMinutos: horario.horaFinMinutos,
         );
 
-  final bloqueos = await (bd.select(bd.bloqueos)
-        ..where((t) =>
-            t.inicio.isSmallerThanValue(finDia) & t.fin.isBiggerThanValue(inicioDia)))
-      .get();
-  final citas = await (bd.select(bd.citas)
-        ..where((t) =>
-            t.inicio.isSmallerThanValue(finDia) &
-            t.fin.isBiggerThanValue(inicioDia) &
-            t.estado.isIn([EstadoCita.programada.name, EstadoCita.completada.name]) &
-            (excluirCitaId == null ? const Constant(true) : t.id.equals(excluirCitaId).not())))
-      .get();
+  final bloqueos =
+      await (bd.select(bd.bloqueos)..where(
+            (t) =>
+                t.inicio.isSmallerThanValue(finDia) &
+                t.fin.isBiggerThanValue(inicioDia),
+          ))
+          .get();
+  final citas =
+      await (bd.select(bd.citas)..where(
+            (t) =>
+                t.inicio.isSmallerThanValue(finDia) &
+                t.fin.isBiggerThanValue(inicioDia) &
+                t.estado.isIn([
+                  EstadoCita.programada.name,
+                  EstadoCita.completada.name,
+                ]) &
+                (excluirCitaId == null
+                    ? const Constant(true)
+                    : t.id.equals(excluirCitaId).not()),
+          ))
+          .get();
 
   final ocupados = [
     for (final b in bloqueos) Intervalo(inicio: b.inicio, fin: b.fin),

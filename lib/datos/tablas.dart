@@ -24,9 +24,9 @@ enum TipoPremio { servicioGratis, descuento }
 
 extension TipoPremioEtiqueta on TipoPremio {
   String get etiqueta => switch (this) {
-        TipoPremio.servicioGratis => 'Servicio gratis',
-        TipoPremio.descuento => 'Descuento',
-      };
+    TipoPremio.servicioGratis => 'Servicio gratis',
+    TipoPremio.descuento => 'Descuento',
+  };
 }
 
 // Promociones del catálogo: tras N visitas la clienta gana un premio.
@@ -36,13 +36,13 @@ class Promociones extends Table {
   TextColumn get nombre => text().check(nombre.length.isBiggerThanValue(0))();
   IntColumn get visitasNecesarias =>
       integer().check(visitasNecesarias.isBiggerOrEqualValue(1))();
-  TextColumn get tipoPremio => textEnum<TipoPremio>()
-      .check(tipoPremio.isIn(TipoPremio.values.map((e) => e.name)))();
+  TextColumn get tipoPremio => textEnum<TipoPremio>().check(
+    tipoPremio.isIn(TipoPremio.values.map((e) => e.name)),
+  )();
   // Solo para descuentos (1 a 100); null para servicio gratis.
-  IntColumn get descuentoPorcentaje => integer()
-      .nullable()
-      .check(descuentoPorcentaje.isBetweenValues(1, 100) |
-          descuentoPorcentaje.isNull())();
+  IntColumn get descuentoPorcentaje => integer().nullable().check(
+    descuentoPorcentaje.isBetweenValues(1, 100) | descuentoPorcentaje.isNull(),
+  )();
   BoolColumn get activa => boolean().withDefault(const Constant(true))();
   DateTimeColumn get creadaEn => dateTime().withDefault(currentDateAndTime)();
 }
@@ -79,11 +79,11 @@ enum EstadoCita { programada, completada, cancelada, noAsistio }
 extension EstadoCitaEtiqueta on EstadoCita {
   // Texto para mostrar en pantalla.
   String get etiqueta => switch (this) {
-        EstadoCita.programada => 'Programada',
-        EstadoCita.completada => 'Completada',
-        EstadoCita.cancelada => 'Cancelada',
-        EstadoCita.noAsistio => 'No asistió',
-      };
+    EstadoCita.programada => 'Programada',
+    EstadoCita.completada => 'Completada',
+    EstadoCita.cancelada => 'Cancelada',
+    EstadoCita.noAsistio => 'No asistió',
+  };
 }
 
 // Citas: una clienta, un servicio, un inicio y un fin.

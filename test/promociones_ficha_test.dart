@@ -115,13 +115,7 @@ void main() {
       // Cambio: el premio ahora se gana en la cita N-ésima (la 2.ª), así que
       // se necesita una 3.ª cita libre para poder reclamarlo.
       for (final dias in [12, 11, 10]) {
-        await _cita(
-          bd,
-          cid,
-          sid,
-          Duration(days: dias),
-          EstadoCita.completada,
-        );
+        await _cita(bd, cid, sid, Duration(days: dias), EstadoCita.completada);
       }
       final pid = await crearPromocion(
         bd,

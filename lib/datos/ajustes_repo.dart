@@ -1,37 +1,46 @@
 import 'base_de_datos.dart';
 
 const nombreNegocioPorDefecto = 'nailsCheck';
-// Colors.pink (semilla del tema original) y el `secondary` que genera
-// ColorScheme.fromSeed con esa semilla en modo claro.
-const colorPrimarioPorDefecto = 0xFFE91E63;
-const colorSecundarioPorDefecto = 0xFF75565B;
+// Valores que genera ColorScheme.fromSeed(Colors.pink) en modo claro:
+// fondo = surface, principal = la semilla y texto = onSurface.
+const colorFondoPorDefecto = 0xFFFFF8F7;
+const colorPrincipalPorDefecto = 0xFFE91E63;
+const colorTextoPorDefecto = 0xFF22191A;
 const largoMaximoNombreNegocio = 40;
 
 const _claveNombre = 'nombre_negocio';
-const _clavePrimario = 'color_primario';
-const _claveSecundario = 'color_secundario';
+const _claveFondo = 'color_fondo';
+const _clavePrincipal = 'color_principal';
+const _claveTexto = 'color_texto';
+// Clave de versiones anteriores: era el color principal. (La del secundario
+// 'color_secundario' se ignora.)
+const _clavePrimarioAntigua = 'color_primario';
 
 // Nombre y colores del negocio. Los colores son enteros ARGB opacos.
 class AjustesNegocio {
   final String nombre;
-  final int colorPrimario;
-  final int colorSecundario;
+  final int colorFondo;
+  final int colorPrincipal;
+  final int colorTexto;
 
   const AjustesNegocio({
     this.nombre = nombreNegocioPorDefecto,
-    this.colorPrimario = colorPrimarioPorDefecto,
-    this.colorSecundario = colorSecundarioPorDefecto,
+    this.colorFondo = colorFondoPorDefecto,
+    this.colorPrincipal = colorPrincipalPorDefecto,
+    this.colorTexto = colorTextoPorDefecto,
   });
 
   @override
   bool operator ==(Object other) =>
       other is AjustesNegocio &&
       other.nombre == nombre &&
-      other.colorPrimario == colorPrimario &&
-      other.colorSecundario == colorSecundario;
+      other.colorFondo == colorFondo &&
+      other.colorPrincipal == colorPrincipal &&
+      other.colorTexto == colorTexto;
 
   @override
-  int get hashCode => Object.hash(nombre, colorPrimario, colorSecundario);
+  int get hashCode =>
+      Object.hash(nombre, colorFondo, colorPrincipal, colorTexto);
 }
 
 // Entero ARGB opaco -> "#RRGGBB" en mayúsculas.
@@ -50,15 +59,18 @@ AjustesNegocio _desdeMapa(Map<String, String> m) => AjustesNegocio(
   nombre: (m[_claveNombre]?.trim().isNotEmpty ?? false)
       ? m[_claveNombre]!
       : nombreNegocioPorDefecto,
-  colorPrimario: hexAColor(m[_clavePrimario] ?? '') ?? colorPrimarioPorDefecto,
-  colorSecundario:
-      hexAColor(m[_claveSecundario] ?? '') ?? colorSecundarioPorDefecto,
+  colorFondo: hexAColor(m[_claveFondo] ?? '') ?? colorFondoPorDefecto,
+  colorPrincipal:
+      hexAColor(m[_clavePrincipal] ?? '') ??
+      hexAColor(m[_clavePrimarioAntigua] ?? '') ??
+      colorPrincipalPorDefecto,
+  colorTexto: hexAColor(m[_claveTexto] ?? '') ?? colorTextoPorDefecto,
 );
 
-Stream<AjustesNegocio> verAjustesNegocio(BaseDeDatos bd) =>
-    bd.select(bd.ajustes).watch().map(
-      (filas) => _desdeMapa({for (final f in filas) f.clave: f.valor}),
-    );
+Stream<AjustesNegocio> verAjustesNegocio(BaseDeDatos bd) => bd
+    .select(bd.ajustes)
+    .watch()
+    .map((filas) => _desdeMapa({for (final f in filas) f.clave: f.valor}));
 
 Future<AjustesNegocio> leerAjustesNegocio(BaseDeDatos bd) async {
   final filas = await bd.select(bd.ajustes).get();
@@ -67,7 +79,9 @@ Future<AjustesNegocio> leerAjustesNegocio(BaseDeDatos bd) async {
 
 Future<void> _guardar(BaseDeDatos bd, String clave, String valor) => bd
     .into(bd.ajustes)
-    .insertOnConflictUpdate(AjustesCompanion.insert(clave: clave, valor: valor));
+    .insertOnConflictUpdate(
+      AjustesCompanion.insert(clave: clave, valor: valor),
+    );
 
 Future<void> guardarNombreNegocio(BaseDeDatos bd, String nombre) async {
   final limpio = nombre.trim();
@@ -84,24 +98,36 @@ Future<void> guardarNombreNegocio(BaseDeDatos bd, String nombre) async {
 
 Future<void> guardarColores(
   BaseDeDatos bd, {
-  int? primario,
-  int? secundario,
+  int? fondo,
+  int? principal,
+  int? texto,
 }) => bd.transaction(() async {
-  if (primario != null) await _guardar(bd, _clavePrimario, colorAHex(primario));
-  if (secundario != null) {
-    await _guardar(bd, _claveSecundario, colorAHex(secundario));
+  if (fondo != null) await _guardar(bd, _claveFondo, colorAHex(fondo));
+  if (principal != null) {
+    await _guardar(bd, _clavePrincipal, colorAHex(principal));
   }
+  if (texto != null) await _guardar(bd, _claveTexto, colorAHex(texto));
 });
 
-// Borra los colores guardados: vuelven a los de por defecto.
-Future<void> restablecerApariencia(BaseDeDatos bd) => (bd.delete(
-  bd.ajustes,
-)..where((a) => a.clave.isIn([_clavePrimario, _claveSecundario]))).go();
+// Borra los colores guardados (también las claves antiguas): vuelven a los
+// de por defecto.
+Future<void> restablecerApariencia(BaseDeDatos bd) =>
+    (bd.delete(bd.ajustes)..where(
+          (a) => a.clave.isIn([
+            _claveFondo,
+            _clavePrincipal,
+            _claveTexto,
+            _clavePrimarioAntigua,
+            'color_secundario',
+          ]),
+        ))
+        .go();
 
 // Para datos de ejemplo: vuelve a escribir lo leído antes de borrar.
 Future<void> restaurarAjustesNegocio(BaseDeDatos bd, AjustesNegocio a) =>
     bd.transaction(() async {
       await _guardar(bd, _claveNombre, a.nombre);
-      await _guardar(bd, _clavePrimario, colorAHex(a.colorPrimario));
-      await _guardar(bd, _claveSecundario, colorAHex(a.colorSecundario));
+      await _guardar(bd, _claveFondo, colorAHex(a.colorFondo));
+      await _guardar(bd, _clavePrincipal, colorAHex(a.colorPrincipal));
+      await _guardar(bd, _claveTexto, colorAHex(a.colorTexto));
     });

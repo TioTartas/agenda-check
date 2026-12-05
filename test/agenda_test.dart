@@ -7,14 +7,16 @@ import 'package:nails_check/pantallas/agenda_pagina.dart';
 import 'package:nails_check/pantallas/elegir_clienta_dialogo.dart';
 
 Widget _app(Widget hijo) => MaterialApp(
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('es')],
-      locale: const Locale('es'),
-      home: hijo,
-    );
+  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  supportedLocales: const [Locale('es')],
+  locale: const Locale('es'),
+  home: hijo,
+);
 
 Future<void> _esperar(WidgetTester tester) async {
-  await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+  await tester.runAsync(
+    () => Future.delayed(const Duration(milliseconds: 300)),
+  );
   await tester.pump(const Duration(seconds: 1));
 }
 
@@ -33,15 +35,21 @@ void main() {
           .insert(ClientasCompanion.insert(nombre: 'Marta Pérez'));
       final servicioId = await bd
           .into(bd.servicios)
-          .insert(ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60));
+          .insert(
+            ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60),
+          );
       final n = DateTime.now();
       final inicio = DateTime(n.year, n.month, n.day, 10);
-      await bd.into(bd.citas).insert(CitasCompanion.insert(
-            clientaId: clientaId,
-            servicioId: servicioId,
-            inicio: inicio,
-            fin: inicio.add(const Duration(hours: 1)),
-          ));
+      await bd
+          .into(bd.citas)
+          .insert(
+            CitasCompanion.insert(
+              clientaId: clientaId,
+              servicioId: servicioId,
+              inicio: inicio,
+              fin: inicio.add(const Duration(hours: 1)),
+            ),
+          );
     });
 
     await tester.pumpWidget(_app(AgendaPagina(bd: bd)));
@@ -56,16 +64,24 @@ void main() {
   testWidgets('elegirClienta ofrece crear y filtra', (tester) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
     await tester.runAsync(() async {
-      await bd.into(bd.clientas).insert(ClientasCompanion.insert(nombre: 'Ána López'));
-      await bd.into(bd.clientas).insert(ClientasCompanion.insert(nombre: 'Beatriz'));
+      await bd
+          .into(bd.clientas)
+          .insert(ClientasCompanion.insert(nombre: 'Ána López'));
+      await bd
+          .into(bd.clientas)
+          .insert(ClientasCompanion.insert(nombre: 'Beatriz'));
     });
 
-    await tester.pumpWidget(_app(Builder(
-      builder: (context) => TextButton(
-        onPressed: () => elegirClienta(context, bd),
-        child: const Text('abrir'),
+    await tester.pumpWidget(
+      _app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => elegirClienta(context, bd),
+            child: const Text('abrir'),
+          ),
+        ),
       ),
-    )));
+    );
     await tester.tap(find.text('abrir'));
     await tester.pump(const Duration(seconds: 1));
     await _esperar(tester);

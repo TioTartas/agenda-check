@@ -221,7 +221,11 @@ void main() {
         ]);
         batch.insertAll(oldDb.servicios, [
           v4.ServiciosData(
-              id: 1, nombre: 'Manicure', duracionMinutos: 45, activo: 1),
+            id: 1,
+            nombre: 'Manicure',
+            duracionMinutos: 45,
+            activo: 1,
+          ),
         ]);
         batch.insertAll(oldDb.citas, [
           v4.CitasData(

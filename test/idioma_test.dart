@@ -6,8 +6,9 @@ import 'package:nails_check/datos/base_de_datos.dart';
 import 'package:nails_check/main.dart';
 
 void main() {
-  testWidgets('La app usa textos en español y la semana empieza en lunes',
-      (WidgetTester tester) async {
+  testWidgets('La app usa textos en español y la semana empieza en lunes', (
+    WidgetTester tester,
+  ) async {
     final bd = (await tester.runAsync(
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
@@ -27,7 +28,9 @@ void main() {
     await tester.runAsync(() => bd.close());
   });
 
-  testWidgets('showDatePicker se muestra en español', (WidgetTester tester) async {
+  testWidgets('showDatePicker se muestra en español', (
+    WidgetTester tester,
+  ) async {
     final bd = (await tester.runAsync(
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;

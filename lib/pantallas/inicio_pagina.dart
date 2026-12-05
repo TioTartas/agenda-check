@@ -134,14 +134,14 @@ class _InicioPaginaState extends State<InicioPagina>
 
     const sep = 12.0;
     Widget fila(List<Widget> hijos) => Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < hijos.length; i++) ...[
-              if (i > 0) const SizedBox(width: sep),
-              Expanded(child: hijos[i]),
-            ],
-          ],
-        );
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < hijos.length; i++) ...[
+          if (i > 0) const SizedBox(width: sep),
+          Expanded(child: hijos[i]),
+        ],
+      ],
+    );
     final aviso = _avisar
         ? [const SizedBox(height: sep), _banner(colores)]
         : <Widget>[];

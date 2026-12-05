@@ -17,9 +17,7 @@ class PromocionesPagina extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => PromocionFormularioPagina(bd: bd),
-          ),
+          MaterialPageRoute(builder: (_) => PromocionFormularioPagina(bd: bd)),
         ),
         icon: const Icon(Icons.add),
         label: const Text('Nueva promoción'),
@@ -63,7 +61,11 @@ class PromocionesPagina extends StatelessWidget {
 
 // Formulario para crear una promoción (si no se pasa una) o editar una existente.
 class PromocionFormularioPagina extends StatefulWidget {
-  const PromocionFormularioPagina({super.key, required this.bd, this.promocion});
+  const PromocionFormularioPagina({
+    super.key,
+    required this.bd,
+    this.promocion,
+  });
 
   final BaseDeDatos bd;
   final Promocion? promocion;
@@ -84,7 +86,8 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
   late final TextEditingController _descuento = TextEditingController(
     text: widget.promocion?.descuentoPorcentaje?.toString() ?? '',
   );
-  late TipoPremio _tipo = widget.promocion?.tipoPremio ?? TipoPremio.servicioGratis;
+  late TipoPremio _tipo =
+      widget.promocion?.tipoPremio ?? TipoPremio.servicioGratis;
 
   @override
   void dispose() {
@@ -96,9 +99,8 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
 
   void _avisar(Object e) {
     final mensaje = e is ArgumentError ? '${e.message}' : '$e';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensaje)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   Future<void> _guardar() async {
@@ -223,9 +225,7 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _descuento,
-                decoration: const InputDecoration(
-                  labelText: '% de descuento',
-                ),
+                decoration: const InputDecoration(labelText: '% de descuento'),
                 keyboardType: TextInputType.number,
                 validator: (v) {
                   final n = int.tryParse(v?.trim() ?? '');

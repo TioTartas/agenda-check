@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'datos/ajustes_repo.dart';
 import 'datos/ajustes_respaldo.dart';
+import 'logica/tema.dart';
 import 'datos/base_de_datos.dart';
 import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
@@ -44,13 +45,7 @@ class NailsCheckApp extends StatelessWidget {
             locale: const Locale('es'),
             child: child,
           ),
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Color(a.colorPrimario),
-              secondary: Color(a.colorSecundario),
-            ),
-            useMaterial3: true,
-          ),
+          theme: temaDe(a),
           home: InicioPagina(bd: bd),
         );
       },

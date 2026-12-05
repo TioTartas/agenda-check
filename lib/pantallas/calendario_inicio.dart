@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show OrderingTerm, ComparableExpr, BooleanExpressionOperators;
+import 'package:drift/drift.dart'
+    show OrderingTerm, ComparableExpr, BooleanExpressionOperators;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/base_de_datos.dart';
@@ -17,8 +18,18 @@ DateTime _lunesDe(DateTime d) =>
     DateTime(d.year, d.month, d.day - (d.weekday - 1));
 
 const _meses = [
-  'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-  'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
 ];
 
 // Datos de un periodo: citas, bloqueos y horarios base.
@@ -45,7 +56,9 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
 
   void _mover(int sentido) {
     final dias = _vista == _Vista.dia ? sentido : 7 * sentido;
-    setState(() => _fecha = DateTime(_fecha.year, _fecha.month, _fecha.day + dias));
+    setState(
+      () => _fecha = DateTime(_fecha.year, _fecha.month, _fecha.day + dias),
+    );
   }
 
   String _titulo() {
@@ -63,14 +76,20 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
     final desde = _vista == _Vista.dia ? _fecha : _lunesDe(_fecha);
     final desdeD = desde;
     final hastaD = DateTime(
-        desde.year, desde.month, desde.day + (_vista == _Vista.dia ? 1 : 7));
+      desde.year,
+      desde.month,
+      desde.day + (_vista == _Vista.dia ? 1 : 7),
+    );
     final citas = verCitasEntre(bd, desdeD, hastaD);
-    final bloqueos = (bd.select(bd.bloqueos)
-          ..where((t) =>
-              t.inicio.isSmallerThanValue(hastaD) &
-              t.fin.isBiggerThanValue(desdeD))
-          ..orderBy([(t) => OrderingTerm(expression: t.inicio)]))
-        .watch();
+    final bloqueos =
+        (bd.select(bd.bloqueos)
+              ..where(
+                (t) =>
+                    t.inicio.isSmallerThanValue(hastaD) &
+                    t.fin.isBiggerThanValue(desdeD),
+              )
+              ..orderBy([(t) => OrderingTerm(expression: t.inicio)]))
+            .watch();
     final horarios = bd.select(bd.horariosBase).watch();
     return _combinar(citas, bloqueos, horarios);
   }
@@ -93,18 +112,24 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
 
     ctl = StreamController<_Datos>(
       onListen: () {
-        subs.add(a.listen((v) {
-          va = v;
-          emitir();
-        }, onError: ctl.addError));
-        subs.add(b.listen((v) {
-          vb = v;
-          emitir();
-        }, onError: ctl.addError));
-        subs.add(c.listen((v) {
-          vc = v;
-          emitir();
-        }, onError: ctl.addError));
+        subs.add(
+          a.listen((v) {
+            va = v;
+            emitir();
+          }, onError: ctl.addError),
+        );
+        subs.add(
+          b.listen((v) {
+            vb = v;
+            emitir();
+          }, onError: ctl.addError),
+        );
+        subs.add(
+          c.listen((v) {
+            vc = v;
+            emitir();
+          }, onError: ctl.addError),
+        );
       },
       onCancel: () async {
         for (final s in subs) {
@@ -187,12 +212,15 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
             onPressed: () => _mover(-1),
           ),
           IconButton(
-            tooltip: _vista == _Vista.dia ? 'Día siguiente' : 'Semana siguiente',
+            tooltip: _vista == _Vista.dia
+                ? 'Día siguiente'
+                : 'Semana siguiente',
             icon: const Icon(Icons.chevron_right),
             onPressed: () => _mover(1),
           ),
           TextButton(
-            onPressed: () => setState(() => _fecha = _soloFecha(DateTime.now())),
+            onPressed: () =>
+                setState(() => _fecha = _soloFecha(DateTime.now())),
             child: const Text('Hoy'),
           ),
           Expanded(
@@ -221,16 +249,16 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
 }
 
 Color _colorFondo(ColorScheme c, EstadoCita e) => switch (e) {
-      EstadoCita.programada => c.primaryContainer,
-      EstadoCita.completada => c.tertiaryContainer,
-      _ => c.surfaceContainerHighest,
-    };
+  EstadoCita.programada => c.primaryContainer,
+  EstadoCita.completada => c.tertiaryContainer,
+  _ => c.surfaceContainerHighest,
+};
 
 Color _colorTexto(ColorScheme c, EstadoCita e) => switch (e) {
-      EstadoCita.programada => c.onPrimaryContainer,
-      EstadoCita.completada => c.onTertiaryContainer,
-      _ => c.onSurfaceVariant,
-    };
+  EstadoCita.programada => c.onPrimaryContainer,
+  EstadoCita.completada => c.onTertiaryContainer,
+  _ => c.onSurfaceVariant,
+};
 
 HorarioDia? _horarioDe(List<HorarioDia> hs, DateTime dia) {
   for (final h in hs) {
@@ -266,14 +294,17 @@ class _VistaDiaState extends State<_VistaDia> {
     final colores = Theme.of(context).colorScheme;
     final dia = widget.fecha;
     final h = _horarioDe(widget.datos.horarios, dia);
-    final sinJornada = h == null || !h.abierto || h.horaFinMinutos <= h.horaInicioMinutos;
+    final sinJornada =
+        h == null || !h.abierto || h.horaFinMinutos <= h.horaInicioMinutos;
     var ini = sinJornada ? 9 * 60 : h.horaInicioMinutos;
     var fin = sinJornada ? 19 * 60 : h.horaFinMinutos;
 
     final citas = widget.datos.citas
-        .where((d) =>
-            d.cita.estado != EstadoCita.cancelada &&
-            _soloFecha(d.cita.inicio) == dia)
+        .where(
+          (d) =>
+              d.cita.estado != EstadoCita.cancelada &&
+              _soloFecha(d.cita.inicio) == dia,
+        )
         .toList();
     final bloqueos = widget.datos.bloqueos;
 
@@ -293,116 +324,131 @@ class _VistaDiaState extends State<_VistaDia> {
     final ahora = DateTime.now();
     final esHoy = _soloFecha(ahora) == dia;
 
-    return LayoutBuilder(builder: (context, c) {
-      final anchoBloques = (c.maxWidth - _anchoEje - 8).clamp(0.0, double.infinity);
-      double y(double minutos) => (minutos - ini) / 60 * _alturaHora;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final anchoBloques = (c.maxWidth - _anchoEje - 8).clamp(
+          0.0,
+          double.infinity,
+        );
+        double y(double minutos) => (minutos - ini) / 60 * _alturaHora;
 
-      final hijos = <Widget>[
-        for (var i = 0; i <= horas; i++)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: i * _alturaHora,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: _anchoEje,
-                  child: Transform.translate(
-                    offset: const Offset(0, -7),
-                    child: Text(
-                      horaMinutos(ini + i * 60),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.labelSmall,
+        final hijos = <Widget>[
+          for (var i = 0; i <= horas; i++)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: i * _alturaHora,
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: _anchoEje,
+                    child: Transform.translate(
+                      offset: const Offset(0, -7),
+                      child: Text(
+                        horaMinutos(ini + i * 60),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
                     ),
                   ),
-                ),
-                Expanded(child: Divider(height: 1, color: colores.outlineVariant)),
-              ],
-            ),
-          ),
-        for (final b in bloqueos)
-          _bloque(
-            y: y(_minutosDelDia(b.inicio, dia).clamp(ini.toDouble(), fin.toDouble())),
-            yFin: y(_minutosDelDia(b.fin, dia).clamp(ini.toDouble(), fin.toDouble())),
-            ancho: anchoBloques,
-            color: colores.outlineVariant,
-            child: Text(
-              (b.motivo == null || b.motivo!.trim().isEmpty)
-                  ? 'Bloqueado'
-                  : b.motivo!,
-              style: TextStyle(fontSize: 12, color: colores.onSurfaceVariant),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            rayado: true,
-          ),
-        for (final d in citas)
-          _bloque(
-            y: y(_minutosDelDia(d.cita.inicio, dia)),
-            yFin: y(_minutosDelDia(d.cita.fin, dia)),
-            ancho: anchoBloques,
-            color: _colorFondo(colores, d.cita.estado),
-            onTap: () => widget.onCita(d),
-            child: Text(
-              '${hora(d.cita.inicio)} · ${d.clienta.nombre}\n${d.servicio.nombre}',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: _colorTexto(colores, d.cita.estado),
+                  Expanded(
+                    child: Divider(height: 1, color: colores.outlineVariant),
+                  ),
+                ],
               ),
             ),
-          ),
-        if (esHoy)
-          () {
-            final m = ahora.hour * 60.0 + ahora.minute;
-            if (m < ini || m > fin) return const SizedBox.shrink();
-            return Positioned(
-              left: _anchoEje - 4,
-              right: 0,
-              top: y(m),
-              child: Container(height: 2, color: colores.error),
-            );
-          }(),
-        if (citas.isEmpty)
-          Positioned.fill(
-            child: Center(
+          for (final b in bloqueos)
+            _bloque(
+              y: y(
+                _minutosDelDia(
+                  b.inicio,
+                  dia,
+                ).clamp(ini.toDouble(), fin.toDouble()),
+              ),
+              yFin: y(
+                _minutosDelDia(
+                  b.fin,
+                  dia,
+                ).clamp(ini.toDouble(), fin.toDouble()),
+              ),
+              ancho: anchoBloques,
+              color: colores.outlineVariant,
               child: Text(
-                'Sin citas',
-                style: TextStyle(color: colores.outline),
+                (b.motivo == null || b.motivo!.trim().isEmpty)
+                    ? 'Bloqueado'
+                    : b.motivo!,
+                style: TextStyle(fontSize: 12, color: colores.onSurfaceVariant),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              rayado: true,
+            ),
+          for (final d in citas)
+            _bloque(
+              y: y(_minutosDelDia(d.cita.inicio, dia)),
+              yFin: y(_minutosDelDia(d.cita.fin, dia)),
+              ancho: anchoBloques,
+              color: _colorFondo(colores, d.cita.estado),
+              onTap: () => widget.onCita(d),
+              child: Text(
+                '${hora(d.cita.inicio)} · ${d.clienta.nombre}\n${d.servicio.nombre}',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _colorTexto(colores, d.cita.estado),
+                ),
               ),
             ),
-          ),
-      ];
+          if (esHoy)
+            () {
+              final m = ahora.hour * 60.0 + ahora.minute;
+              if (m < ini || m > fin) return const SizedBox.shrink();
+              return Positioned(
+                left: _anchoEje - 4,
+                right: 0,
+                top: y(m),
+                child: Container(height: 2, color: colores.error),
+              );
+            }(),
+          if (citas.isEmpty)
+            Positioned.fill(
+              child: Center(
+                child: Text(
+                  'Sin citas',
+                  style: TextStyle(color: colores.outline),
+                ),
+              ),
+            ),
+        ];
 
-      return Column(
-        children: [
-          if (sinJornada)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Día sin jornada',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: colores.outline),
+        return Column(
+          children: [
+            if (sinJornada)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Día sin jornada',
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colores.outline),
+                ),
               ),
-            ),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 10),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: alto,
-                  child: Stack(clipBehavior: Clip.none, children: hijos),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: alto,
+                    child: Stack(clipBehavior: Clip.none, children: hijos),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
-      );
-    });
+          ],
+        );
+      },
+    );
   }
 
   Widget _bloque({
@@ -470,18 +516,30 @@ class _VistaSemana extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < 7; i++)
-          Expanded(child: _columna(context, colores, hoy,
-              DateTime(lunes.year, lunes.month, lunes.day + i))),
+          Expanded(
+            child: _columna(
+              context,
+              colores,
+              hoy,
+              DateTime(lunes.year, lunes.month, lunes.day + i),
+            ),
+          ),
       ],
     );
   }
 
   Widget _columna(
-      BuildContext context, ColorScheme colores, DateTime hoy, DateTime dia) {
+    BuildContext context,
+    ColorScheme colores,
+    DateTime hoy,
+    DateTime dia,
+  ) {
     final citas = datos.citas
-        .where((d) =>
-            d.cita.estado != EstadoCita.cancelada &&
-            _soloFecha(d.cita.inicio) == dia)
+        .where(
+          (d) =>
+              d.cita.estado != EstadoCita.cancelada &&
+              _soloFecha(d.cita.inicio) == dia,
+        )
         .toList();
     final esHoy = dia == hoy;
     return DecoratedBox(

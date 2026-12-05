@@ -58,7 +58,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await _esperar(tester);
     expect(find.text('¿Marcar la cita como completada?'), findsNothing);
-    final cita = (await tester.runAsync(() => bd.select(bd.citas).getSingle()))!;
+    final cita = (await tester.runAsync(
+      () => bd.select(bd.citas).getSingle(),
+    ))!;
     expect(cita.estado, EstadoCita.programada);
 
     // Confirmar.

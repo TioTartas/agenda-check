@@ -137,11 +137,10 @@ Future<void> _borrarTablas(BaseDeDatos bd) async {
 // Borra todas las filas de todas las tablas en una transacción.
 // Borra también nombre y colores (vuelven a los de por defecto). No toca los
 // ajustes de respaldo (viven en SharedPreferences).
-Future<void> borrarTodosLosDatos(BaseDeDatos bd) =>
-    bd.transaction(() async {
-      await _borrarTablas(bd);
-      await bd.delete(bd.ajustes).go();
-    });
+Future<void> borrarTodosLosDatos(BaseDeDatos bd) => bd.transaction(() async {
+  await _borrarTablas(bd);
+  await bd.delete(bd.ajustes).go();
+});
 
 // Conteos de lo que hay ahora en la base de datos.
 Future<ResumenRespaldo> resumenActual(BaseDeDatos bd) async => leerResumen(

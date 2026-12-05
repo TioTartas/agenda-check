@@ -18,17 +18,32 @@ void main() {
 
   setUp(() async {
     bd = BaseDeDatos(NativeDatabase.memory());
-    await guardarHorarioDia(bd,
-        diaSemana: 1, abierto: true, inicioMinutos: 540, finMinutos: 720);
-    clienta = await bd.into(bd.clientas).insert(ClientasCompanion.insert(nombre: 'Ana'));
+    await guardarHorarioDia(
+      bd,
+      diaSemana: 1,
+      abierto: true,
+      inicioMinutos: 540,
+      finMinutos: 720,
+    );
+    clienta = await bd
+        .into(bd.clientas)
+        .insert(ClientasCompanion.insert(nombre: 'Ana'));
     servicio = await bd
         .into(bd.servicios)
-        .insert(ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 60));
+        .insert(
+          ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 60),
+        );
   });
   tearDown(() async => bd.close());
 
-  Future<int> crear(DateTime inicio, {String? notas}) => crearCita(bd,
-      clientaId: clienta, servicioId: servicio, inicio: inicio, notas: notas, ahora: ahora);
+  Future<int> crear(DateTime inicio, {String? notas}) => crearCita(
+    bd,
+    clientaId: clienta,
+    servicioId: servicio,
+    inicio: inicio,
+    notas: notas,
+    ahora: ahora,
+  );
 
   test('crea cita y calcula el fin', () async {
     final id = await crear(lun(9), notas: '  ');
@@ -39,15 +54,27 @@ void main() {
   });
 
   test('crea cita a las 9:00 con ahora = 9:05 (dentro de la gracia)', () async {
-    final id = await crearCita(bd,
-        clientaId: clienta, servicioId: servicio, inicio: lun(9), ahora: lun(9, 5));
+    final id = await crearCita(
+      bd,
+      clientaId: clienta,
+      servicioId: servicio,
+      inicio: lun(9),
+      ahora: lun(9, 5),
+    );
     expect((await leerCita(bd, id))!.cita.inicio, lun(9));
   });
 
   test('servicio inexistente falla', () async {
     expect(
-        () => crearCita(bd, clientaId: clienta, servicioId: 999, inicio: lun(9), ahora: ahora),
-        throwsArgumentError);
+      () => crearCita(
+        bd,
+        clientaId: clienta,
+        servicioId: 999,
+        inicio: lun(9),
+        ahora: ahora,
+      ),
+      throwsArgumentError,
+    );
   });
 
   test('rechaza cita encimada', () async {
@@ -87,33 +114,48 @@ void main() {
   test('reprogramar sobre otra cita falla', () async {
     final id = await crear(lun(9));
     await crear(lun(10));
-    expect(() => reprogramarCita(bd, id, lun(9, 30), ahora: ahora), throwsArgumentError);
+    expect(
+      () => reprogramarCita(bd, id, lun(9, 30), ahora: ahora),
+      throwsArgumentError,
+    );
   });
 
   test('no se puede reprogramar ni cancelar una cancelada', () async {
     final id = await crear(lun(9));
     await cancelarCita(bd, id);
-    expect(() => reprogramarCita(bd, id, lun(10), ahora: ahora), throwsArgumentError);
+    expect(
+      () => reprogramarCita(bd, id, lun(10), ahora: ahora),
+      throwsArgumentError,
+    );
     expect(() => cancelarCita(bd, id), throwsArgumentError);
   });
 
-  test('marcarEstado rechaza si no ha empezado y funciona si ya empezó', () async {
-    final id = await crear(lun(9));
-    expect(() => marcarEstado(bd, id, EstadoCita.completada, ahora: lun(8)),
-        throwsArgumentError);
-    await marcarEstado(bd, id, EstadoCita.completada, ahora: lun(9, 30));
-    expect((await leerCita(bd, id))!.cita.estado, EstadoCita.completada);
-    await marcarEstado(bd, id, EstadoCita.noAsistio, ahora: lun(9, 30));
-    expect((await leerCita(bd, id))!.cita.estado, EstadoCita.noAsistio);
-  });
+  test(
+    'marcarEstado rechaza si no ha empezado y funciona si ya empezó',
+    () async {
+      final id = await crear(lun(9));
+      expect(
+        () => marcarEstado(bd, id, EstadoCita.completada, ahora: lun(8)),
+        throwsArgumentError,
+      );
+      await marcarEstado(bd, id, EstadoCita.completada, ahora: lun(9, 30));
+      expect((await leerCita(bd, id))!.cita.estado, EstadoCita.completada);
+      await marcarEstado(bd, id, EstadoCita.noAsistio, ahora: lun(9, 30));
+      expect((await leerCita(bd, id))!.cita.estado, EstadoCita.noAsistio);
+    },
+  );
 
   test('marcarEstado rechaza estados no válidos y citas canceladas', () async {
     final id = await crear(lun(9));
-    expect(() => marcarEstado(bd, id, EstadoCita.cancelada, ahora: lun(10)),
-        throwsArgumentError);
+    expect(
+      () => marcarEstado(bd, id, EstadoCita.cancelada, ahora: lun(10)),
+      throwsArgumentError,
+    );
     await cancelarCita(bd, id);
-    expect(() => marcarEstado(bd, id, EstadoCita.completada, ahora: lun(10)),
-        throwsArgumentError);
+    expect(
+      () => marcarEstado(bd, id, EstadoCita.completada, ahora: lun(10)),
+      throwsArgumentError,
+    );
   });
 
   test('verCitasEntre devuelve clienta y servicio', () async {
@@ -123,8 +165,14 @@ void main() {
     expect(r.map((c) => c.cita.inicio.hour), [9, 10]);
     expect(r.first.clienta.nombre, 'Ana');
     expect(r.first.servicio.nombre, 'Manicure');
-    expect(await verCitasEntre(bd, DateTime(2026, 12, 8), DateTime(2026, 12, 9)).first,
-        isEmpty);
+    expect(
+      await verCitasEntre(
+        bd,
+        DateTime(2026, 12, 8),
+        DateTime(2026, 12, 9),
+      ).first,
+      isEmpty,
+    );
   });
 
   test('verCitasDeClienta ordena de más reciente a más antigua', () async {
@@ -136,9 +184,19 @@ void main() {
 
   test('horasDisponibles con excluirCitaId', () async {
     final id = await crear(lun(9));
-    final sin = await horasDisponibles(bd, fecha: lun(9), duracionMinutos: 60, ahora: ahora);
-    final con = await horasDisponibles(bd,
-        fecha: lun(9), duracionMinutos: 60, ahora: ahora, excluirCitaId: id);
+    final sin = await horasDisponibles(
+      bd,
+      fecha: lun(9),
+      duracionMinutos: 60,
+      ahora: ahora,
+    );
+    final con = await horasDisponibles(
+      bd,
+      fecha: lun(9),
+      duracionMinutos: 60,
+      ahora: ahora,
+      excluirCitaId: id,
+    );
     expect(sin.contains(lun(9)), isFalse);
     expect(con.contains(lun(9)), isTrue);
   });

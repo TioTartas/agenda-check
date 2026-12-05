@@ -38,7 +38,11 @@ List<DateTime> calcularHorasDisponibles({
     throw ArgumentError.value(graciaMinutos, 'graciaMinutos', 'debe ser >= 0');
   }
   if (duracionMinutos <= 0) {
-    throw ArgumentError.value(duracionMinutos, 'duracionMinutos', 'debe ser > 0');
+    throw ArgumentError.value(
+      duracionMinutos,
+      'duracionMinutos',
+      'debe ser > 0',
+    );
   }
   if (pasoMinutos <= 0) {
     throw ArgumentError.value(pasoMinutos, 'pasoMinutos', 'debe ser > 0');
@@ -47,14 +51,24 @@ List<DateTime> calcularHorasDisponibles({
 
   final limite = ahora.subtract(Duration(minutes: graciaMinutos));
   final resultado = <DateTime>[];
-  for (var m = jornada.inicioMinutos;
-      m + duracionMinutos <= jornada.finMinutos;
-      m += pasoMinutos) {
-    final inicio = DateTime(fecha.year, fecha.month, fecha.day, m ~/ 60, m % 60);
+  for (
+    var m = jornada.inicioMinutos;
+    m + duracionMinutos <= jornada.finMinutos;
+    m += pasoMinutos
+  ) {
+    final inicio = DateTime(
+      fecha.year,
+      fecha.month,
+      fecha.day,
+      m ~/ 60,
+      m % 60,
+    );
     final fin = inicio.add(Duration(minutes: duracionMinutos));
     if (inicio.isBefore(limite)) continue;
     // Tocarse en el borde no cuenta como cruce.
-    final cruza = ocupados.any((o) => inicio.isBefore(o.fin) && o.inicio.isBefore(fin));
+    final cruza = ocupados.any(
+      (o) => inicio.isBefore(o.fin) && o.inicio.isBefore(fin),
+    );
     if (!cruza) resultado.add(inicio);
   }
   return resultado;

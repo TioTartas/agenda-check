@@ -44,44 +44,46 @@ Future<void> _insertarCita(BaseDeDatos bd) async {
 }
 
 void main() {
-  testWidgets('El calendario muestra la cita, cambia a semana y abre el detalle',
-      (tester) async {
-    tester.view.physicalSize = const Size(1200, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'El calendario muestra la cita, cambia a semana y abre el detalle',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    final bd = (await tester.runAsync(() async {
-      final b = BaseDeDatos(NativeDatabase.memory());
-      await _insertarCita(b);
-      return b;
-    }))!;
+      final bd = (await tester.runAsync(() async {
+        final b = BaseDeDatos(NativeDatabase.memory());
+        await _insertarCita(b);
+        return b;
+      }))!;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: CalendarioInicio(bd: bd)),
-      ),
-    );
-    await _esperar(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: CalendarioInicio(bd: bd)),
+        ),
+      );
+      await _esperar(tester);
 
-    expect(find.textContaining('Ana'), findsOneWidget);
-    expect(find.text('Sin citas'), findsNothing);
+      expect(find.textContaining('Ana'), findsOneWidget);
+      expect(find.text('Sin citas'), findsNothing);
 
-    await tester.tap(find.text('Semana'));
-    await tester.pump(const Duration(seconds: 1));
-    await _esperar(tester);
-    expect(find.text('10:00 Ana'), findsOneWidget);
+      await tester.tap(find.text('Semana'));
+      await tester.pump(const Duration(seconds: 1));
+      await _esperar(tester);
+      expect(find.text('10:00 Ana'), findsOneWidget);
 
-    await tester.tap(find.text('Día'));
-    await tester.pump(const Duration(seconds: 1));
-    await _esperar(tester);
+      await tester.tap(find.text('Día'));
+      await tester.pump(const Duration(seconds: 1));
+      await _esperar(tester);
 
-    await tester.tap(find.textContaining('Ana'));
-    await tester.pump(const Duration(seconds: 1));
-    await _esperar(tester);
-    expect(find.byType(CitaDetallePagina), findsOneWidget);
+      await tester.tap(find.textContaining('Ana'));
+      await tester.pump(const Duration(seconds: 1));
+      await _esperar(tester);
+      expect(find.byType(CitaDetallePagina), findsOneWidget);
 
-    await _cerrar(tester, bd);
-  });
+      await _cerrar(tester, bd);
+    },
+  );
 
   testWidgets('Sin citas el calendario lo indica', (tester) async {
     final bd = (await tester.runAsync(

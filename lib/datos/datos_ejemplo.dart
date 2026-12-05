@@ -31,7 +31,13 @@ const _clientas = <(String, String, (int, int)?, String?, int?)>[
   ('Valeria Hernández', '5512345678', (3, 14), 'Prefiere tonos nude.', 0),
   ('Ximena García', '3312345670', (7, 22), 'Alérgica al acrílico líquido.', 1),
   ('Fernanda López', '8112345671', null, null, 1),
-  ('Daniela Martínez', '5587654321', (11, 5), 'Le gustan los diseños florales.', 0),
+  (
+    'Daniela Martínez',
+    '5587654321',
+    (11, 5),
+    'Le gustan los diseños florales.',
+    0,
+  ),
   ('Camila Rodríguez', '3398765432', null, null, 1),
   ('Regina Sánchez', '5523456789', (1, 30), null, 0),
   ('Paola Ramírez', '2221234567', null, 'Siempre llega 10 minutos antes.', 1),
@@ -39,7 +45,13 @@ const _clientas = <(String, String, (int, int)?, String?, int?)>[
   ('Andrea Torres', '3345678901', null, null, 0),
   ('Karla Gómez', '8156789012', (5, 18), 'Uñas cortas, forma cuadrada.', 1),
   ('Itzel Morales', '5567890123', null, null, null),
-  ('Jimena Castillo', '5578901234', (12, 2), 'Pide cita siempre en sábado.', null),
+  (
+    'Jimena Castillo',
+    '5578901234',
+    (12, 2),
+    'Pide cita siempre en sábado.',
+    null,
+  ),
 ];
 
 // Borra todos los datos y carga un conjunto realista de ejemplo, todo en una

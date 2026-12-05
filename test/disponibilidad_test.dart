@@ -4,7 +4,11 @@ import 'package:nails_check/logica/disponibilidad.dart';
 void main() {
   final fecha = DateTime(2030, 5, 10);
   final antes = DateTime(2030, 5, 1);
-  const jornada = JornadaDia(abierto: true, inicioMinutos: 540, finMinutos: 720);
+  const jornada = JornadaDia(
+    abierto: true,
+    inicioMinutos: 540,
+    finMinutos: 720,
+  );
 
   DateTime h(int hh, int mm, [int dia = 10]) => DateTime(2030, 5, dia, hh, mm);
 
@@ -14,20 +18,26 @@ void main() {
     List<Intervalo> ocupados = const [],
     DateTime? ahora,
     int? gracia,
-  }) =>
-      calcularHorasDisponibles(
-        fecha: fecha,
-        duracionMinutos: dur,
-        jornada: j,
-        ocupados: ocupados,
-        ahora: ahora ?? antes,
-        graciaMinutos: gracia ?? minutosDeGracia,
-      );
+  }) => calcularHorasDisponibles(
+    fecha: fecha,
+    duracionMinutos: dur,
+    jornada: j,
+    ocupados: ocupados,
+    ahora: ahora ?? antes,
+    graciaMinutos: gracia ?? minutosDeGracia,
+  );
 
   test('día cerrado devuelve vacío', () {
     expect(
-        calc(j: const JornadaDia(abierto: false, inicioMinutos: 540, finMinutos: 720)),
-        isEmpty);
+      calc(
+        j: const JornadaDia(
+          abierto: false,
+          inicioMinutos: 540,
+          finMinutos: 720,
+        ),
+      ),
+      isEmpty,
+    );
   });
 
   test('jornada null devuelve vacío', () {
@@ -43,7 +53,9 @@ void main() {
   });
 
   test('un bloqueo 10-11 quita las que se cruzan y deja 9:15 y 11:00', () {
-    final r = calc(ocupados: [Intervalo(inicio: h(10, 0), fin: h(11, 0))]);
+    final r = calc(
+      ocupados: [Intervalo(inicio: h(10, 0), fin: h(11, 0))],
+    );
     expect(r, contains(h(9, 15)));
     expect(r, contains(h(11, 0)));
     expect(r, isNot(contains(h(9, 30))));
@@ -52,7 +64,9 @@ void main() {
   });
 
   test('ocupado de varios días deja todo vacío', () {
-    final r = calc(ocupados: [Intervalo(inicio: h(0, 0, 9), fin: h(0, 0, 12))]);
+    final r = calc(
+      ocupados: [Intervalo(inicio: h(0, 0, 9), fin: h(0, 0, 12))],
+    );
     expect(r, isEmpty);
   });
 
@@ -104,13 +118,15 @@ void main() {
   test('duración o paso no positivos lanzan ArgumentError', () {
     expect(() => calc(dur: 0), throwsArgumentError);
     expect(
-        () => calcularHorasDisponibles(
-            fecha: fecha,
-            duracionMinutos: 30,
-            jornada: jornada,
-            ocupados: const [],
-            ahora: antes,
-            pasoMinutos: 0),
-        throwsArgumentError);
+      () => calcularHorasDisponibles(
+        fecha: fecha,
+        duracionMinutos: 30,
+        jornada: jornada,
+        ocupados: const [],
+        ahora: antes,
+        pasoMinutos: 0,
+      ),
+      throwsArgumentError,
+    );
   });
 }

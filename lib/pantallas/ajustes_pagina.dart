@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/ajustes_repo.dart';
 import '../datos/base_de_datos.dart';
+import '../logica/tema.dart';
 
 class AjustesPagina extends StatefulWidget {
   const AjustesPagina({super.key, required this.bd});
@@ -54,18 +55,20 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     }
   }
 
-  Future<void> _elegirColor(String titulo, int actual, bool principal) async {
+  Future<void> _elegirColor(
+    String titulo,
+    int actual,
+    Future<void> Function(int) guardar,
+    List<int> paleta,
+  ) async {
     final elegido = await showDialog<int>(
       context: context,
-      builder: (context) => _DialogoColor(titulo: titulo, inicial: actual),
+      builder: (context) =>
+          _DialogoColor(titulo: titulo, inicial: actual, paleta: paleta),
     );
     if (elegido == null) return;
     try {
-      if (principal) {
-        await guardarColores(widget.bd, primario: elegido);
-      } else {
-        await guardarColores(widget.bd, secundario: elegido);
-      }
+      await guardar(elegido);
     } catch (e) {
       _mensaje(_textoError(e));
     }
@@ -76,9 +79,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Restablecer colores?'),
-        content: const Text(
-          'Los colores volverán a los originales de la app.',
-        ),
+        content: const Text('Los colores volverán a los originales de la app.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -100,14 +101,19 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     }
   }
 
-  Widget _filaColor(String titulo, int color, bool principal) {
+  Widget _filaColor(
+    String titulo,
+    int color,
+    Future<void> Function(int) guardar,
+    List<int> paleta,
+  ) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: _Muestra(color: color, tamano: 36),
       title: Text(titulo),
       subtitle: Text(colorAHex(color)),
       trailing: const Icon(Icons.edit),
-      onTap: () => _elegirColor(titulo, color, principal),
+      onTap: () => _elegirColor(titulo, color, guardar, paleta),
     );
   }
 
@@ -168,43 +174,88 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                         children: [
                           Text('Colores', style: tema.textTheme.titleMedium),
                           const SizedBox(height: 4),
-                          _filaColor('Color principal', a.colorPrimario, true),
                           _filaColor(
-                            'Color secundario',
-                            a.colorSecundario,
-                            false,
+                            'Color de fondo',
+                            a.colorFondo,
+                            (c) => guardarColores(widget.bd, fondo: c),
+                            _paletaFondo,
                           ),
+                          _filaColor(
+                            'Color principal',
+                            a.colorPrincipal,
+                            (c) => guardarColores(widget.bd, principal: c),
+                            _paleta,
+                          ),
+                          _filaColor(
+                            'Color del texto',
+                            a.colorTexto,
+                            (c) => guardarColores(widget.bd, texto: c),
+                            _paletaTexto,
+                          ),
+                          if (contraste(
+                                Color(a.colorTexto),
+                                Color(a.colorFondo),
+                              ) <
+                              contrasteMinimo)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.info_outline,
+                                    size: 18,
+                                    color: tema.colorScheme.error,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'El texto podría leerse mal con este fondo',
+                                      style: TextStyle(
+                                        color: tema.colorScheme.error,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           const Divider(height: 24),
                           Text(
                             'Vista previa',
                             style: tema.textTheme.titleSmall,
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              FilledButton(
-                                onPressed: () {},
-                                child: const Text('Botón'),
-                              ),
-                              const Chip(label: Text('Etiqueta')),
-                              Card(
-                                color: tema.colorScheme.secondaryContainer,
-                                margin: EdgeInsets.zero,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Text(
-                                    'Tarjeta de ejemplo',
-                                    style: TextStyle(
-                                      color:
-                                          tema.colorScheme.onSecondaryContainer,
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: tema.colorScheme.surface,
+                              border: Border.all(color: Colors.black26),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Wrap(
+                              spacing: 12,
+                              runSpacing: 12,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  'Texto de ejemplo',
+                                  style: tema.textTheme.bodyLarge,
+                                ),
+                                Card(
+                                  margin: EdgeInsets.zero,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Text(
+                                      'Tarjeta de ejemplo',
+                                      style: tema.textTheme.bodyMedium,
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                                FilledButton(
+                                  onPressed: () {},
+                                  child: const Text('Botón'),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: 16),
                           Align(
@@ -285,7 +336,13 @@ const _paleta = <int>[
 ];
 
 class _DialogoColor extends StatefulWidget {
-  const _DialogoColor({required this.titulo, required this.inicial});
+  const _DialogoColor({
+    required this.titulo,
+    required this.inicial,
+    required this.paleta,
+  });
+
+  final List<int> paleta;
 
   final String titulo;
   final int inicial;
@@ -350,7 +407,7 @@ class _DialogoColorState extends State<_DialogoColor> {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  for (final c in _paleta)
+                  for (final c in widget.paleta)
                     GestureDetector(
                       key: ValueKey('paleta_${colorAHex(c)}'),
                       onTap: () => _poner(HSVColor.fromColor(Color(c))),
@@ -409,7 +466,9 @@ class _DialogoColorState extends State<_DialogoColor> {
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          onPressed: _error == null ? () => Navigator.pop(context, _argb) : null,
+          onPressed: _error == null
+              ? () => Navigator.pop(context, _argb)
+              : null,
           child: const Text('Aplicar'),
         ),
       ],
@@ -437,3 +496,31 @@ class _DialogoColorState extends State<_DialogoColor> {
     );
   }
 }
+
+const _paletaFondo = <int>[
+  0xFFFFFFFF, // blanco
+  0xFFFFF8F7, // rosado muy claro (original)
+  0xFFFFF0F1, // rosa pálido
+  0xFFFFF3E0, // durazno
+  0xFFFFFDE7, // crema
+  0xFFF3E5F5, // lila pálido
+  0xFFE3F2FD, // azul pálido
+  0xFFE8F5E9, // verde pálido
+  0xFFF5F5F5, // gris claro
+  0xFFEEEEEE, // gris perla
+  0xFF303030, // gris oscuro
+  0xFF1E1E1E, // casi negro
+];
+
+const _paletaTexto = <int>[
+  0xFF22191A, // casi negro rosado (original)
+  0xFF000000, // negro
+  0xFF212121, // gris muy oscuro
+  0xFF4E342E, // café
+  0xFF880E4F, // vino
+  0xFF4A148C, // morado oscuro
+  0xFF0D47A1, // azul oscuro
+  0xFF1B5E20, // verde oscuro
+  0xFFFFFFFF, // blanco
+  0xFFF5F5F5, // gris claro
+];

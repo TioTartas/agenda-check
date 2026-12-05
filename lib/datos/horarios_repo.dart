@@ -16,7 +16,9 @@ Future<void> _guardarSinValidar(
   required int inicioMinutos,
   required int finMinutos,
 }) async {
-  await bd.into(bd.horariosBase).insert(
+  await bd
+      .into(bd.horariosBase)
+      .insert(
         HorariosBaseCompanion.insert(
           diaSemana: diaSemana,
           horaInicioMinutos: inicioMinutos,

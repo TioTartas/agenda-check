@@ -31,7 +31,7 @@ List<({DateTime inicio, DateTime fin})> generarFechasSerie({
 
   final resultado = <({DateTime inicio, DateTime fin})>[];
   // Se avanza con DateTime(y, m, d + i) para evitar problemas de horario de verano.
-  for (var i = 0;; i++) {
+  for (var i = 0; ; i++) {
     final dia = DateTime(primero.year, primero.month, primero.day + i);
     if (dia.isAfter(ultimo)) break;
     if (!diasSemana.contains(dia.weekday)) continue;
@@ -61,7 +61,9 @@ Future<int> crearBloqueo(
   if (!f.isAfter(i)) {
     throw ArgumentError('El fin debe ser después del inicio.');
   }
-  return bd.into(bd.bloqueos).insert(
+  return bd
+      .into(bd.bloqueos)
+      .insert(
         BloqueosCompanion.insert(
           inicio: i,
           fin: f,
@@ -93,7 +95,9 @@ Future<int> crearSerieBloqueos(
   final serieId = DateTime.now().microsecondsSinceEpoch.toString();
   await bd.transaction(() async {
     for (final f in fechas) {
-      await bd.into(bd.bloqueos).insert(
+      await bd
+          .into(bd.bloqueos)
+          .insert(
             BloqueosCompanion.insert(
               inicio: f.inicio,
               fin: f.fin,
@@ -111,10 +115,10 @@ Future<void> borrarBloqueo(BaseDeDatos bd, int id) =>
 
 // Borra los bloqueos de la serie cuyo inicio sea [desde] o posterior.
 Future<int> borrarSerieDesde(BaseDeDatos bd, String serieId, DateTime desde) =>
-    (bd.delete(bd.bloqueos)
-          ..where((t) =>
-              t.serieId.equals(serieId) &
-              t.inicio.isBiggerOrEqualValue(desde)))
+    (bd.delete(bd.bloqueos)..where(
+          (t) =>
+              t.serieId.equals(serieId) & t.inicio.isBiggerOrEqualValue(desde),
+        ))
         .go();
 
 // Bloqueos que terminan después de [desde], ordenados por inicio.

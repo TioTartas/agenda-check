@@ -51,44 +51,56 @@ void main() {
       final d = DateTime(2026, 12, 7);
       expect(
         () => generarFechasSerie(
-            desde: d, hasta: d, diasSemana: {}, inicioMinutos: 60, finMinutos: 120),
+          desde: d,
+          hasta: d,
+          diasSemana: {},
+          inicioMinutos: 60,
+          finMinutos: 120,
+        ),
         throwsArgumentError,
       );
       expect(
         () => generarFechasSerie(
-            desde: d, hasta: d, diasSemana: {1}, inicioMinutos: 120, finMinutos: 120),
+          desde: d,
+          hasta: d,
+          diasSemana: {1},
+          inicioMinutos: 120,
+          finMinutos: 120,
+        ),
         throwsArgumentError,
       );
       expect(
         () => generarFechasSerie(
-            desde: d,
-            hasta: DateTime(2026, 12, 6),
-            diasSemana: {1},
-            inicioMinutos: 60,
-            finMinutos: 120),
+          desde: d,
+          hasta: DateTime(2026, 12, 6),
+          diasSemana: {1},
+          inicioMinutos: 60,
+          finMinutos: 120,
+        ),
         throwsArgumentError,
       );
       expect(
         () => generarFechasSerie(
-            desde: d,
-            hasta: DateTime(2027, 12, 8),
-            diasSemana: {1},
-            inicioMinutos: 60,
-            finMinutos: 120),
+          desde: d,
+          hasta: DateTime(2027, 12, 8),
+          diasSemana: {1},
+          inicioMinutos: 60,
+          finMinutos: 120,
+        ),
         throwsArgumentError,
       );
     });
   });
 
   Future<int> serie() => crearSerieBloqueos(
-        bd,
-        desde: DateTime(2026, 12, 7),
-        hasta: DateTime(2026, 12, 20),
-        diasSemana: {1, 2, 3},
-        inicioMinutos: 600,
-        finMinutos: 660,
-        motivo: 'Comida',
-      );
+    bd,
+    desde: DateTime(2026, 12, 7),
+    hasta: DateTime(2026, 12, 20),
+    diasSemana: {1, 2, 3},
+    inicioMinutos: 600,
+    finMinutos: 660,
+    motivo: 'Comida',
+  );
 
   test('crearSerieBloqueos inserta todas con el mismo serieId', () async {
     expect(await serie(), 6);
@@ -114,25 +126,40 @@ void main() {
     expect((await bd.select(bd.bloqueos).get()).length, 5);
   });
 
-  test('bloqueo de todo el día va de 00:00 a 00:00 del día siguiente', () async {
-    await crearBloqueo(
-      bd,
-      inicio: DateTime(2026, 12, 30, 15),
-      fin: DateTime(2026, 12, 31, 8),
-      todoElDia: true,
-      motivo: 'Vacaciones',
-    );
-    final b = (await bd.select(bd.bloqueos).get()).single;
-    expect(b.inicio, DateTime(2026, 12, 30));
-    expect(b.fin, DateTime(2027, 1, 1));
-    expect(b.todoElDia, isTrue);
-    expect(b.serieId, isNull);
-  });
+  test(
+    'bloqueo de todo el día va de 00:00 a 00:00 del día siguiente',
+    () async {
+      await crearBloqueo(
+        bd,
+        inicio: DateTime(2026, 12, 30, 15),
+        fin: DateTime(2026, 12, 31, 8),
+        todoElDia: true,
+        motivo: 'Vacaciones',
+      );
+      final b = (await bd.select(bd.bloqueos).get()).single;
+      expect(b.inicio, DateTime(2026, 12, 30));
+      expect(b.fin, DateTime(2027, 1, 1));
+      expect(b.todoElDia, isTrue);
+      expect(b.serieId, isNull);
+    },
+  );
 
   test('verBloqueosDesde filtra y ordena', () async {
-    await crearBloqueo(bd, inicio: DateTime(2026, 12, 10, 9), fin: DateTime(2026, 12, 10, 10));
-    await crearBloqueo(bd, inicio: DateTime(2026, 12, 1, 9), fin: DateTime(2026, 12, 1, 10));
-    await crearBloqueo(bd, inicio: DateTime(2026, 12, 5, 9), fin: DateTime(2026, 12, 5, 10));
+    await crearBloqueo(
+      bd,
+      inicio: DateTime(2026, 12, 10, 9),
+      fin: DateTime(2026, 12, 10, 10),
+    );
+    await crearBloqueo(
+      bd,
+      inicio: DateTime(2026, 12, 1, 9),
+      fin: DateTime(2026, 12, 1, 10),
+    );
+    await crearBloqueo(
+      bd,
+      inicio: DateTime(2026, 12, 5, 9),
+      fin: DateTime(2026, 12, 5, 10),
+    );
     final l = await verBloqueosDesde(bd, DateTime(2026, 12, 4)).first;
     expect(l.map((b) => b.inicio.day), [5, 10]);
   });

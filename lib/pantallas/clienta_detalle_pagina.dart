@@ -319,13 +319,10 @@ class _TarjetaFidelidad extends StatelessWidget {
                   if (seleccion != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        () {
-                          final p = promos.firstWhere((p) => p.id == seleccion);
-                          return '${p.nombre}: después de ${p.visitasNecesarias} visitas, ${descripcionPremio(p)}';
-                        }(),
-                        style: Theme.of(ctx).textTheme.bodySmall,
-                      ),
+                      child: Text(() {
+                        final p = promos.firstWhere((p) => p.id == seleccion);
+                        return '${p.nombre}: después de ${p.visitasNecesarias} visitas, ${descripcionPremio(p)}';
+                      }(), style: Theme.of(ctx).textTheme.bodySmall),
                     ),
                   if (r.visitas > 0) ...[
                     const Divider(),

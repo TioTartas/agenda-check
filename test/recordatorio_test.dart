@@ -15,15 +15,19 @@ void main() {
   group('momentos', () {
     test('previo y siguiente', () {
       final ahora = DateTime(2026, 12, 2, 10);
-      expect(momentoPrevio(dia: dia, minutos: min, ahora: ahora),
-          DateTime(2026, 11, 27, 21));
+      expect(
+        momentoPrevio(dia: dia, minutos: min, ahora: ahora),
+        DateTime(2026, 11, 27, 21),
+      );
       expect(momentoSiguiente(dia: dia, minutos: min, ahora: ahora), viernes);
     });
 
     test('justo en R, R es el previo', () {
       expect(momentoPrevio(dia: dia, minutos: min, ahora: viernes), viernes);
-      expect(momentoSiguiente(dia: dia, minutos: min, ahora: viernes),
-          DateTime(2026, 12, 11, 21));
+      expect(
+        momentoSiguiente(dia: dia, minutos: min, ahora: viernes),
+        DateTime(2026, 12, 11, 21),
+      );
     });
   });
 
@@ -33,8 +37,10 @@ void main() {
       expect(avisa(DateTime(2026, 12, 3, 12), DateTime(2026, 11, 28)), isFalse);
     });
     test('viernes 20:59 no avisa (respaldo del ciclo anterior)', () {
-      expect(avisa(DateTime(2026, 12, 4, 20, 59), DateTime(2026, 11, 28)),
-          isFalse);
+      expect(
+        avisa(DateTime(2026, 12, 4, 20, 59), DateTime(2026, 11, 28)),
+        isFalse,
+      );
     });
     test('viernes 21:00 avisa con respaldo de hace 8 días', () {
       expect(avisa(viernes, viejo), isTrue);
@@ -49,15 +55,21 @@ void main() {
       expect(avisa(DateTime(2026, 12, 5, 10), viejo), isTrue);
     });
     test('deja de avisar tras respaldar el sábado', () {
-      expect(avisa(DateTime(2026, 12, 5, 11), DateTime(2026, 12, 5, 10)),
-          isFalse);
+      expect(
+        avisa(DateTime(2026, 12, 5, 11), DateTime(2026, 12, 5, 10)),
+        isFalse,
+      );
     });
   });
 
   group('proximosRecordatorios', () {
     test('lista los próximos viernes', () {
       final l = proximosRecordatorios(
-          dia: dia, minutos: min, ahora: DateTime(2026, 12, 2), cuantos: 3);
+        dia: dia,
+        minutos: min,
+        ahora: DateTime(2026, 12, 2),
+        cuantos: 3,
+      );
       expect(l, [
         DateTime(2026, 12, 4, 21),
         DateTime(2026, 12, 11, 21),
@@ -77,13 +89,18 @@ void main() {
     });
     test('cambio de día a lunes', () {
       final l = proximosRecordatorios(
-          dia: 1, minutos: 9 * 60, ahora: DateTime(2026, 12, 4), cuantos: 2);
+        dia: 1,
+        minutos: 9 * 60,
+        ahora: DateTime(2026, 12, 4),
+        cuantos: 2,
+      );
       expect(l, [DateTime(2026, 12, 7, 9), DateTime(2026, 12, 14, 9)]);
     });
     test('por defecto 8', () {
       expect(
-          proximosRecordatorios(dia: dia, minutos: min, ahora: viernes).length,
-          8);
+        proximosRecordatorios(dia: dia, minutos: min, ahora: viernes).length,
+        8,
+      );
     });
   });
 
