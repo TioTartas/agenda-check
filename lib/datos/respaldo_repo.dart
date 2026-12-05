@@ -61,6 +61,7 @@ Future<Map<String, dynamic>> exportarRespaldo(
       'clientas': filas(await bd.select(bd.clientas).get()),
       'citas': filas(await bd.select(bd.citas).get()),
       'premios': filas(await bd.select(bd.premios).get()),
+      'ajustes': filas(await bd.select(bd.ajustes).get()),
     },
   };
 }
@@ -134,9 +135,13 @@ Future<void> _borrarTablas(BaseDeDatos bd) async {
 }
 
 // Borra todas las filas de todas las tablas en una transacción.
-// No toca los ajustes de respaldo (viven en SharedPreferences).
+// Borra también nombre y colores (vuelven a los de por defecto). No toca los
+// ajustes de respaldo (viven en SharedPreferences).
 Future<void> borrarTodosLosDatos(BaseDeDatos bd) =>
-    bd.transaction(() => _borrarTablas(bd));
+    bd.transaction(() async {
+      await _borrarTablas(bd);
+      await bd.delete(bd.ajustes).go();
+    });
 
 // Conteos de lo que hay ahora en la base de datos.
 Future<ResumenRespaldo> resumenActual(BaseDeDatos bd) async => leerResumen(
@@ -178,6 +183,11 @@ Future<void> importarRespaldo(BaseDeDatos bd, String texto) async {
       await insertar(bd.clientas, 'clientas', Clienta.fromJson);
       await insertar(bd.citas, 'citas', Cita.fromJson);
       await insertar(bd.premios, 'premios', Premio.fromJson);
+      // Respaldos viejos no traen ajustes: se conservan los actuales.
+      if (tablas['ajustes'] != null) {
+        await bd.delete(bd.ajustes).go();
+        await insertar(bd.ajustes, 'ajustes', Ajuste.fromJson);
+      }
     });
   } catch (_) {
     throw ArgumentError(

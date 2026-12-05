@@ -150,7 +150,7 @@ void main() {
     expect(fa['citas']!.length, 5);
     expect(fa['premios']!.length, 2);
     expect(fb, fa);
-    final res = leerResumen(texto, versionBaseDeDatosActual: 5);
+    final res = leerResumen(texto, versionBaseDeDatosActual: 6);
     expect(res.clientas, 2);
     expect(res.citas, 5);
     expect(res.servicios, 2);

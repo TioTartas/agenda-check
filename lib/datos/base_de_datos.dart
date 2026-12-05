@@ -19,13 +19,14 @@ part 'base_de_datos.g.dart';
     Bloqueos,
     Promociones,
     Premios,
+    Ajustes,
   ],
 )
 class BaseDeDatos extends _$BaseDeDatos {
   BaseDeDatos(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -67,6 +68,9 @@ class BaseDeDatos extends _$BaseDeDatos {
             await m.createTable(schema.promociones);
             await m.createTable(schema.premios);
             await m.addColumn(schema.clientas, schema.clientas.promocionId);
+          },
+          from5To6: (m, schema) async {
+            await m.createTable(schema.ajustes);
           },
         ),
         beforeOpen: (details) async {

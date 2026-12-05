@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/ajustes_repo.dart';
 import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
 import '../logica/recordatorio.dart';
 import 'agenda_pagina.dart';
+import 'ajustes_pagina.dart';
 import 'bloqueos_pagina.dart';
 import 'calendario_inicio.dart';
 import 'clientas_pagina.dart';
@@ -25,6 +27,7 @@ class InicioPagina extends StatefulWidget {
 class _InicioPaginaState extends State<InicioPagina>
     with WidgetsBindingObserver {
   bool _avisar = false;
+  late final Stream<AjustesNegocio> _ajustes = verAjustesNegocio(widget.bd);
 
   @override
   void initState() {
@@ -144,7 +147,21 @@ class _InicioPaginaState extends State<InicioPagina>
         : <Widget>[];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('nailsCheck')),
+      appBar: AppBar(
+        title: StreamBuilder<AjustesNegocio>(
+          stream: _ajustes,
+          initialData: const AjustesNegocio(),
+          builder: (context, snap) =>
+              Text(snap.data?.nombre ?? nombreNegocioPorDefecto),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'Ajustes',
+            onPressed: () => _abrir((_) => AjustesPagina(bd: bd)),
+          ),
+        ],
+      ),
       body: LayoutBuilder(
         builder: (context, c) {
           if (c.maxWidth >= 900) {

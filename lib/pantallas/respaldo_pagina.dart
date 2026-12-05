@@ -543,7 +543,8 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
         const SizedBox(height: 8),
         Text(
           'Elimina clientas, citas, servicios, jornada, bloqueos, promociones '
-          'y premios de esta tablet. No se puede deshacer.',
+          'y premios de esta tablet. También regresa el nombre del negocio a '
+          '"nailsCheck" y los colores a los originales. No se puede deshacer.',
           style: TextStyle(color: tema.colorScheme.error),
         ),
         const SizedBox(height: 12),
@@ -650,7 +651,8 @@ class _DialogoBorrarState extends State<_DialogoBorrar> {
             'Se borrarán ${r.clientas} clientas, ${r.citas} citas, '
             '${r.servicios} servicios, ${r.promociones} promociones, '
             '${r.premios} premios y ${r.bloqueos} bloqueos, además de tu '
-            'jornada laboral.',
+            'jornada laboral. También el nombre del negocio volverá a '
+            '"nailsCheck" y los colores a los originales.',
           ),
           const SizedBox(height: 12),
           const Text('Antes se guardará una copia automática en la tablet.'),

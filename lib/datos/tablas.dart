@@ -126,3 +126,13 @@ class Bloqueos extends Table {
   TextColumn get serieId => text().nullable()();
   BoolColumn get todoElDia => boolean().withDefault(const Constant(false))();
 }
+
+// Ajustes del negocio (clave/valor): nombre, colores del tema.
+@DataClassName('Ajuste')
+class Ajustes extends Table {
+  TextColumn get clave => text()();
+  TextColumn get valor => text()();
+
+  @override
+  Set<Column> get primaryKey => {clave};
+}

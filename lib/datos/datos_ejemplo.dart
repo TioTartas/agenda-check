@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import 'ajustes_repo.dart';
 import 'base_de_datos.dart';
 import 'promociones_repo.dart';
 import 'respaldo_repo.dart';
@@ -46,7 +47,9 @@ const _clientas = <(String, String, (int, int)?, String?, int?)>[
 Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
   final ahoraReal = ahora ?? DateTime.now();
   return bd.transaction(() async {
+    final ajustesPrevios = await leerAjustesNegocio(bd);
     await borrarTodosLosDatos(bd);
+    await restaurarAjustesNegocio(bd, ajustesPrevios);
     final azar = Random(2024);
 
     // Jornada: lunes a sábado (sábado hasta las 15:00), domingo cerrado.
