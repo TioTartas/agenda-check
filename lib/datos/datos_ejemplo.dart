@@ -23,10 +23,19 @@ const _servicios = <(String, int, double)>[
   ('Pedicure spa', 60, 300),
   ('Retiro de gel', 30, 100),
   ('Diseño de uñas', 90, 380),
+  ('Gelish en pies', 60, 250),
+  ('Uñas esculturales', 150, 650),
+  ('Relleno acrílico', 90, 350),
+  ('Nail art por uña', 15, 40),
+  ('Parafina', 30, 120),
+  ('Manicure ruso', 75, 400),
 ];
 
-// (nombre, teléfono, cumpleaños mes/día o null, notas, promoción: 0 = 10 visitas,
-// 1 = 5 visitas, null = ninguna)
+// Índice del servicio corto (Retiro de gel) para rellenar huecos al cierre.
+const _servicioCorto = 4;
+
+// (nombre, teléfono, cumpleaños mes/día o null, notas, promoción: índice en la
+// lista de promociones o null = ninguna)
 const _clientas = <(String, String, (int, int)?, String?, int?)>[
   ('Valeria Hernández', '5512345678', (3, 14), 'Prefiere tonos nude.', 0),
   ('Ximena García', '3312345670', (7, 22), 'Alérgica al acrílico líquido.', 1),
@@ -44,6 +53,28 @@ const _clientas = <(String, String, (int, int)?, String?, int?)>[
   ('Mariana Flores', '5534567890', (9, 9), null, 0),
   ('Andrea Torres', '3345678901', null, null, 0),
   ('Karla Gómez', '8156789012', (5, 18), 'Uñas cortas, forma cuadrada.', 1),
+  ('Guadalupe Vázquez', '5545678901', (12, 12), null, 2),
+  (
+    'Sofía Jiménez',
+    '3356789012',
+    null,
+    'Prefiere el esmalte semipermanente.',
+    2,
+  ),
+  ('Abril Cervantes', '8167890123', (4, 3), null, 2),
+  ('Renata Ortega', '2228901234', null, null, 2),
+  ('Lucía Domínguez', '5589012345', (8, 27), 'Le gusta el acabado mate.', 3),
+  ('Montserrat Reyes', '3390123456', null, null, 3),
+  ('Yaretzi Navarro', '8101234567', (10, 31), null, 1),
+  (
+    'Brenda Aguilar',
+    '5512309876',
+    null,
+    'Trae su propio diseño de referencia.',
+    0,
+  ),
+  ('Dulce Mendoza', '3323456789', (2, 14), null, 1),
+  ('Frida Salazar', '2234567890', null, null, 2),
   ('Itzel Morales', '5567890123', null, null, null),
   (
     'Jimena Castillo',
@@ -52,6 +83,8 @@ const _clientas = <(String, String, (int, int)?, String?, int?)>[
     'Pide cita siempre en sábado.',
     null,
   ),
+  ('Nayeli Rivera', '3367891234', (6, 8), null, null),
+  ('Ana Paula Cruz', '8178902345', null, 'Prefiere citas por la tarde.', null),
 ];
 
 // Borra todos los datos y carga un conjunto realista de ejemplo, todo en una
@@ -93,6 +126,7 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       );
     }
 
+    final idsPromo = <int>[];
     final idPromo10 = await crearPromocion(
       bd,
       nombre: '10 visitas = 1 servicio gratis',
@@ -106,10 +140,24 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       tipoPremio: TipoPremio.descuento,
       descuentoPorcentaje: 30,
     );
+    final idPromo8 = await crearPromocion(
+      bd,
+      nombre: '8 visitas = 50% de descuento',
+      visitasNecesarias: 8,
+      tipoPremio: TipoPremio.descuento,
+      descuentoPorcentaje: 50,
+    );
+    final idPromo15 = await crearPromocion(
+      bd,
+      nombre: '15 visitas = 1 servicio gratis',
+      visitasNecesarias: 15,
+      tipoPremio: TipoPremio.servicioGratis,
+    );
+    idsPromo.addAll([idPromo10, idPromo5, idPromo8, idPromo15]);
 
     final idsClienta = <int>[];
     for (final c in _clientas) {
-      final promo = c.$5 == null ? null : (c.$5 == 0 ? idPromo10 : idPromo5);
+      final promo = c.$5 == null ? null : idsPromo[c.$5!];
       idsClienta.add(
         await bd
             .into(bd.clientas)
@@ -133,14 +181,19 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
     DateTime dia(int offset) => DateTime(hoy.year, hoy.month, hoy.day + offset);
     int cierre(DateTime d) => d.weekday == 6 ? 15 * 60 : 19 * 60;
 
-    // Día del bloqueo: primer día laborable entre mañana y 6 días.
-    DateTime? diaBloqueo;
-    for (var o = 2; o <= 6; o++) {
-      if (dia(o).weekday != 7) {
-        diaBloqueo = dia(o);
-        break;
+    // Días de bloqueo: el primer día laborable entre 2 y 6 días, y otro entre 9
+    // y 13 días.
+    DateTime? primerLaborable(int desde, int hasta) {
+      for (var o = desde; o <= hasta; o++) {
+        if (dia(o).weekday != 7) return dia(o);
       }
+      return null;
     }
+
+    final diasBloqueo = <DateTime>[
+      ?primerLaborable(2, 6),
+      ?primerLaborable(9, 13),
+    ];
 
     List<_Hueco> huecosDia(
       DateTime d, {
@@ -148,7 +201,7 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       required int maximo,
       int desde = 0,
     }) {
-      final limite = cierre(d) - (d == diaBloqueo ? 120 : 0);
+      final limite = cierre(d) - (diasBloqueo.contains(d) ? 120 : 0);
       var cursor = max(10 * 60, ((desde + 14) ~/ 15) * 15);
       final n = minimo + azar.nextInt(maximo - minimo + 1);
       final lista = <_Hueco>[];
@@ -159,7 +212,7 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
           // Reintenta con un servicio corto antes de rendirse.
           final corto = inicio + 30 <= limite;
           if (!corto) break;
-          lista.add(_Hueco(d, inicio, 4));
+          lista.add(_Hueco(d, inicio, _servicioCorto));
           cursor = inicio + 30;
           continue;
         }
@@ -170,24 +223,24 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
     }
 
     final pasados = <_Hueco>[];
-    for (var o = -28; o <= -1; o++) {
+    for (var o = -42; o <= -1; o++) {
       final d = dia(o);
       if (d.weekday == 7) continue;
-      pasados.addAll(huecosDia(d, minimo: 2, maximo: 4));
+      pasados.addAll(huecosDia(d, minimo: 4, maximo: 8));
     }
     final futuros = <_Hueco>[];
-    for (var o = 0; o <= 6; o++) {
+    for (var o = 0; o <= 13; o++) {
       final d = dia(o);
       if (d.weekday == 7) continue;
       // Hoy solo después de la hora actual.
       final desde = o == 0 ? ahoraReal.hour * 60 + ahoraReal.minute + 1 : 0;
-      futuros.addAll(huecosDia(d, minimo: 3, maximo: 5, desde: desde));
+      futuros.addAll(huecosDia(d, minimo: 6, maximo: 10, desde: desde));
     }
 
     // ---- Estado de las citas pasadas.
     final estados = <EstadoCita>[];
     for (var i = 0; i < pasados.length; i++) {
-      if (i == 9 || i == 37) {
+      if (i == 9 || i == 37 || i == 71 || i == 120) {
         estados.add(EstadoCita.cancelada);
       } else if (azar.nextDouble() < 0.08) {
         estados.add(EstadoCita.noAsistio);
@@ -199,18 +252,28 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
     // ---- Clienta de cada cita pasada. Las completadas siguen cupos para que
     // haya premio pendiente (0), premio reclamado (1) y clientas a medio camino.
     final secuencia = <int>[
-      for (var i = 0; i < 12; i++) 0,
-      for (var i = 0; i < 7; i++) 1,
+      for (var i = 0; i < 12; i++) 0, // premio pendiente (10 visitas)
+      for (var i = 0; i < 7; i++) 1, // premio reclamado (5 visitas)
       for (var i = 0; i < 3; i++) 2,
       for (var i = 0; i < 6; i++) 3,
       for (var i = 0; i < 4; i++) 4,
       for (var c = 5; c <= 9; c++)
         for (var i = 0; i < 2 + azar.nextInt(3); i++) c,
+      for (var i = 0; i < 9; i++) 10, // premio pendiente (8 visitas)
+      for (var i = 0; i < 4; i++) 11,
+      for (var i = 0; i < 6; i++) 12,
+      for (var i = 0; i < 10; i++) 13, // premio reclamado (8 visitas)
+      for (var i = 0; i < 16; i++) 14, // premio pendiente (15 visitas)
+      for (var i = 0; i < 9; i++) 15,
+      for (var i = 0; i < 11; i++) 16, // dos premios pendientes (5 visitas)
+      for (var c = 17; c <= 19; c++)
+        for (var i = 0; i < 2 + azar.nextInt(3); i++) c,
     ]..shuffle(azar);
     var siguiente = 0;
+    // Las que sobran van a clientas sin promoción.
     int clientaCompletada() => siguiente < secuencia.length
         ? secuencia[siguiente++]
-        : 10 + azar.nextInt(2);
+        : 20 + azar.nextInt(4);
 
     for (var i = 0; i < pasados.length; i++) {
       final h = pasados[i];
@@ -236,28 +299,18 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       );
     }
 
-    // ---- Bloqueo de 2 horas al final del día elegido.
-    if (diaBloqueo != null) {
-      final fin = cierre(diaBloqueo);
+    // ---- Bloqueos de 2 horas al final de los días elegidos.
+    const motivos = ['Cita médica', 'Trámite personal'];
+    for (var i = 0; i < diasBloqueo.length; i++) {
+      final d = diasBloqueo[i];
+      final fin = cierre(d);
       await bd
           .into(bd.bloqueos)
           .insert(
             BloqueosCompanion.insert(
-              inicio: DateTime(
-                diaBloqueo.year,
-                diaBloqueo.month,
-                diaBloqueo.day,
-                0,
-                fin - 120,
-              ),
-              fin: DateTime(
-                diaBloqueo.year,
-                diaBloqueo.month,
-                diaBloqueo.day,
-                0,
-                fin,
-              ),
-              motivo: const Value('Cita médica'),
+              inicio: DateTime(d.year, d.month, d.day, 0, fin - 120),
+              fin: DateTime(d.year, d.month, d.day, 0, fin),
+              motivo: Value(motivos[i]),
             ),
           );
     }
@@ -265,7 +318,7 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
     // ---- Premios con las reglas reales de la app.
     for (var i = 0; i < idsClienta.length; i++) {
       final premios = await otorgarPremiosPendientes(bd, idsClienta[i]);
-      if (i == 1 && premios.isNotEmpty) {
+      if ((i == 1 || i == 13) && premios.isNotEmpty) {
         // Reclama el primero en la última cita completada (posterior a la que
         // lo ganó); esa cita deja de contar como visita.
         final libres = await citasParaReclamar(bd, idsClienta[i]);

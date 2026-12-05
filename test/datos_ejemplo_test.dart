@@ -20,19 +20,19 @@ void main() {
     'crea servicios, clientas, promociones y citas pasadas y futuras',
     () async {
       final servicios = await bd.select(bd.servicios).get();
-      expect(servicios.length, 6);
+      expect(servicios.length, 12);
       expect(servicios.every((s) => s.duracionMinutos % 15 == 0), isTrue);
-      expect((await bd.select(bd.clientas).get()).length, 12);
-      expect((await bd.select(bd.promociones).get()).length, 2);
+      expect((await bd.select(bd.clientas).get()).length, 24);
+      expect((await bd.select(bd.promociones).get()).length, 4);
       expect((await bd.select(bd.horariosBase).get()).length, 7);
-      expect((await bd.select(bd.bloqueos).get()).length, 1);
+      expect((await bd.select(bd.bloqueos).get()).length, 2);
       final citas = await bd.select(bd.citas).get();
       expect(
         citas.where((c) => c.inicio.isBefore(ahora)).length,
-        greaterThan(30),
+        greaterThan(150),
       );
       final futuras = citas.where((c) => c.inicio.isAfter(ahora)).toList();
-      expect(futuras.length, greaterThan(10));
+      expect(futuras.length, greaterThan(60));
       expect(futuras.every((c) => c.estado == EstadoCita.programada), isTrue);
       expect(citas.where((c) => c.estado == EstadoCita.cancelada), isNotEmpty);
       expect(citas.where((c) => c.estado == EstadoCita.noAsistio), isNotEmpty);
@@ -70,21 +70,24 @@ void main() {
   );
 
   test('el bloqueo no choca con citas programadas', () async {
-    final b = (await bd.select(bd.bloqueos).get()).single;
-    expect(b.motivo, 'Cita médica');
-    expect(b.fin.difference(b.inicio), const Duration(hours: 2));
-    expect(b.inicio.isAfter(ahora), isTrue);
+    final bloqueos = await bd.select(bd.bloqueos).get();
+    expect(bloqueos.length, 2);
+    expect({for (final b in bloqueos) b.inicio.day}.length, 2);
     final citas = await bd.select(bd.citas).get();
-    for (final c in citas) {
-      expect(c.inicio.isBefore(b.fin) && c.fin.isAfter(b.inicio), isFalse);
+    for (final b in bloqueos) {
+      expect(b.fin.difference(b.inicio), const Duration(hours: 2));
+      expect(b.inicio.isAfter(ahora), isTrue);
+      for (final c in citas) {
+        expect(c.inicio.isBefore(b.fin) && c.fin.isAfter(b.inicio), isFalse);
+      }
     }
   });
 
-  test('hay un premio pendiente y uno reclamado coherentes', () async {
+  test('hay premios pendientes y reclamados coherentes', () async {
     final premios = await bd.select(bd.premios).get();
-    expect(premios.where((p) => p.reclamadoEl == null), isNotEmpty);
+    expect(premios.where((p) => p.reclamadoEl == null).length, greaterThan(1));
     final reclamados = premios.where((p) => p.citaReclamoId != null).toList();
-    expect(reclamados, isNotEmpty);
+    expect(reclamados.length, greaterThan(1));
     for (final p in reclamados) {
       final cita = await (bd.select(
         bd.citas,
