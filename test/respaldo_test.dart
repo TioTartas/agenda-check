@@ -1,0 +1,290 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nails_check/datos/ajustes_respaldo.dart';
+import 'package:nails_check/datos/base_de_datos.dart';
+import 'package:nails_check/datos/bloqueos_repo.dart';
+import 'package:nails_check/datos/promociones_repo.dart';
+import 'package:nails_check/datos/respaldo_repo.dart';
+import 'package:nails_check/datos/tablas.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _llenar(BaseDeDatos bd) async {
+  final s1 = await bd
+      .into(bd.servicios)
+      .insert(
+        ServiciosCompanion.insert(
+          nombre: 'Manicure',
+          duracionMinutos: 60,
+          precio: const Value(250.5),
+        ),
+      );
+  final s2 = await bd
+      .into(bd.servicios)
+      .insert(ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 90));
+  for (var d = 1; d <= 7; d++) {
+    await bd
+        .into(bd.horariosBase)
+        .insert(
+          HorariosBaseCompanion.insert(
+            diaSemana: d,
+            horaInicioMinutos: 540,
+            horaFinMinutos: 1080,
+            abierto: Value(d != 7),
+          ),
+        );
+  }
+  await crearBloqueo(
+    bd,
+    inicio: DateTime(2026, 12, 24),
+    fin: DateTime(2026, 12, 24),
+    motivo: 'Navidad',
+    todoElDia: true,
+  );
+  await crearSerieBloqueos(
+    bd,
+    desde: DateTime(2026, 12, 7),
+    hasta: DateTime(2026, 12, 28),
+    diasSemana: {1},
+    inicioMinutos: 780,
+    finMinutos: 840,
+    motivo: 'Comida',
+  );
+  final p1 = await crearPromocion(
+    bd,
+    nombre: 'Descuento',
+    visitasNecesarias: 2,
+    tipoPremio: TipoPremio.descuento,
+    descuentoPorcentaje: 20,
+  );
+  await crearPromocion(
+    bd,
+    nombre: 'Gratis',
+    visitasNecesarias: 5,
+    tipoPremio: TipoPremio.servicioGratis,
+  );
+  final c1 = await bd
+      .into(bd.clientas)
+      .insert(
+        ClientasCompanion.insert(
+          nombre: 'Ana',
+          telefono: const Value('555'),
+          cumpleanos: Value(DateTime(1990, 5, 3)),
+          promocionId: Value(p1),
+        ),
+      );
+  final c2 = await bd
+      .into(bd.clientas)
+      .insert(ClientasCompanion.insert(nombre: 'Bea'));
+  Future<int> cita(int c, int s, int dia, EstadoCita e) => bd
+      .into(bd.citas)
+      .insert(
+        CitasCompanion.insert(
+          clientaId: c,
+          servicioId: s,
+          inicio: DateTime(2026, 11, dia, 10),
+          fin: DateTime(2026, 11, dia, 11),
+          estado: Value(e),
+          notas: Value(dia == 1 ? 'nota' : null),
+        ),
+      );
+  final k1 = await cita(c1, s1, 1, EstadoCita.completada);
+  final k2 = await cita(c1, s2, 2, EstadoCita.completada);
+  await cita(c2, s1, 3, EstadoCita.cancelada);
+  await cita(c2, s2, 4, EstadoCita.noAsistio);
+  final k5 = await cita(c1, s1, 5, EstadoCita.programada);
+  await bd
+      .into(bd.premios)
+      .insert(
+        PremiosCompanion.insert(
+          clientaId: c1,
+          promocionId: p1,
+          ganadoEl: DateTime(2026, 11, 2, 11),
+          citaGanadaId: Value(k2),
+          cicloDesdeAnterior: Value(DateTime(2026, 1, 1)),
+          reclamadoEl: Value(DateTime(2026, 11, 5, 10)),
+          citaReclamoId: Value(k5),
+        ),
+      );
+  await bd
+      .into(bd.premios)
+      .insert(
+        PremiosCompanion.insert(
+          clientaId: c1,
+          promocionId: p1,
+          ganadoEl: DateTime(2026, 11, 1, 11),
+          citaGanadaId: Value(k1),
+        ),
+      );
+}
+
+Future<Map<String, List<Map<String, dynamic>>>> _foto(BaseDeDatos bd) async {
+  final r = await exportarRespaldo(bd, versionApp: 'x');
+  return (r['tablas'] as Map<String, dynamic>).map(
+    (k, v) =>
+        MapEntry(k, [for (final f in v as List) f as Map<String, dynamic>]),
+  );
+}
+
+void main() {
+  late BaseDeDatos a;
+  late BaseDeDatos b;
+  setUp(() {
+    a = BaseDeDatos(NativeDatabase.memory());
+    b = BaseDeDatos(NativeDatabase.memory());
+  });
+  tearDown(() async {
+    await a.close();
+    await b.close();
+  });
+
+  test('exportar e importar en otra BD conserva todo', () async {
+    await _llenar(a);
+    final texto = respaldoATexto(await exportarRespaldo(a, versionApp: '1.0'));
+    expect(texto, contains('2026-'));
+    await importarRespaldo(b, texto);
+    final fa = await _foto(a);
+    final fb = await _foto(b);
+    expect(fa['citas']!.length, 5);
+    expect(fa['premios']!.length, 2);
+    expect(fb, fa);
+    final res = leerResumen(texto, versionBaseDeDatosActual: 5);
+    expect(res.clientas, 2);
+    expect(res.citas, 5);
+    expect(res.servicios, 2);
+    expect(res.promociones, 2);
+    expect(res.premios, 2);
+    expect(res.bloqueos, 5);
+    expect(res.versionApp, '1.0');
+  });
+
+  test('importar reemplaza los datos existentes', () async {
+    await _llenar(a);
+    await b
+        .into(b.servicios)
+        .insert(ServiciosCompanion.insert(nombre: 'Viejo', duracionMinutos: 5));
+    await importarRespaldo(
+      b,
+      respaldoATexto(await exportarRespaldo(a, versionApp: '1')),
+    );
+    expect(await _foto(b), await _foto(a));
+  });
+
+  test('textos inválidos lanzan ArgumentError y no tocan la BD', () async {
+    await _llenar(b);
+    final antes = await _foto(b);
+    final bueno = await exportarRespaldo(a, versionApp: '1');
+    final otraApp = {...bueno, 'app': 'otra'};
+    final nueva = {...bueno, 'versionBaseDeDatos': 99};
+    final formato = {...bueno, 'formato': 2};
+    for (final t in [
+      'no es json',
+      '[]',
+      jsonEncode({'app': 'nailsCheck'}),
+      jsonEncode(otraApp),
+      jsonEncode(nueva),
+      jsonEncode(formato),
+    ]) {
+      await expectLater(importarRespaldo(b, t), throwsArgumentError);
+    }
+    expect(await _foto(b), antes);
+    expect(
+      () => leerResumen(jsonEncode(nueva), versionBaseDeDatosActual: 5),
+      throwsA(
+        isA<ArgumentError>().having(
+          (e) => e.message,
+          'message',
+          contains('versión más nueva'),
+        ),
+      ),
+    );
+  });
+
+  test('respaldo corrupto a mitad revierte y conserva datos previos', () async {
+    await _llenar(b);
+    final antes = await _foto(b);
+    await _llenar(a);
+    final r = await exportarRespaldo(a, versionApp: '1');
+    ((r['tablas'] as Map)['citas'] as List).last['clientaId'] = 999;
+    await expectLater(
+      importarRespaldo(b, respaldoATexto(r)),
+      throwsArgumentError,
+    );
+    expect(await _foto(b), antes);
+  });
+
+  test('tablas ausentes se tratan como vacías', () async {
+    await _llenar(b);
+    await importarRespaldo(
+      b,
+      jsonEncode({
+        'app': 'nailsCheck',
+        'formato': 1,
+        'versionBaseDeDatos': 5,
+        'tablas': <String, dynamic>{},
+      }),
+    );
+    final f = await _foto(b);
+    expect(f.values.every((l) => l.isEmpty), true);
+  });
+
+  test('borrarTodosLosDatos vacía las tablas y no toca los ajustes', () async {
+    SharedPreferences.setMockInitialValues({
+      'respaldo_ultimo': 1000,
+      'respaldo_dia': 3,
+    });
+    await _llenar(a);
+    final res = await resumenActual(a);
+    expect(res.clientas, 2);
+    expect(res.citas, 5);
+    await borrarTodosLosDatos(a);
+    final f = await _foto(a);
+    expect(f.values.every((l) => l.isEmpty), true);
+    final ajustes = await AjustesRespaldo.cargar();
+    expect(ajustes.diaRecordatorio, 3);
+    expect(ajustes.ultimoRespaldo, DateTime.fromMillisecondsSinceEpoch(1000));
+  });
+
+  test('horaEfectiva distingue fin de jornada y hora por defecto', () async {
+    SharedPreferences.setMockInitialValues({'respaldo_dia': 1});
+    await _llenar(a);
+    var ajustes = await AjustesRespaldo.cargar();
+    var h = await ajustes.horaEfectiva(a);
+    expect((h.minutos, h.esFinDeJornada), (1080, true));
+
+    // Domingo (día 7) cerrado: hora por defecto.
+    SharedPreferences.setMockInitialValues({'respaldo_dia': 7});
+    ajustes = await AjustesRespaldo.cargar();
+    h = await ajustes.horaEfectiva(a);
+    expect((h.minutos, h.esFinDeJornada), (minutosPorDefecto, false));
+
+    // Sin jornada guardada: hora por defecto.
+    await borrarTodosLosDatos(a);
+    SharedPreferences.setMockInitialValues({'respaldo_dia': 1});
+    ajustes = await AjustesRespaldo.cargar();
+    h = await ajustes.horaEfectiva(a);
+    expect((h.minutos, h.esFinDeJornada), (minutosPorDefecto, false));
+
+    // Hora elegida a mano.
+    SharedPreferences.setMockInitialValues({
+      'respaldo_dia': 1,
+      'respaldo_minutos': 600,
+    });
+    ajustes = await AjustesRespaldo.cargar();
+    h = await ajustes.horaEfectiva(a);
+    expect((h.minutos, h.esFinDeJornada), (600, false));
+  });
+
+  test('guardarUltimoSiMasReciente solo avanza la fecha', () async {
+    SharedPreferences.setMockInitialValues({});
+    final ajustes = await AjustesRespaldo.cargar();
+    await ajustes.guardarUltimoSiMasReciente(DateTime(2026, 12, 1));
+    expect(ajustes.ultimoRespaldo, DateTime(2026, 12, 1));
+    await ajustes.guardarUltimoSiMasReciente(DateTime(2026, 11, 1));
+    expect(ajustes.ultimoRespaldo, DateTime(2026, 12, 1));
+    await ajustes.guardarUltimoSiMasReciente(DateTime(2026, 12, 3));
+    expect(ajustes.ultimoRespaldo, DateTime(2026, 12, 3));
+  });
+}

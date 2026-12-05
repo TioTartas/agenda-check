@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/horarios_repo.dart';
 import '../logica/formato.dart';
@@ -60,6 +61,7 @@ class HorarioPagina extends StatelessWidget {
       inicioMinutos: inicio,
       finMinutos: fin,
     );
+    await reprogramarRecordatorio(bd);
   }
 
   Future<void> _cambiarHora(
@@ -124,6 +126,7 @@ class HorarioPagina extends StatelessWidget {
     );
     if (confirmar != true) return;
     await aplicarATodosLosDias(bd, inicioMinutos: ini, finMinutos: fi);
+    await reprogramarRecordatorio(bd);
   }
 
   @override

@@ -1,11 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'datos/ajustes_respaldo.dart';
 import 'datos/base_de_datos.dart';
+import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final bd = await abrirBaseDeDatos();
+  try {
+    await Notificaciones.iniciar();
+    await reprogramarRecordatorio(bd);
+  } catch (e) {
+    debugPrint('No se pudo iniciar el recordatorio: $e');
+  }
   runApp(NailsCheckApp(bd: bd));
 }
 
