@@ -1,0 +1,604 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/base_de_datos.dart';
+import '../datos/citas_repo.dart';
+import '../datos/fidelidad_repo.dart';
+import '../datos/promociones_repo.dart';
+import '../datos/tablas.dart' show EstadoCita, EstadoCitaEtiqueta;
+import '../logica/formato.dart';
+import 'cita_detalle_pagina.dart';
+
+// Ficha de una clienta: crear (si no se pasa clienta) o editar, con su historial de citas.
+class ClientaDetallePagina extends StatefulWidget {
+  const ClientaDetallePagina({super.key, required this.bd, this.clienta});
+
+  final BaseDeDatos bd;
+  final Clienta? clienta;
+
+  @override
+  State<ClientaDetallePagina> createState() => _ClientaDetallePaginaState();
+}
+
+class _ClientaDetallePaginaState extends State<ClientaDetallePagina> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nombre = TextEditingController(
+    text: widget.clienta?.nombre ?? '',
+  );
+  late final TextEditingController _telefono = TextEditingController(
+    text: widget.clienta?.telefono ?? '',
+  );
+  late final TextEditingController _notas = TextEditingController(
+    text: widget.clienta?.notas ?? '',
+  );
+  late DateTime? _cumpleanos = widget.clienta?.cumpleanos;
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _telefono.dispose();
+    _notas.dispose();
+    super.dispose();
+  }
+
+  String? _textoOpcional(String valor) {
+    final t = valor.trim();
+    return t.isEmpty ? null : t;
+  }
+
+  Future<void> _elegirCumpleanos() async {
+    final elegida = await showDatePicker(
+      context: context,
+      initialDate: _cumpleanos ?? DateTime(1990, 1, 1),
+      firstDate: DateTime(1920),
+      lastDate: DateTime.now(),
+    );
+    if (elegida != null) setState(() => _cumpleanos = elegida);
+  }
+
+  Future<void> _guardar() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final nombre = _nombre.text.trim();
+    final telefono = _textoOpcional(_telefono.text);
+    final notas = _textoOpcional(_notas.text);
+
+    final int id;
+    if (widget.clienta == null) {
+      id = await widget.bd
+          .into(widget.bd.clientas)
+          .insert(
+            ClientasCompanion.insert(
+              nombre: nombre,
+              telefono: Value(telefono),
+              cumpleanos: Value(_cumpleanos),
+              notas: Value(notas),
+            ),
+          );
+    } else {
+      id = widget.clienta!.id;
+      await (widget.bd.update(
+        widget.bd.clientas,
+      )..where((t) => t.id.equals(widget.clienta!.id))).write(
+        ClientasCompanion(
+          nombre: Value(nombre),
+          telefono: Value(telefono),
+          cumpleanos: Value(_cumpleanos),
+          notas: Value(notas),
+        ),
+      );
+    }
+    if (mounted) Navigator.pop(context, id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clienta = widget.clienta;
+    final editando = clienta != null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(editando ? 'Ficha de clienta' : 'Nueva clienta'),
+      ),
+      // Column dentro de un scroll (no ListView) para que todo se construya siempre.
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _nombre,
+                    decoration: const InputDecoration(labelText: 'Nombre'),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Escribe el nombre'
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _telefono,
+                    decoration: const InputDecoration(
+                      labelText: 'Teléfono (opcional)',
+                    ),
+                    keyboardType: TextInputType.phone,
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _elegirCumpleanos,
+                    icon: const Icon(Icons.cake),
+                    label: Text(
+                      _cumpleanos == null
+                          ? 'Agregar cumpleaños (opcional)'
+                          : 'Cumpleaños: ${fechaCorta(_cumpleanos!)}',
+                    ),
+                  ),
+                  if (_cumpleanos != null)
+                    TextButton(
+                      onPressed: () => setState(() => _cumpleanos = null),
+                      child: const Text('Quitar cumpleaños'),
+                    ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _notas,
+                    decoration: const InputDecoration(
+                      labelText: 'Notas (opcional)',
+                    ),
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _guardar,
+                    child: const Text('Guardar'),
+                  ),
+                ],
+              ),
+            ),
+            if (editando) ...[
+              const SizedBox(height: 32),
+              _TarjetaFidelidad(bd: widget.bd, clientaId: clienta.id),
+              const SizedBox(height: 24),
+              _TarjetaPremios(bd: widget.bd, clientaId: clienta.id),
+              const SizedBox(height: 24),
+              StreamBuilder<List<CitaDetalle>>(
+                stream: verCitasDeClienta(widget.bd, clienta.id),
+                builder: (context, snapshot) {
+                  final todas = snapshot.data ?? [];
+                  final ahora = DateTime.now();
+                  final proximas =
+                      todas
+                          .where((c) => !c.cita.inicio.isBefore(ahora))
+                          .toList()
+                        ..sort(
+                          (a, b) => a.cita.inicio.compareTo(b.cita.inicio),
+                        );
+                  final anteriores =
+                      todas.where((c) => c.cita.inicio.isBefore(ahora)).toList()
+                        ..sort(
+                          (a, b) => b.cita.inicio.compareTo(a.cita.inicio),
+                        );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _seccion('Próximas', proximas, 'Sin citas próximas.'),
+                      const SizedBox(height: 16),
+                      _seccion(
+                        'Anteriores',
+                        anteriores,
+                        'Sin citas anteriores.',
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _seccion(String titulo, List<CitaDetalle> citas, String vacio) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          titulo,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        if (citas.isEmpty) Text(vacio),
+        for (final c in citas) _filaCita(c),
+      ],
+    );
+  }
+
+  Widget _filaCita(CitaDetalle c) {
+    final cancelada = c.cita.estado == EstadoCita.cancelada;
+    final fila = ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        '${fechaConDia(c.cita.inicio)}  ${hora(c.cita.inicio)}–${hora(c.cita.fin)}',
+      ),
+      subtitle: Text('${c.servicio.nombre} · ${c.cita.estado.etiqueta}'),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CitaDetallePagina(bd: widget.bd, citaId: c.cita.id),
+        ),
+      ),
+    );
+    return cancelada ? Opacity(opacity: 0.5, child: fila) : fila;
+  }
+}
+
+Future<void> _intentar(BuildContext context, Future<void> Function() f) async {
+  try {
+    await f();
+  } on ArgumentError catch (e) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('${e.message}')));
+  }
+}
+
+// Tarjeta de fidelidad de la clienta, con su promoción.
+class _TarjetaFidelidad extends StatelessWidget {
+  const _TarjetaFidelidad({required this.bd, required this.clientaId});
+
+  final BaseDeDatos bd;
+  final int clientaId;
+
+  Future<void> _reiniciar(BuildContext context) async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Reiniciar el contador de visitas?'),
+        content: const Text(
+          'Las visitas vuelven a 0. El historial de citas no se borra.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reiniciar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado == true) await reiniciarContador(bd, clientaId);
+  }
+
+  Future<void> _elegir(BuildContext context, ResumenFidelidad r) async {
+    final actual = r.promocion;
+    final promos = (await verPromociones(
+      bd,
+    ).first).where((p) => p.id != actual?.id).toList();
+    if (!context.mounted) return;
+    int? seleccion;
+    var conservar = true;
+    final res = await showDialog<(int, bool)>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Elegir promoción'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (promos.isEmpty)
+                    const Text('No hay promociones. Créalas en Promociones.'),
+                  if (promos.isNotEmpty)
+                    DropdownButtonFormField<int>(
+                      initialValue: seleccion,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Promoción'),
+                      hint: const Text('Elige una promoción'),
+                      items: [
+                        for (final p in promos)
+                          DropdownMenuItem<int>(
+                            value: p.id,
+                            child: Text(
+                              '${p.nombre} · Después de ${p.visitasNecesarias} visitas: ${descripcionPremio(p)}',
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setLocal(() => seleccion = v),
+                    ),
+                  if (seleccion != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        () {
+                          final p = promos.firstWhere((p) => p.id == seleccion);
+                          return '${p.nombre}: después de ${p.visitasNecesarias} visitas, ${descripcionPremio(p)}';
+                        }(),
+                        style: Theme.of(ctx).textTheme.bodySmall,
+                      ),
+                    ),
+                  if (r.visitas > 0) ...[
+                    const Divider(),
+                    RadioGroup<bool>(
+                      groupValue: conservar,
+                      onChanged: (v) => setLocal(() => conservar = v ?? true),
+                      child: Column(
+                        children: [
+                          RadioListTile<bool>(
+                            value: true,
+                            title: Text('Conservar sus ${r.visitas} visitas'),
+                          ),
+                          const RadioListTile<bool>(
+                            value: false,
+                            title: Text('Empezar desde 0'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: seleccion == null
+                  ? null
+                  : () => Navigator.pop(ctx, (seleccion!, conservar)),
+              child: const Text('Suscribir'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (res == null || !context.mounted) return;
+    await _intentar(
+      context,
+      () => suscribir(bd, clientaId, res.$1, conservarVisitas: res.$2),
+    );
+  }
+
+  Future<void> _desuscribir(BuildContext context, Promocion p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('¿Desuscribir de ${p.nombre}?'),
+        content: const Text('Sus visitas se siguen contando.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Desuscribir'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      await _intentar(context, () => desuscribir(bd, clientaId));
+    }
+  }
+
+  Widget _contenido(BuildContext context, ResumenFidelidad r) {
+    final favoritos = r.favoritos.isEmpty
+        ? 'Todavía no hay'
+        : r.favoritos
+              .map((f) => '${f.servicio.nombre} (${f.veces})')
+              .join(', ');
+    final promo = r.promocion;
+    final meta = r.meta;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Fidelidad',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          r.visitas == 1 ? '1 visita' : '${r.visitas} visitas',
+          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          r.ultimaVisita == null
+              ? 'Última visita: todavía no tiene'
+              : 'Última visita: ${fechaConDia(r.ultimaVisita!)}',
+        ),
+        Text('Servicios favoritos: $favoritos'),
+        Text(
+          r.contandoDesde == null
+              ? 'Contando desde: el inicio'
+              : 'Contando desde: ${fechaCorta(r.contandoDesde!)}',
+        ),
+        const SizedBox(height: 12),
+        if (promo != null) ...[
+          Text('Promoción: ${promo.nombre} · ${descripcionPremio(promo)}'),
+          if (meta != null) ...[
+            Text('Lleva ${r.visitas} de $meta · Le faltan ${r.faltan ?? 0}'),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: (r.visitas / meta).clamp(0.0, 1.0).toDouble(),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              OutlinedButton(
+                onPressed: () => _elegir(context, r),
+                child: const Text('Cambiar promoción'),
+              ),
+              OutlinedButton(
+                onPressed: () => _desuscribir(context, promo),
+                child: const Text('Desuscribir'),
+              ),
+            ],
+          ),
+        ] else ...[
+          const Text('Sin promoción'),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () => _elegir(context, r),
+            child: const Text('Suscribir a promoción'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: r.visitas == 0 ? null : () => _reiniciar(context),
+          child: const Text('Reiniciar contador'),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: StreamBuilder<ResumenFidelidad>(
+          stream: verFidelidad(bd, clientaId),
+          builder: (context, snapshot) {
+            final r = snapshot.data;
+            if (r == null) return const SizedBox(height: 80);
+            return _contenido(context, r);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// Premios ganados por la clienta, con opción de marcarlos como reclamados.
+class _TarjetaPremios extends StatelessWidget {
+  const _TarjetaPremios({required this.bd, required this.clientaId});
+
+  final BaseDeDatos bd;
+  final int clientaId;
+
+  Future<void> _reclamar(BuildContext context, Premio premio) async {
+    final citas = await citasParaReclamar(bd, clientaId);
+    if (!context.mounted) return;
+    final citaId = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿En qué cita lo usó?'),
+        content: SizedBox(
+          width: 420,
+          child: citas.isEmpty
+              ? const Text('No hay citas completadas disponibles.')
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final c in citas)
+                        ListTile(
+                          title: Text(
+                            '${fechaConDia(c.inicio)}  ${hora(c.inicio)}',
+                          ),
+                          onTap: () => Navigator.pop(ctx, c.id),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+    if (citaId == null || !context.mounted) return;
+    await _intentar(context, () => reclamarPremio(bd, premio.id, citaId));
+  }
+
+  Widget _fila(BuildContext context, Premio p, Map<int, Promocion> promos) {
+    final promo = promos[p.promocionId];
+    final pendiente = p.reclamadoEl == null;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(promo == null ? 'Premio' : descripcionPremio(promo)),
+      subtitle: Text('Ganado el ${fechaCorta(p.ganadoEl)}'),
+      trailing: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Chip(
+            label: Text(
+              pendiente
+                  ? 'Pendiente'
+                  : 'Reclamado el ${fechaCorta(p.reclamadoEl!)}',
+            ),
+            backgroundColor: pendiente
+                ? Theme.of(context).colorScheme.primaryContainer
+                : null,
+          ),
+          if (pendiente)
+            OutlinedButton(
+              onPressed: () => _reclamar(context, p),
+              child: const Text('Marcar como reclamado'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: StreamBuilder<List<Promocion>>(
+          stream: verPromociones(bd, soloActivas: false),
+          builder: (context, snapPromos) {
+            final promos = {
+              for (final p in snapPromos.data ?? <Promocion>[]) p.id: p,
+            };
+            return StreamBuilder<List<Premio>>(
+              stream: verPremios(bd, clientaId),
+              builder: (context, snap) {
+                final premios = snap.data ?? [];
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Premios',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (premios.isEmpty)
+                      const Text('Todavía no ha ganado premios.'),
+                    for (final p in premios) _fila(context, p, promos),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

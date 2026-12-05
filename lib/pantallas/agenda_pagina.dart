@@ -1,0 +1,210 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/base_de_datos.dart';
+import '../datos/citas_repo.dart';
+import '../datos/tablas.dart';
+import '../logica/formato.dart';
+import 'cita_detalle_pagina.dart';
+import 'cita_formulario_pagina.dart';
+
+DateTime _soloFecha(DateTime d) => DateTime(d.year, d.month, d.day);
+
+// Agenda: citas del día elegido y resumen de los próximos 7 días.
+class AgendaPagina extends StatefulWidget {
+  const AgendaPagina({super.key, required this.bd});
+
+  final BaseDeDatos bd;
+
+  @override
+  State<AgendaPagina> createState() => _AgendaPaginaState();
+}
+
+class _AgendaPaginaState extends State<AgendaPagina> {
+  late DateTime _dia = _soloFecha(DateTime.now());
+
+  void _mover(int dias) =>
+      setState(() => _dia = DateTime(_dia.year, _dia.month, _dia.day + dias));
+
+  Future<void> _elegirFecha() async {
+    final f = await showDatePicker(
+      context: context,
+      initialDate: _dia,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(DateTime.now().year + 2, 12, 31),
+    );
+    if (f != null) setState(() => _dia = _soloFecha(f));
+  }
+
+  void _verCita(CitaDetalle d) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CitaDetallePagina(bd: widget.bd, citaId: d.cita.id),
+      ),
+    );
+  }
+
+  Widget _encabezado() {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Día anterior',
+          icon: const Icon(Icons.chevron_left),
+          onPressed: () => _mover(-1),
+        ),
+        Expanded(
+          child: InkWell(
+            onTap: _elegirFecha,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                fechaLarga(_dia),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Día siguiente',
+          icon: const Icon(Icons.chevron_right),
+          onPressed: () => _mover(1),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          onPressed: () => setState(() => _dia = _soloFecha(DateTime.now())),
+          child: const Text('Hoy'),
+        ),
+      ],
+    );
+  }
+
+  Widget _listaDia() {
+    final fin = DateTime(_dia.year, _dia.month, _dia.day + 1);
+    return StreamBuilder<List<CitaDetalle>>(
+      stream: verCitasEntre(widget.bd, _dia, fin),
+      builder: (context, snapshot) {
+        final citas = snapshot.data ?? [];
+        if (citas.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No hay citas este día.')),
+          );
+        }
+        return ListView.builder(
+          itemCount: citas.length,
+          itemBuilder: (context, i) {
+            final d = citas[i];
+            final cancelada = d.cita.estado == EstadoCita.cancelada;
+            final estilo = cancelada
+                ? TextStyle(
+                    color: Theme.of(context).disabledColor,
+                    decoration: TextDecoration.lineThrough,
+                  )
+                : null;
+            return ListTile(
+              title: Text(
+                '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.clienta.nombre}',
+                style: estilo,
+              ),
+              subtitle: Text(
+                '${d.servicio.nombre} · ${d.cita.estado.etiqueta}',
+                style: estilo,
+              ),
+              onTap: () => _verCita(d),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _proximos() {
+    final hoy = _soloFecha(DateTime.now());
+    final hasta = DateTime(hoy.year, hoy.month, hoy.day + 7);
+    return StreamBuilder<List<CitaDetalle>>(
+      stream: verCitasEntre(widget.bd, hoy, hasta),
+      builder: (context, snapshot) {
+        final citas = (snapshot.data ?? [])
+            .where((d) => d.cita.estado == EstadoCita.programada)
+            .toList();
+        return ListView(
+          shrinkWrap: true,
+          physics: const ClampingScrollPhysics(),
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                'Próximos 7 días',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            for (var i = 0; i < 7; i++)
+              _diaResumen(DateTime(hoy.year, hoy.month, hoy.day + i), citas),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _diaResumen(DateTime dia, List<CitaDetalle> todas) {
+    final n = todas.where((d) => _soloFecha(d.cita.inicio) == dia).length;
+    return ListTile(
+      selected: dia == _dia,
+      title: Text(fechaConDia(dia)),
+      trailing: Text(n == 0 ? 'Sin citas' : (n == 1 ? '1 cita' : '$n citas')),
+      onTap: () => setState(() => _dia = dia),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Agenda')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          final hoy = _soloFecha(DateTime.now());
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CitaFormularioPagina(
+                bd: widget.bd,
+                fechaInicial: _dia.isBefore(hoy) ? hoy : _dia,
+              ),
+            ),
+          );
+        },
+        icon: const Icon(Icons.add),
+        label: const Text('Nueva cita'),
+      ),
+      body: LayoutBuilder(
+        builder: (context, c) {
+          final ancho = c.maxWidth >= 800;
+          final principal = Column(
+            children: [
+              Padding(padding: const EdgeInsets.all(8), child: _encabezado()),
+              const Divider(height: 1),
+              Expanded(child: _listaDia()),
+            ],
+          );
+          if (ancho) {
+            return Row(
+              children: [
+                Expanded(child: principal),
+                const VerticalDivider(width: 1),
+                SizedBox(width: 340, child: _proximos()),
+              ],
+            );
+          }
+          return Column(
+            children: [
+              Expanded(flex: 3, child: principal),
+              const Divider(height: 1),
+              Expanded(flex: 2, child: _proximos()),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

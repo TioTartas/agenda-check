@@ -1,0 +1,128 @@
+// Drift permite que una columna se nombre a sí misma dentro de .check(...).
+// ignore_for_file: recursive_getters
+
+import 'package:drift/drift.dart';
+
+// Clientas: cada persona que viene al salón.
+@DataClassName('Clienta')
+class Clientas extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get nombre => text()();
+  TextColumn get telefono => text().nullable()();
+  DateTimeColumn get cumpleanos => dateTime().nullable()();
+  TextColumn get notas => text().nullable()();
+  // Fecha del último reinicio del contador de fidelidad (null = nunca, cuenta todo).
+  DateTimeColumn get fidelidadDesde => dateTime().nullable()();
+  // Promoción a la que está suscrita (null = ninguna).
+  IntColumn get promocionId =>
+      integer().nullable().references(Promociones, #id)();
+  DateTimeColumn get creadaEn => dateTime().withDefault(currentDateAndTime)();
+}
+
+// Tipo de premio de una promoción (se guarda el nombre como texto).
+enum TipoPremio { servicioGratis, descuento }
+
+extension TipoPremioEtiqueta on TipoPremio {
+  String get etiqueta => switch (this) {
+        TipoPremio.servicioGratis => 'Servicio gratis',
+        TipoPremio.descuento => 'Descuento',
+      };
+}
+
+// Promociones del catálogo: tras N visitas la clienta gana un premio.
+@DataClassName('Promocion')
+class Promociones extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get nombre => text().check(nombre.length.isBiggerThanValue(0))();
+  IntColumn get visitasNecesarias =>
+      integer().check(visitasNecesarias.isBiggerOrEqualValue(1))();
+  TextColumn get tipoPremio => textEnum<TipoPremio>()
+      .check(tipoPremio.isIn(TipoPremio.values.map((e) => e.name)))();
+  // Solo para descuentos (1 a 100); null para servicio gratis.
+  IntColumn get descuentoPorcentaje => integer()
+      .nullable()
+      .check(descuentoPorcentaje.isBetweenValues(1, 100) |
+          descuentoPorcentaje.isNull())();
+  BoolColumn get activa => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get creadaEn => dateTime().withDefault(currentDateAndTime)();
+}
+
+// Premios ganados por las clientas (pendientes o reclamados).
+@DataClassName('Premio')
+class Premios extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get clientaId => integer().references(Clientas, #id)();
+  IntColumn get promocionId => integer().references(Promociones, #id)();
+  DateTimeColumn get ganadoEl => dateTime()();
+  // Cita que completó el ciclo (null si se ganó al suscribirse).
+  IntColumn get citaGanadaId => integer().nullable().references(Citas, #id)();
+  // fidelidadDesde de la clienta antes de ganar (para poder deshacer).
+  DateTimeColumn get cicloDesdeAnterior => dateTime().nullable()();
+  DateTimeColumn get reclamadoEl => dateTime().nullable()();
+  IntColumn get citaReclamoId =>
+      integer().nullable().unique().references(Citas, #id)();
+}
+
+// Servicios del catálogo (manicure, pedicure, gel, etc.).
+@DataClassName('Servicio')
+class Servicios extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get nombre => text()();
+  IntColumn get duracionMinutos => integer()();
+  RealColumn get precio => real().nullable()();
+  BoolColumn get activo => boolean().withDefault(const Constant(true))();
+}
+
+// Estados posibles de una cita (se guarda el nombre como texto).
+enum EstadoCita { programada, completada, cancelada, noAsistio }
+
+extension EstadoCitaEtiqueta on EstadoCita {
+  // Texto para mostrar en pantalla.
+  String get etiqueta => switch (this) {
+        EstadoCita.programada => 'Programada',
+        EstadoCita.completada => 'Completada',
+        EstadoCita.cancelada => 'Cancelada',
+        EstadoCita.noAsistio => 'No asistió',
+      };
+}
+
+// Citas: una clienta, un servicio, un inicio y un fin.
+@DataClassName('Cita')
+class Citas extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get clientaId => integer().references(Clientas, #id)();
+  IntColumn get servicioId => integer().references(Servicios, #id)();
+  DateTimeColumn get inicio => dateTime()();
+  DateTimeColumn get fin => dateTime()();
+  // CHECK en SQL: la base rechaza cualquier texto que no sea un EstadoCita.
+  TextColumn get estado => textEnum<EstadoCita>()
+      .withDefault(Constant(EstadoCita.programada.name))
+      .check(estado.isIn(EstadoCita.values.map((e) => e.name)))();
+  TextColumn get notas => text().nullable()();
+}
+
+// Horario base: un registro por día de la semana.
+// diaSemana: 1 = lunes ... 7 = domingo.
+// Las horas se guardan como minutos desde medianoche (9:00 = 540).
+@DataClassName('HorarioDia')
+class HorariosBase extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  // Único (un registro por día) y entre 1 y 7.
+  IntColumn get diaSemana =>
+      integer().unique().check(diaSemana.isBetweenValues(1, 7))();
+  IntColumn get horaInicioMinutos => integer()();
+  IntColumn get horaFinMinutos => integer()();
+  BoolColumn get abierto => boolean().withDefault(const Constant(true))();
+}
+
+// Bloqueos: tiempos en los que no se puede dar cita (vacaciones, comida, etc.).
+@DataClassName('Bloqueo')
+class Bloqueos extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get inicio => dateTime()();
+  DateTimeColumn get fin => dateTime()();
+  TextColumn get motivo => text().nullable()();
+  // Une los bloqueos creados juntos por repetición (null = bloqueo suelto).
+  TextColumn get serieId => text().nullable()();
+  BoolColumn get todoElDia => boolean().withDefault(const Constant(false))();
+}

@@ -1,0 +1,68 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:nails_check/datos/base_de_datos.dart';
+import 'package:nails_check/pantallas/promociones_pagina.dart';
+
+Future<void> _esperar(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future.delayed(const Duration(milliseconds: 300)),
+  );
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> _cerrar(WidgetTester tester, BaseDeDatos bd) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 1));
+  await tester.runAsync(() => bd.close());
+}
+
+void main() {
+  testWidgets('Crear una promoción de descuento y verla en la lista', (
+    tester,
+  ) async {
+    final bd = BaseDeDatos(NativeDatabase.memory());
+
+    await tester.pumpWidget(MaterialApp(home: PromocionesPagina(bd: bd)));
+    await _esperar(tester);
+    expect(find.textContaining('Todavía no hay promociones'), findsOneWidget);
+
+    await tester.tap(find.text('Nueva promoción'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Nombre'), 'Fiel');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Visitas necesarias'),
+      '10',
+    );
+    await tester.tap(find.text('Descuento'));
+    await tester.pump(const Duration(seconds: 1));
+
+    // Sin porcentaje: muestra error.
+    await tester.tap(find.text('Guardar'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.text('Escribe un porcentaje entero entre 1 y 100'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, '% de descuento'),
+      '30',
+    );
+    await tester.tap(find.text('Guardar'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await _esperar(tester);
+
+    expect(find.text('Fiel'), findsOneWidget);
+    expect(
+      find.text('Después de 10 visitas: 30% de descuento'),
+      findsOneWidget,
+    );
+
+    await _cerrar(tester, bd);
+  });
+}

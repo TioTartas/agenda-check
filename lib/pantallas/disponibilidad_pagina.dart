@@ -1,0 +1,131 @@
+import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/base_de_datos.dart';
+import '../datos/disponibilidad_repo.dart';
+import '../logica/formato.dart';
+
+// Consulta de horas libres según servicio y fecha (solo lectura por ahora).
+class DisponibilidadPagina extends StatefulWidget {
+  const DisponibilidadPagina({super.key, required this.bd});
+
+  final BaseDeDatos bd;
+
+  @override
+  State<DisponibilidadPagina> createState() => _DisponibilidadPaginaState();
+}
+
+class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
+  late final Future<List<Servicio>> _servicios =
+      (widget.bd.select(widget.bd.servicios)
+            ..where((t) => t.activo.equals(true))
+            ..orderBy([(t) => OrderingTerm(expression: t.nombre)]))
+          .get();
+  late final DateTime _hoy = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+    DateTime.now().day,
+  );
+  late DateTime _fecha = _hoy;
+  int? _servicioId;
+
+  Future<void> _elegirFecha() async {
+    final f = await showDatePicker(
+      context: context,
+      initialDate: _fecha,
+      firstDate: _hoy,
+      lastDate: DateTime(_hoy.year + 1, _hoy.month, _hoy.day),
+    );
+    if (f != null) setState(() => _fecha = f);
+  }
+
+  Future<({bool abierto, List<DateTime> horas})> _calcular(
+    Servicio servicio,
+  ) async {
+    final horario = await (widget.bd.select(
+      widget.bd.horariosBase,
+    )..where((t) => t.diaSemana.equals(_fecha.weekday))).getSingleOrNull();
+    final horas = await horasDisponibles(
+      widget.bd,
+      fecha: _fecha,
+      duracionMinutos: servicio.duracionMinutos,
+    );
+    return (abierto: horario?.abierto ?? false, horas: horas);
+  }
+
+  Widget _resultado(Servicio servicio) {
+    return FutureBuilder<({bool abierto, List<DateTime> horas})>(
+      key: ValueKey('${servicio.id}-$_fecha'),
+      future: _calcular(servicio),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox.shrink();
+        final (:abierto, :horas) = snapshot.data!;
+        if (!abierto) {
+          return const Text(
+            'Ese día no hay jornada laboral. Configúrala en Jornada laboral.',
+          );
+        }
+        if (horas.isEmpty) {
+          return const Text('No hay horas libres ese día para este servicio.');
+        }
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final h in horas) Chip(label: Text(hora(h)))],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Horas disponibles')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: FutureBuilder<List<Servicio>>(
+            future: _servicios,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) return const SizedBox.shrink();
+              final servicios = snapshot.data!;
+              if (servicios.isEmpty) {
+                return const Center(child: Text('Primero agrega un servicio.'));
+              }
+              final servicio = servicios.firstWhere(
+                (s) => s.id == _servicioId,
+                orElse: () => servicios.first,
+              );
+              return ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  DropdownButtonFormField<int>(
+                    initialValue: servicio.id,
+                    decoration: const InputDecoration(labelText: 'Servicio'),
+                    items: [
+                      for (final s in servicios)
+                        DropdownMenuItem(
+                          value: s.id,
+                          child: Text('${s.nombre} · ${s.duracionMinutos} min'),
+                        ),
+                    ],
+                    onChanged: (v) => setState(() => _servicioId = v),
+                  ),
+                  const SizedBox(height: 8),
+                  ListTile(
+                    leading: const Icon(Icons.event),
+                    title: const Text('Fecha'),
+                    subtitle: Text(fechaConDia(_fecha)),
+                    onTap: _elegirFecha,
+                  ),
+                  const SizedBox(height: 16),
+                  _resultado(servicio),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

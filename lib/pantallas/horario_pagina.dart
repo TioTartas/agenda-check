@@ -1,0 +1,214 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/base_de_datos.dart';
+import '../datos/horarios_repo.dart';
+import '../logica/formato.dart';
+
+const _nombresDias = [
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+  'Domingo',
+];
+const _inicioPorDefecto = 9 * 60;
+const _finPorDefecto = 21 * 60;
+
+// Configuración de la jornada laboral de cada día de la semana.
+class HorarioPagina extends StatelessWidget {
+  const HorarioPagina({super.key, required this.bd});
+
+  final BaseDeDatos bd;
+
+  void _aviso(BuildContext context, String texto) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+  }
+
+  Future<TimeOfDay?> _pedirHora(
+    BuildContext context,
+    int minutos,
+    String ayuda,
+  ) {
+    return showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: minutos ~/ 60, minute: minutos % 60),
+      helpText: ayuda,
+      builder: (context, hijo) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: hijo!,
+      ),
+    );
+  }
+
+  Future<void> _guardar(
+    BuildContext context, {
+    required int dia,
+    required bool abierto,
+    required int inicio,
+    required int fin,
+  }) async {
+    if (abierto && fin <= inicio) {
+      _aviso(context, 'La hora de fin debe ser después de la de inicio');
+      return;
+    }
+    await guardarHorarioDia(
+      bd,
+      diaSemana: dia,
+      abierto: abierto,
+      inicioMinutos: inicio,
+      finMinutos: fin,
+    );
+  }
+
+  Future<void> _cambiarHora(
+    BuildContext context,
+    HorarioDia h, {
+    required bool esInicio,
+  }) async {
+    final actual = esInicio ? h.horaInicioMinutos : h.horaFinMinutos;
+    final hora = await _pedirHora(
+      context,
+      actual,
+      esInicio ? 'Hora de inicio' : 'Hora de fin',
+    );
+    if (hora == null || !context.mounted) return;
+    final nuevo = hora.hour * 60 + hora.minute;
+    await _guardar(
+      context,
+      dia: h.diaSemana,
+      abierto: true,
+      inicio: esInicio ? nuevo : h.horaInicioMinutos,
+      fin: esInicio ? h.horaFinMinutos : nuevo,
+    );
+  }
+
+  Future<void> _aplicarATodos(BuildContext context) async {
+    final inicio = await _pedirHora(
+      context,
+      _inicioPorDefecto,
+      'Hora de inicio para todos los días',
+    );
+    if (inicio == null || !context.mounted) return;
+    final fin = await _pedirHora(
+      context,
+      _finPorDefecto,
+      'Hora de fin para todos los días',
+    );
+    if (fin == null || !context.mounted) return;
+    final ini = inicio.hour * 60 + inicio.minute;
+    final fi = fin.hour * 60 + fin.minute;
+    if (fi <= ini) {
+      _aviso(context, 'La hora de fin debe ser después de la de inicio');
+      return;
+    }
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Aplicar a todos los días'),
+        content: Text(
+          'Los 7 días quedarán abiertos de ${horaMinutos(ini)} a ${horaMinutos(fi)}.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Aplicar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+    await aplicarATodosLosDias(bd, inicioMinutos: ini, finMinutos: fi);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Jornada laboral')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: StreamBuilder<List<HorarioDia>>(
+            stream: verHorarios(bd),
+            builder: (context, snapshot) {
+              final porDia = {
+                for (final h in snapshot.data ?? <HorarioDia>[]) h.diaSemana: h,
+              };
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  const Text(
+                    'Los días sin jornada se consideran cerrados. '
+                    'Para apartar tiempo (comida, vacaciones) usa Bloqueos.',
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _aplicarATodos(context),
+                      icon: const Icon(Icons.copy_all),
+                      label: const Text('Aplicar a todos los días'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (var dia = 1; dia <= 7; dia++)
+                    _fila(context, dia, porDia[dia]),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fila(BuildContext context, int dia, HorarioDia? h) {
+    final abierto = h?.abierto ?? false;
+    final inicio = h?.horaInicioMinutos ?? _inicioPorDefecto;
+    final fin = h?.horaFinMinutos ?? _finPorDefecto;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(width: 110, child: Text(_nombresDias[dia - 1])),
+            Switch(
+              value: abierto,
+              onChanged: (v) => _guardar(
+                context,
+                dia: dia,
+                abierto: v,
+                inicio: inicio,
+                fin: fin,
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (!abierto)
+              const Text('Cerrado')
+            else ...[
+              const Text('Abierto'),
+              const Spacer(),
+              OutlinedButton(
+                onPressed: () => _cambiarHora(context, h!, esInicio: true),
+                child: Text(horaMinutos(inicio)),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Text('a'),
+              ),
+              OutlinedButton(
+                onPressed: () => _cambiarHora(context, h!, esInicio: false),
+                child: Text(horaMinutos(fin)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

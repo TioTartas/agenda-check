@@ -1,0 +1,463 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/base_de_datos.dart';
+import '../datos/bloqueos_repo.dart';
+import '../logica/formato.dart';
+
+const _letrasDias = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+DateTime _soloFecha(DateTime d) => DateTime(d.year, d.month, d.day);
+
+// Texto de la fecha de un bloqueo: "lun 07/12/2026".
+String textoFechaBloqueo(Bloqueo b) => fechaConDia(b.inicio);
+
+// Texto de las horas de un bloqueo: "10:00 – 11:00", "Todo el día" o "07/12 – 11/12".
+String textoHorasBloqueo(Bloqueo b) {
+  final mismoDia =
+      _soloFecha(b.inicio) == _soloFecha(b.fin) ||
+      (b.fin.hour == 0 &&
+          b.fin.minute == 0 &&
+          _soloFecha(b.fin) ==
+              DateTime(b.inicio.year, b.inicio.month, b.inicio.day + 1));
+  if (b.todoElDia) {
+    final ultimo = DateTime(b.fin.year, b.fin.month, b.fin.day - 1);
+    if (_soloFecha(ultimo) == _soloFecha(b.inicio)) return 'Todo el día';
+    return '${diaMes(b.inicio)} – ${diaMes(ultimo)}';
+  }
+  if (mismoDia && _soloFecha(b.inicio) == _soloFecha(b.fin)) {
+    return '${hora(b.inicio)} – ${hora(b.fin)}';
+  }
+  if (b.fin.hour == 0 && b.fin.minute == 0 && mismoDia) {
+    return '${hora(b.inicio)} – 24:00';
+  }
+  return '${diaMes(b.inicio)} ${hora(b.inicio)} – ${diaMes(b.fin)} ${hora(b.fin)}';
+}
+
+// Lista de bloqueos desde hoy en adelante.
+class BloqueosPagina extends StatelessWidget {
+  const BloqueosPagina({super.key, required this.bd});
+
+  final BaseDeDatos bd;
+
+  Future<void> _borrar(BuildContext context, Bloqueo b) async {
+    if (b.serieId == null) {
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('¿Borrar este bloqueo?'),
+          content: Text('${textoFechaBloqueo(b)} · ${textoHorasBloqueo(b)}'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Borrar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmar == true) await borrarBloqueo(bd, b.id);
+      return;
+    }
+
+    final opcion = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Este bloqueo se repite'),
+        content: Text('${textoFechaBloqueo(b)} · ${textoHorasBloqueo(b)}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'cancelar'),
+            child: const Text('Cancelar'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context, 'uno'),
+            child: const Text('Solo este día'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'serie'),
+            child: const Text('Este y los siguientes de la serie'),
+          ),
+        ],
+      ),
+    );
+    if (opcion == 'uno') {
+      await borrarBloqueo(bd, b.id);
+    } else if (opcion == 'serie') {
+      await borrarSerieDesde(bd, b.serieId!, b.inicio);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hoy = _soloFecha(DateTime.now());
+    return Scaffold(
+      appBar: AppBar(title: const Text('Bloqueos')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => BloqueoFormularioPagina(bd: bd)),
+        ),
+        icon: const Icon(Icons.add),
+        label: const Text('Nuevo bloqueo'),
+      ),
+      body: StreamBuilder<List<Bloqueo>>(
+        stream: verBloqueosDesde(bd, hoy),
+        builder: (context, snapshot) {
+          final bloqueos = snapshot.data ?? [];
+          if (bloqueos.isEmpty) {
+            return const Center(
+              child: Text('No hay bloqueos. Agrega uno con el botón de abajo.'),
+            );
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.only(bottom: 88),
+            itemCount: bloqueos.length,
+            itemBuilder: (context, i) {
+              final b = bloqueos[i];
+              return ListTile(
+                leading: Icon(b.serieId != null ? Icons.repeat : Icons.block),
+                title: Text(
+                  '${textoFechaBloqueo(b)}  ·  ${textoHorasBloqueo(b)}',
+                ),
+                subtitle: b.motivo == null ? null : Text(b.motivo!),
+                trailing: IconButton(
+                  tooltip: 'Borrar',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _borrar(context, b),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+// Formulario para crear un bloqueo suelto o una serie repetida.
+class BloqueoFormularioPagina extends StatefulWidget {
+  const BloqueoFormularioPagina({super.key, required this.bd});
+
+  final BaseDeDatos bd;
+
+  @override
+  State<BloqueoFormularioPagina> createState() =>
+      _BloqueoFormularioPaginaState();
+}
+
+class _BloqueoFormularioPaginaState extends State<BloqueoFormularioPagina> {
+  static const _motivosRapidos = ['Vacaciones', 'Comida', 'Cita personal'];
+
+  final _motivo = TextEditingController();
+  late final DateTime _hoy = _soloFecha(DateTime.now());
+  late DateTime _fechaInicio = _hoy;
+  DateTime? _fechaFin; // solo para "Todo el día" (varios días)
+  bool _todoElDia = false;
+  TimeOfDay _horaInicio = const TimeOfDay(hour: 10, minute: 0);
+  TimeOfDay _horaFin = const TimeOfDay(hour: 11, minute: 0);
+  bool _repetir = false;
+  late final Set<int> _dias = {_hoy.weekday};
+  DateTime? _repetirHasta;
+  String? _error;
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    super.dispose();
+  }
+
+  Future<DateTime?> _elegirFecha(
+    DateTime inicial,
+    DateTime primera,
+    DateTime ultima,
+  ) {
+    return showDatePicker(
+      context: context,
+      initialDate: inicial,
+      firstDate: primera,
+      lastDate: ultima,
+    );
+  }
+
+  Future<TimeOfDay?> _elegirHora(TimeOfDay inicial) {
+    return showTimePicker(
+      context: context,
+      initialTime: inicial,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+  }
+
+  Future<void> _cambiarFechaInicio() async {
+    final f = await _elegirFecha(_fechaInicio, _hoy, DateTime(_hoy.year + 5));
+    if (f == null) return;
+    setState(() {
+      _fechaInicio = f;
+      if (_fechaFin != null && _fechaFin!.isBefore(f)) _fechaFin = null;
+      if (_repetirHasta != null && _repetirHasta!.isBefore(f)) {
+        _repetirHasta = null;
+      }
+      if (!_repetir) {
+        _dias
+          ..clear()
+          ..add(f.weekday);
+      }
+    });
+  }
+
+  Future<void> _cambiarFechaFin() async {
+    final f = await _elegirFecha(
+      _fechaFin ?? _fechaInicio,
+      _fechaInicio,
+      DateTime(_hoy.year + 5),
+    );
+    if (f != null) setState(() => _fechaFin = f);
+  }
+
+  Future<void> _cambiarRepetirHasta() async {
+    final maximo = DateTime(
+      _fechaInicio.year + 1,
+      _fechaInicio.month,
+      _fechaInicio.day,
+    );
+    final f = await _elegirFecha(
+      _repetirHasta ?? _fechaInicio,
+      _fechaInicio,
+      maximo,
+    );
+    if (f != null) setState(() => _repetirHasta = f);
+  }
+
+  int _minutos(TimeOfDay t) => t.hour * 60 + t.minute;
+
+  Future<void> _guardar() async {
+    final motivo = _motivo.text.trim();
+    String? error;
+    if (!_todoElDia && _minutos(_horaFin) <= _minutos(_horaInicio)) {
+      error = 'La hora de fin debe ser después de la hora de inicio.';
+    } else if (_repetir && !_todoElDia) {
+      final maximo = DateTime(
+        _fechaInicio.year + 1,
+        _fechaInicio.month,
+        _fechaInicio.day,
+      );
+      if (_dias.isEmpty) {
+        error = 'Elige al menos un día de la semana para repetir.';
+      } else if (_repetirHasta == null) {
+        error = 'Elige hasta qué fecha se repite.';
+      } else if (_repetirHasta!.isBefore(_fechaInicio)) {
+        error = 'La fecha "Repetir hasta" no puede ser antes de la fecha del bloqueo.';
+      } else if (_repetirHasta!.isAfter(maximo)) {
+        error = 'Solo se puede repetir hasta 1 año.';
+      }
+    }
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+
+    if (_repetir && !_todoElDia) {
+      final n = await crearSerieBloqueos(
+        widget.bd,
+        desde: _fechaInicio,
+        hasta: _repetirHasta!,
+        diasSemana: _dias,
+        inicioMinutos: _minutos(_horaInicio),
+        finMinutos: _minutos(_horaFin),
+        motivo: motivo,
+      );
+      if (!mounted) return;
+      if (n == 0) {
+        setState(
+          () => _error = 'Ningún día elegido cae entre las fechas indicadas.',
+        );
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            n == 1 ? 'Se creó 1 bloqueo' : 'Se crearon $n bloqueos',
+          ),
+        ),
+      );
+    } else {
+      final d = _fechaInicio;
+      await crearBloqueo(
+        widget.bd,
+        inicio: _todoElDia
+            ? d
+            : DateTime(
+                d.year,
+                d.month,
+                d.day,
+                _horaInicio.hour,
+                _horaInicio.minute,
+              ),
+        fin: _todoElDia
+            ? (_fechaFin ?? d)
+            : DateTime(d.year, d.month, d.day, _horaFin.hour, _horaFin.minute),
+        motivo: motivo,
+        todoElDia: _todoElDia,
+      );
+      if (!mounted) return;
+    }
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Nuevo bloqueo')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.event),
+                title: const Text('Fecha'),
+                subtitle: Text(fechaConDia(_fechaInicio)),
+                onTap: _cambiarFechaInicio,
+              ),
+              CheckboxListTile(
+                title: const Text('Todo el día'),
+                value: _todoElDia,
+                onChanged: (v) => setState(() {
+                  _todoElDia = v ?? false;
+                  if (_todoElDia) _repetir = false;
+                }),
+              ),
+              if (_todoElDia)
+                ListTile(
+                  leading: const Icon(Icons.event_available),
+                  title: const Text(
+                    'Hasta el día (opcional, para varios días)',
+                  ),
+                  subtitle: Text(
+                    _fechaFin == null
+                        ? 'Solo ese día'
+                        : fechaConDia(_fechaFin!),
+                  ),
+                  trailing: _fechaFin == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Quitar',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(() => _fechaFin = null),
+                        ),
+                  onTap: _cambiarFechaFin,
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: ListTile(
+                        leading: const Icon(Icons.schedule),
+                        title: const Text('Hora de inicio'),
+                        subtitle: Text(horaMinutos(_minutos(_horaInicio))),
+                        onTap: () async {
+                          final t = await _elegirHora(_horaInicio);
+                          if (t != null) setState(() => _horaInicio = t);
+                        },
+                      ),
+                    ),
+                    Expanded(
+                      child: ListTile(
+                        leading: const Icon(Icons.schedule),
+                        title: const Text('Hora de fin'),
+                        subtitle: Text(horaMinutos(_minutos(_horaFin))),
+                        onTap: () async {
+                          final t = await _elegirHora(_horaFin);
+                          if (t != null) setState(() => _horaFin = t);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final m in _motivosRapidos)
+                    ChoiceChip(
+                      label: Text(m),
+                      selected: _motivo.text == m,
+                      onSelected: (_) => setState(() => _motivo.text = m),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _motivo,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo (opcional)',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                title: const Text('Repetir'),
+                subtitle: _todoElDia
+                    ? const Text('No disponible con "Todo el día"')
+                    : null,
+                value: _repetir,
+                onChanged: _todoElDia
+                    ? null
+                    : (v) => setState(() {
+                        _repetir = v ?? false;
+                        if (_repetir && _dias.isEmpty) {
+                          _dias.add(_fechaInicio.weekday);
+                        }
+                      }),
+              ),
+              if (_repetir) ...[
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (var i = 0; i < 7; i++)
+                      FilterChip(
+                        label: Text(_letrasDias[i]),
+                        selected: _dias.contains(i + 1),
+                        onSelected: (s) => setState(() {
+                          if (s) {
+                            _dias.add(i + 1);
+                          } else {
+                            _dias.remove(i + 1);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+                ListTile(
+                  leading: const Icon(Icons.event_repeat),
+                  title: const Text('Repetir hasta (máximo 1 año)'),
+                  subtitle: Text(
+                    _repetirHasta == null
+                        ? 'Elige una fecha'
+                        : fechaConDia(_repetirHasta!),
+                  ),
+                  onTap: _cambiarRepetirHasta,
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
