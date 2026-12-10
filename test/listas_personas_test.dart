@@ -2,11 +2,11 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/pantallas/agenda_pagina.dart';
-import 'package:nails_check/pantallas/clienta_detalle_pagina.dart';
-import 'package:nails_check/pantallas/clientas_pagina.dart';
-import 'package:nails_check/widgets/avatar_iniciales.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/pantallas/agenda_pagina.dart';
+import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
+import 'package:agenda_check/pantallas/clientes_pagina.dart';
+import 'package:agenda_check/widgets/avatar_iniciales.dart';
 
 Widget _app(Widget hijo) => MaterialApp(
   localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -29,14 +29,14 @@ Future<void> _cerrar(WidgetTester tester, BaseDeDatos bd) async {
 }
 
 void main() {
-  testWidgets('Clientas muestra el avatar con iniciales', (tester) async {
+  testWidgets('Clientes muestra el avatar con iniciales', (tester) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
     await tester.runAsync(
       () => bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Ana Pérez')),
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Ana Pérez')),
     );
-    await tester.pumpWidget(_app(ClientasPagina(bd: bd)));
+    await tester.pumpWidget(_app(ClientesPagina(bd: bd)));
     await _esperar(tester);
     await _esperar(tester);
 
@@ -46,17 +46,17 @@ void main() {
     await _cerrar(tester, bd);
   });
 
-  testWidgets('Clientas vacía ofrece agregar la primera', (tester) async {
+  testWidgets('Clientes vacío ofrece agregar el primero', (tester) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
-    await tester.pumpWidget(_app(ClientasPagina(bd: bd)));
+    await tester.pumpWidget(_app(ClientesPagina(bd: bd)));
     await _esperar(tester);
     await _esperar(tester);
 
-    expect(find.text('Aún no tienes clientas'), findsOneWidget);
-    await tester.tap(find.text('Agregar la primera'));
+    expect(find.text('Aún no tienes clientes'), findsOneWidget);
+    await tester.tap(find.text('Agregar el primero'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(ClientaDetallePagina), findsOneWidget);
+    expect(find.byType(ClienteDetallePagina), findsOneWidget);
 
     await _cerrar(tester, bd);
   });

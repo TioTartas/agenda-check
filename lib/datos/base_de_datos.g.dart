@@ -480,11 +480,11 @@ class PromocionesCompanion extends UpdateCompanion<Promocion> {
   }
 }
 
-class $ClientasTable extends Clientas with TableInfo<$ClientasTable, Clienta> {
+class $ClientesTable extends Clientes with TableInfo<$ClientesTable, Cliente> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $ClientasTable(this.attachedDatabase, [this._alias]);
+  $ClientesTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -591,10 +591,10 @@ class $ClientasTable extends Clientas with TableInfo<$ClientasTable, Clienta> {
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'clientas';
+  static const String $name = 'clientes';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Clienta> instance, {
+    Insertable<Cliente> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -658,9 +658,9 @@ class $ClientasTable extends Clientas with TableInfo<$ClientasTable, Clienta> {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Clienta map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Cliente map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Clienta(
+    return Cliente(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -697,12 +697,12 @@ class $ClientasTable extends Clientas with TableInfo<$ClientasTable, Clienta> {
   }
 
   @override
-  $ClientasTable createAlias(String alias) {
-    return $ClientasTable(attachedDatabase, alias);
+  $ClientesTable createAlias(String alias) {
+    return $ClientesTable(attachedDatabase, alias);
   }
 }
 
-class Clienta extends DataClass implements Insertable<Clienta> {
+class Cliente extends DataClass implements Insertable<Cliente> {
   final int id;
   final String nombre;
   final String? telefono;
@@ -711,7 +711,7 @@ class Clienta extends DataClass implements Insertable<Clienta> {
   final DateTime? fidelidadDesde;
   final int? promocionId;
   final DateTime creadaEn;
-  const Clienta({
+  const Cliente({
     required this.id,
     required this.nombre,
     this.telefono,
@@ -745,8 +745,8 @@ class Clienta extends DataClass implements Insertable<Clienta> {
     return map;
   }
 
-  ClientasCompanion toCompanion(bool nullToAbsent) {
-    return ClientasCompanion(
+  ClientesCompanion toCompanion(bool nullToAbsent) {
+    return ClientesCompanion(
       id: Value(id),
       nombre: Value(nombre),
       telefono: telefono == null && nullToAbsent
@@ -768,12 +768,12 @@ class Clienta extends DataClass implements Insertable<Clienta> {
     );
   }
 
-  factory Clienta.fromJson(
+  factory Cliente.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Clienta(
+    return Cliente(
       id: serializer.fromJson<int>(json['id']),
       nombre: serializer.fromJson<String>(json['nombre']),
       telefono: serializer.fromJson<String?>(json['telefono']),
@@ -799,7 +799,7 @@ class Clienta extends DataClass implements Insertable<Clienta> {
     };
   }
 
-  Clienta copyWith({
+  Cliente copyWith({
     int? id,
     String? nombre,
     Value<String?> telefono = const Value.absent(),
@@ -808,7 +808,7 @@ class Clienta extends DataClass implements Insertable<Clienta> {
     Value<DateTime?> fidelidadDesde = const Value.absent(),
     Value<int?> promocionId = const Value.absent(),
     DateTime? creadaEn,
-  }) => Clienta(
+  }) => Cliente(
     id: id ?? this.id,
     nombre: nombre ?? this.nombre,
     telefono: telefono.present ? telefono.value : this.telefono,
@@ -820,8 +820,8 @@ class Clienta extends DataClass implements Insertable<Clienta> {
     promocionId: promocionId.present ? promocionId.value : this.promocionId,
     creadaEn: creadaEn ?? this.creadaEn,
   );
-  Clienta copyWithCompanion(ClientasCompanion data) {
-    return Clienta(
+  Cliente copyWithCompanion(ClientesCompanion data) {
+    return Cliente(
       id: data.id.present ? data.id.value : this.id,
       nombre: data.nombre.present ? data.nombre.value : this.nombre,
       telefono: data.telefono.present ? data.telefono.value : this.telefono,
@@ -841,7 +841,7 @@ class Clienta extends DataClass implements Insertable<Clienta> {
 
   @override
   String toString() {
-    return (StringBuffer('Clienta(')
+    return (StringBuffer('Cliente(')
           ..write('id: $id, ')
           ..write('nombre: $nombre, ')
           ..write('telefono: $telefono, ')
@@ -868,7 +868,7 @@ class Clienta extends DataClass implements Insertable<Clienta> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Clienta &&
+      (other is Cliente &&
           other.id == this.id &&
           other.nombre == this.nombre &&
           other.telefono == this.telefono &&
@@ -879,7 +879,7 @@ class Clienta extends DataClass implements Insertable<Clienta> {
           other.creadaEn == this.creadaEn);
 }
 
-class ClientasCompanion extends UpdateCompanion<Clienta> {
+class ClientesCompanion extends UpdateCompanion<Cliente> {
   final Value<int> id;
   final Value<String> nombre;
   final Value<String?> telefono;
@@ -888,7 +888,7 @@ class ClientasCompanion extends UpdateCompanion<Clienta> {
   final Value<DateTime?> fidelidadDesde;
   final Value<int?> promocionId;
   final Value<DateTime> creadaEn;
-  const ClientasCompanion({
+  const ClientesCompanion({
     this.id = const Value.absent(),
     this.nombre = const Value.absent(),
     this.telefono = const Value.absent(),
@@ -898,7 +898,7 @@ class ClientasCompanion extends UpdateCompanion<Clienta> {
     this.promocionId = const Value.absent(),
     this.creadaEn = const Value.absent(),
   });
-  ClientasCompanion.insert({
+  ClientesCompanion.insert({
     this.id = const Value.absent(),
     required String nombre,
     this.telefono = const Value.absent(),
@@ -908,7 +908,7 @@ class ClientasCompanion extends UpdateCompanion<Clienta> {
     this.promocionId = const Value.absent(),
     this.creadaEn = const Value.absent(),
   }) : nombre = Value(nombre);
-  static Insertable<Clienta> custom({
+  static Insertable<Cliente> custom({
     Expression<int>? id,
     Expression<String>? nombre,
     Expression<String>? telefono,
@@ -930,7 +930,7 @@ class ClientasCompanion extends UpdateCompanion<Clienta> {
     });
   }
 
-  ClientasCompanion copyWith({
+  ClientesCompanion copyWith({
     Value<int>? id,
     Value<String>? nombre,
     Value<String?>? telefono,
@@ -940,7 +940,7 @@ class ClientasCompanion extends UpdateCompanion<Clienta> {
     Value<int?>? promocionId,
     Value<DateTime>? creadaEn,
   }) {
-    return ClientasCompanion(
+    return ClientesCompanion(
       id: id ?? this.id,
       nombre: nombre ?? this.nombre,
       telefono: telefono ?? this.telefono,
@@ -984,7 +984,7 @@ class ClientasCompanion extends UpdateCompanion<Clienta> {
 
   @override
   String toString() {
-    return (StringBuffer('ClientasCompanion(')
+    return (StringBuffer('ClientesCompanion(')
           ..write('id: $id, ')
           ..write('nombre: $nombre, ')
           ..write('telefono: $telefono, ')
@@ -1369,18 +1369,18 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
-  static const VerificationMeta _clientaIdMeta = const VerificationMeta(
-    'clientaId',
+  static const VerificationMeta _clienteIdMeta = const VerificationMeta(
+    'clienteId',
   );
   @override
-  late final GeneratedColumn<int> clientaId = GeneratedColumn<int>(
-    'clienta_id',
+  late final GeneratedColumn<int> clienteId = GeneratedColumn<int>(
+    'cliente_id',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES clientas (id)',
+      'REFERENCES clientes (id)',
     ),
   );
   static const VerificationMeta _servicioIdMeta = const VerificationMeta(
@@ -1438,7 +1438,7 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    clientaId,
+    clienteId,
     servicioId,
     inicio,
     fin,
@@ -1460,13 +1460,13 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
-    if (data.containsKey('clienta_id')) {
+    if (data.containsKey('cliente_id')) {
       context.handle(
-        _clientaIdMeta,
-        clientaId.isAcceptableOrUnknown(data['clienta_id']!, _clientaIdMeta),
+        _clienteIdMeta,
+        clienteId.isAcceptableOrUnknown(data['cliente_id']!, _clienteIdMeta),
       );
     } else if (isInserting) {
-      context.missing(_clientaIdMeta);
+      context.missing(_clienteIdMeta);
     }
     if (data.containsKey('servicio_id')) {
       context.handle(
@@ -1511,9 +1511,9 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
-      clientaId: attachedDatabase.typeMapping.read(
+      clienteId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}clienta_id'],
+        data['${effectivePrefix}cliente_id'],
       )!,
       servicioId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -1551,7 +1551,7 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
 
 class Cita extends DataClass implements Insertable<Cita> {
   final int id;
-  final int clientaId;
+  final int clienteId;
   final int servicioId;
   final DateTime inicio;
   final DateTime fin;
@@ -1559,7 +1559,7 @@ class Cita extends DataClass implements Insertable<Cita> {
   final String? notas;
   const Cita({
     required this.id,
-    required this.clientaId,
+    required this.clienteId,
     required this.servicioId,
     required this.inicio,
     required this.fin,
@@ -1570,7 +1570,7 @@ class Cita extends DataClass implements Insertable<Cita> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['clienta_id'] = Variable<int>(clientaId);
+    map['cliente_id'] = Variable<int>(clienteId);
     map['servicio_id'] = Variable<int>(servicioId);
     map['inicio'] = Variable<DateTime>(inicio);
     map['fin'] = Variable<DateTime>(fin);
@@ -1588,7 +1588,7 @@ class Cita extends DataClass implements Insertable<Cita> {
   CitasCompanion toCompanion(bool nullToAbsent) {
     return CitasCompanion(
       id: Value(id),
-      clientaId: Value(clientaId),
+      clienteId: Value(clienteId),
       servicioId: Value(servicioId),
       inicio: Value(inicio),
       fin: Value(fin),
@@ -1606,7 +1606,7 @@ class Cita extends DataClass implements Insertable<Cita> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Cita(
       id: serializer.fromJson<int>(json['id']),
-      clientaId: serializer.fromJson<int>(json['clientaId']),
+      clienteId: serializer.fromJson<int>(json['clienteId']),
       servicioId: serializer.fromJson<int>(json['servicioId']),
       inicio: serializer.fromJson<DateTime>(json['inicio']),
       fin: serializer.fromJson<DateTime>(json['fin']),
@@ -1621,7 +1621,7 @@ class Cita extends DataClass implements Insertable<Cita> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'clientaId': serializer.toJson<int>(clientaId),
+      'clienteId': serializer.toJson<int>(clienteId),
       'servicioId': serializer.toJson<int>(servicioId),
       'inicio': serializer.toJson<DateTime>(inicio),
       'fin': serializer.toJson<DateTime>(fin),
@@ -1634,7 +1634,7 @@ class Cita extends DataClass implements Insertable<Cita> {
 
   Cita copyWith({
     int? id,
-    int? clientaId,
+    int? clienteId,
     int? servicioId,
     DateTime? inicio,
     DateTime? fin,
@@ -1642,7 +1642,7 @@ class Cita extends DataClass implements Insertable<Cita> {
     Value<String?> notas = const Value.absent(),
   }) => Cita(
     id: id ?? this.id,
-    clientaId: clientaId ?? this.clientaId,
+    clienteId: clienteId ?? this.clienteId,
     servicioId: servicioId ?? this.servicioId,
     inicio: inicio ?? this.inicio,
     fin: fin ?? this.fin,
@@ -1652,7 +1652,7 @@ class Cita extends DataClass implements Insertable<Cita> {
   Cita copyWithCompanion(CitasCompanion data) {
     return Cita(
       id: data.id.present ? data.id.value : this.id,
-      clientaId: data.clientaId.present ? data.clientaId.value : this.clientaId,
+      clienteId: data.clienteId.present ? data.clienteId.value : this.clienteId,
       servicioId: data.servicioId.present
           ? data.servicioId.value
           : this.servicioId,
@@ -1667,7 +1667,7 @@ class Cita extends DataClass implements Insertable<Cita> {
   String toString() {
     return (StringBuffer('Cita(')
           ..write('id: $id, ')
-          ..write('clientaId: $clientaId, ')
+          ..write('clienteId: $clienteId, ')
           ..write('servicioId: $servicioId, ')
           ..write('inicio: $inicio, ')
           ..write('fin: $fin, ')
@@ -1679,13 +1679,13 @@ class Cita extends DataClass implements Insertable<Cita> {
 
   @override
   int get hashCode =>
-      Object.hash(id, clientaId, servicioId, inicio, fin, estado, notas);
+      Object.hash(id, clienteId, servicioId, inicio, fin, estado, notas);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Cita &&
           other.id == this.id &&
-          other.clientaId == this.clientaId &&
+          other.clienteId == this.clienteId &&
           other.servicioId == this.servicioId &&
           other.inicio == this.inicio &&
           other.fin == this.fin &&
@@ -1695,7 +1695,7 @@ class Cita extends DataClass implements Insertable<Cita> {
 
 class CitasCompanion extends UpdateCompanion<Cita> {
   final Value<int> id;
-  final Value<int> clientaId;
+  final Value<int> clienteId;
   final Value<int> servicioId;
   final Value<DateTime> inicio;
   final Value<DateTime> fin;
@@ -1703,7 +1703,7 @@ class CitasCompanion extends UpdateCompanion<Cita> {
   final Value<String?> notas;
   const CitasCompanion({
     this.id = const Value.absent(),
-    this.clientaId = const Value.absent(),
+    this.clienteId = const Value.absent(),
     this.servicioId = const Value.absent(),
     this.inicio = const Value.absent(),
     this.fin = const Value.absent(),
@@ -1712,19 +1712,19 @@ class CitasCompanion extends UpdateCompanion<Cita> {
   });
   CitasCompanion.insert({
     this.id = const Value.absent(),
-    required int clientaId,
+    required int clienteId,
     required int servicioId,
     required DateTime inicio,
     required DateTime fin,
     this.estado = const Value.absent(),
     this.notas = const Value.absent(),
-  }) : clientaId = Value(clientaId),
+  }) : clienteId = Value(clienteId),
        servicioId = Value(servicioId),
        inicio = Value(inicio),
        fin = Value(fin);
   static Insertable<Cita> custom({
     Expression<int>? id,
-    Expression<int>? clientaId,
+    Expression<int>? clienteId,
     Expression<int>? servicioId,
     Expression<DateTime>? inicio,
     Expression<DateTime>? fin,
@@ -1733,7 +1733,7 @@ class CitasCompanion extends UpdateCompanion<Cita> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (clientaId != null) 'clienta_id': clientaId,
+      if (clienteId != null) 'cliente_id': clienteId,
       if (servicioId != null) 'servicio_id': servicioId,
       if (inicio != null) 'inicio': inicio,
       if (fin != null) 'fin': fin,
@@ -1744,7 +1744,7 @@ class CitasCompanion extends UpdateCompanion<Cita> {
 
   CitasCompanion copyWith({
     Value<int>? id,
-    Value<int>? clientaId,
+    Value<int>? clienteId,
     Value<int>? servicioId,
     Value<DateTime>? inicio,
     Value<DateTime>? fin,
@@ -1753,7 +1753,7 @@ class CitasCompanion extends UpdateCompanion<Cita> {
   }) {
     return CitasCompanion(
       id: id ?? this.id,
-      clientaId: clientaId ?? this.clientaId,
+      clienteId: clienteId ?? this.clienteId,
       servicioId: servicioId ?? this.servicioId,
       inicio: inicio ?? this.inicio,
       fin: fin ?? this.fin,
@@ -1768,8 +1768,8 @@ class CitasCompanion extends UpdateCompanion<Cita> {
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
-    if (clientaId.present) {
-      map['clienta_id'] = Variable<int>(clientaId.value);
+    if (clienteId.present) {
+      map['cliente_id'] = Variable<int>(clienteId.value);
     }
     if (servicioId.present) {
       map['servicio_id'] = Variable<int>(servicioId.value);
@@ -1795,7 +1795,7 @@ class CitasCompanion extends UpdateCompanion<Cita> {
   String toString() {
     return (StringBuffer('CitasCompanion(')
           ..write('id: $id, ')
-          ..write('clientaId: $clientaId, ')
+          ..write('clienteId: $clienteId, ')
           ..write('servicioId: $servicioId, ')
           ..write('inicio: $inicio, ')
           ..write('fin: $fin, ')
@@ -2585,18 +2585,18 @@ class $PremiosTable extends Premios with TableInfo<$PremiosTable, Premio> {
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
-  static const VerificationMeta _clientaIdMeta = const VerificationMeta(
-    'clientaId',
+  static const VerificationMeta _clienteIdMeta = const VerificationMeta(
+    'clienteId',
   );
   @override
-  late final GeneratedColumn<int> clientaId = GeneratedColumn<int>(
-    'clienta_id',
+  late final GeneratedColumn<int> clienteId = GeneratedColumn<int>(
+    'cliente_id',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES clientas (id)',
+      'REFERENCES clientes (id)',
     ),
   );
   static const VerificationMeta _promocionIdMeta = const VerificationMeta(
@@ -2677,7 +2677,7 @@ class $PremiosTable extends Premios with TableInfo<$PremiosTable, Premio> {
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    clientaId,
+    clienteId,
     promocionId,
     ganadoEl,
     citaGanadaId,
@@ -2700,13 +2700,13 @@ class $PremiosTable extends Premios with TableInfo<$PremiosTable, Premio> {
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
-    if (data.containsKey('clienta_id')) {
+    if (data.containsKey('cliente_id')) {
       context.handle(
-        _clientaIdMeta,
-        clientaId.isAcceptableOrUnknown(data['clienta_id']!, _clientaIdMeta),
+        _clienteIdMeta,
+        clienteId.isAcceptableOrUnknown(data['cliente_id']!, _clienteIdMeta),
       );
     } else if (isInserting) {
-      context.missing(_clientaIdMeta);
+      context.missing(_clienteIdMeta);
     }
     if (data.containsKey('promocion_id')) {
       context.handle(
@@ -2776,9 +2776,9 @@ class $PremiosTable extends Premios with TableInfo<$PremiosTable, Premio> {
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
-      clientaId: attachedDatabase.typeMapping.read(
+      clienteId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}clienta_id'],
+        data['${effectivePrefix}cliente_id'],
       )!,
       promocionId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -2815,7 +2815,7 @@ class $PremiosTable extends Premios with TableInfo<$PremiosTable, Premio> {
 
 class Premio extends DataClass implements Insertable<Premio> {
   final int id;
-  final int clientaId;
+  final int clienteId;
   final int promocionId;
   final DateTime ganadoEl;
   final int? citaGanadaId;
@@ -2824,7 +2824,7 @@ class Premio extends DataClass implements Insertable<Premio> {
   final int? citaReclamoId;
   const Premio({
     required this.id,
-    required this.clientaId,
+    required this.clienteId,
     required this.promocionId,
     required this.ganadoEl,
     this.citaGanadaId,
@@ -2836,7 +2836,7 @@ class Premio extends DataClass implements Insertable<Premio> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['clienta_id'] = Variable<int>(clientaId);
+    map['cliente_id'] = Variable<int>(clienteId);
     map['promocion_id'] = Variable<int>(promocionId);
     map['ganado_el'] = Variable<DateTime>(ganadoEl);
     if (!nullToAbsent || citaGanadaId != null) {
@@ -2857,7 +2857,7 @@ class Premio extends DataClass implements Insertable<Premio> {
   PremiosCompanion toCompanion(bool nullToAbsent) {
     return PremiosCompanion(
       id: Value(id),
-      clientaId: Value(clientaId),
+      clienteId: Value(clienteId),
       promocionId: Value(promocionId),
       ganadoEl: Value(ganadoEl),
       citaGanadaId: citaGanadaId == null && nullToAbsent
@@ -2882,7 +2882,7 @@ class Premio extends DataClass implements Insertable<Premio> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Premio(
       id: serializer.fromJson<int>(json['id']),
-      clientaId: serializer.fromJson<int>(json['clientaId']),
+      clienteId: serializer.fromJson<int>(json['clienteId']),
       promocionId: serializer.fromJson<int>(json['promocionId']),
       ganadoEl: serializer.fromJson<DateTime>(json['ganadoEl']),
       citaGanadaId: serializer.fromJson<int?>(json['citaGanadaId']),
@@ -2898,7 +2898,7 @@ class Premio extends DataClass implements Insertable<Premio> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'clientaId': serializer.toJson<int>(clientaId),
+      'clienteId': serializer.toJson<int>(clienteId),
       'promocionId': serializer.toJson<int>(promocionId),
       'ganadoEl': serializer.toJson<DateTime>(ganadoEl),
       'citaGanadaId': serializer.toJson<int?>(citaGanadaId),
@@ -2910,7 +2910,7 @@ class Premio extends DataClass implements Insertable<Premio> {
 
   Premio copyWith({
     int? id,
-    int? clientaId,
+    int? clienteId,
     int? promocionId,
     DateTime? ganadoEl,
     Value<int?> citaGanadaId = const Value.absent(),
@@ -2919,7 +2919,7 @@ class Premio extends DataClass implements Insertable<Premio> {
     Value<int?> citaReclamoId = const Value.absent(),
   }) => Premio(
     id: id ?? this.id,
-    clientaId: clientaId ?? this.clientaId,
+    clienteId: clienteId ?? this.clienteId,
     promocionId: promocionId ?? this.promocionId,
     ganadoEl: ganadoEl ?? this.ganadoEl,
     citaGanadaId: citaGanadaId.present ? citaGanadaId.value : this.citaGanadaId,
@@ -2934,7 +2934,7 @@ class Premio extends DataClass implements Insertable<Premio> {
   Premio copyWithCompanion(PremiosCompanion data) {
     return Premio(
       id: data.id.present ? data.id.value : this.id,
-      clientaId: data.clientaId.present ? data.clientaId.value : this.clientaId,
+      clienteId: data.clienteId.present ? data.clienteId.value : this.clienteId,
       promocionId: data.promocionId.present
           ? data.promocionId.value
           : this.promocionId,
@@ -2958,7 +2958,7 @@ class Premio extends DataClass implements Insertable<Premio> {
   String toString() {
     return (StringBuffer('Premio(')
           ..write('id: $id, ')
-          ..write('clientaId: $clientaId, ')
+          ..write('clienteId: $clienteId, ')
           ..write('promocionId: $promocionId, ')
           ..write('ganadoEl: $ganadoEl, ')
           ..write('citaGanadaId: $citaGanadaId, ')
@@ -2972,7 +2972,7 @@ class Premio extends DataClass implements Insertable<Premio> {
   @override
   int get hashCode => Object.hash(
     id,
-    clientaId,
+    clienteId,
     promocionId,
     ganadoEl,
     citaGanadaId,
@@ -2985,7 +2985,7 @@ class Premio extends DataClass implements Insertable<Premio> {
       identical(this, other) ||
       (other is Premio &&
           other.id == this.id &&
-          other.clientaId == this.clientaId &&
+          other.clienteId == this.clienteId &&
           other.promocionId == this.promocionId &&
           other.ganadoEl == this.ganadoEl &&
           other.citaGanadaId == this.citaGanadaId &&
@@ -2996,7 +2996,7 @@ class Premio extends DataClass implements Insertable<Premio> {
 
 class PremiosCompanion extends UpdateCompanion<Premio> {
   final Value<int> id;
-  final Value<int> clientaId;
+  final Value<int> clienteId;
   final Value<int> promocionId;
   final Value<DateTime> ganadoEl;
   final Value<int?> citaGanadaId;
@@ -3005,7 +3005,7 @@ class PremiosCompanion extends UpdateCompanion<Premio> {
   final Value<int?> citaReclamoId;
   const PremiosCompanion({
     this.id = const Value.absent(),
-    this.clientaId = const Value.absent(),
+    this.clienteId = const Value.absent(),
     this.promocionId = const Value.absent(),
     this.ganadoEl = const Value.absent(),
     this.citaGanadaId = const Value.absent(),
@@ -3015,19 +3015,19 @@ class PremiosCompanion extends UpdateCompanion<Premio> {
   });
   PremiosCompanion.insert({
     this.id = const Value.absent(),
-    required int clientaId,
+    required int clienteId,
     required int promocionId,
     required DateTime ganadoEl,
     this.citaGanadaId = const Value.absent(),
     this.cicloDesdeAnterior = const Value.absent(),
     this.reclamadoEl = const Value.absent(),
     this.citaReclamoId = const Value.absent(),
-  }) : clientaId = Value(clientaId),
+  }) : clienteId = Value(clienteId),
        promocionId = Value(promocionId),
        ganadoEl = Value(ganadoEl);
   static Insertable<Premio> custom({
     Expression<int>? id,
-    Expression<int>? clientaId,
+    Expression<int>? clienteId,
     Expression<int>? promocionId,
     Expression<DateTime>? ganadoEl,
     Expression<int>? citaGanadaId,
@@ -3037,7 +3037,7 @@ class PremiosCompanion extends UpdateCompanion<Premio> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (clientaId != null) 'clienta_id': clientaId,
+      if (clienteId != null) 'cliente_id': clienteId,
       if (promocionId != null) 'promocion_id': promocionId,
       if (ganadoEl != null) 'ganado_el': ganadoEl,
       if (citaGanadaId != null) 'cita_ganada_id': citaGanadaId,
@@ -3050,7 +3050,7 @@ class PremiosCompanion extends UpdateCompanion<Premio> {
 
   PremiosCompanion copyWith({
     Value<int>? id,
-    Value<int>? clientaId,
+    Value<int>? clienteId,
     Value<int>? promocionId,
     Value<DateTime>? ganadoEl,
     Value<int?>? citaGanadaId,
@@ -3060,7 +3060,7 @@ class PremiosCompanion extends UpdateCompanion<Premio> {
   }) {
     return PremiosCompanion(
       id: id ?? this.id,
-      clientaId: clientaId ?? this.clientaId,
+      clienteId: clienteId ?? this.clienteId,
       promocionId: promocionId ?? this.promocionId,
       ganadoEl: ganadoEl ?? this.ganadoEl,
       citaGanadaId: citaGanadaId ?? this.citaGanadaId,
@@ -3076,8 +3076,8 @@ class PremiosCompanion extends UpdateCompanion<Premio> {
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
-    if (clientaId.present) {
-      map['clienta_id'] = Variable<int>(clientaId.value);
+    if (clienteId.present) {
+      map['cliente_id'] = Variable<int>(clienteId.value);
     }
     if (promocionId.present) {
       map['promocion_id'] = Variable<int>(promocionId.value);
@@ -3106,7 +3106,7 @@ class PremiosCompanion extends UpdateCompanion<Premio> {
   String toString() {
     return (StringBuffer('PremiosCompanion(')
           ..write('id: $id, ')
-          ..write('clientaId: $clientaId, ')
+          ..write('clienteId: $clienteId, ')
           ..write('promocionId: $promocionId, ')
           ..write('ganadoEl: $ganadoEl, ')
           ..write('citaGanadaId: $citaGanadaId, ')
@@ -3329,7 +3329,7 @@ abstract class _$BaseDeDatos extends GeneratedDatabase {
   _$BaseDeDatos(QueryExecutor e) : super(e);
   $BaseDeDatosManager get managers => $BaseDeDatosManager(this);
   late final $PromocionesTable promociones = $PromocionesTable(this);
-  late final $ClientasTable clientas = $ClientasTable(this);
+  late final $ClientesTable clientes = $ClientesTable(this);
   late final $ServiciosTable servicios = $ServiciosTable(this);
   late final $CitasTable citas = $CitasTable(this);
   late final $HorariosBaseTable horariosBase = $HorariosBaseTable(this);
@@ -3342,7 +3342,7 @@ abstract class _$BaseDeDatos extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     promociones,
-    clientas,
+    clientes,
     servicios,
     citas,
     horariosBase,
@@ -3377,20 +3377,20 @@ final class $$PromocionesTableReferences
     extends BaseReferences<_$BaseDeDatos, $PromocionesTable, Promocion> {
   $$PromocionesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static MultiTypedResultKey<$ClientasTable, List<Clienta>> _clientasRefsTable(
+  static MultiTypedResultKey<$ClientesTable, List<Cliente>> _clientesRefsTable(
     _$BaseDeDatos db,
   ) => MultiTypedResultKey.fromTable(
-    db.clientas,
-    aliasName: 'promociones__id__clientas__promocion_id',
+    db.clientes,
+    aliasName: 'promociones__id__clientes__promocion_id',
   );
 
-  $$ClientasTableProcessedTableManager get clientasRefs {
-    final manager = $$ClientasTableTableManager(
+  $$ClientesTableProcessedTableManager get clientesRefs {
+    final manager = $$ClientesTableTableManager(
       $_db,
-      $_db.clientas,
+      $_db.clientes,
     ).filter((f) => f.promocionId.id.sqlEquals($_itemColumn<int>('id')!));
 
-    final cache = $_typedResult.readTableOrNull(_clientasRefsTable($_db));
+    final cache = $_typedResult.readTableOrNull(_clientesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -3461,22 +3461,22 @@ class $$PromocionesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  Expression<bool> clientasRefs(
-    Expression<bool> Function($$ClientasTableFilterComposer f) f,
+  Expression<bool> clientesRefs(
+    Expression<bool> Function($$ClientesTableFilterComposer f) f,
   ) {
-    final $$ClientasTableFilterComposer composer = $composerBuilder(
+    final $$ClientesTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
-      referencedTable: $db.clientas,
+      referencedTable: $db.clientes,
       getReferencedColumn: (t) => t.promocionId,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$ClientasTableFilterComposer(
+          }) => $$ClientesTableFilterComposer(
             $db: $db,
-            $table: $db.clientas,
+            $table: $db.clientes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3594,22 +3594,22 @@ class $$PromocionesTableAnnotationComposer
   GeneratedColumn<DateTime> get creadaEn =>
       $composableBuilder(column: $table.creadaEn, builder: (column) => column);
 
-  Expression<T> clientasRefs<T extends Object>(
-    Expression<T> Function($$ClientasTableAnnotationComposer a) f,
+  Expression<T> clientesRefs<T extends Object>(
+    Expression<T> Function($$ClientesTableAnnotationComposer a) f,
   ) {
-    final $$ClientasTableAnnotationComposer composer = $composerBuilder(
+    final $$ClientesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
-      referencedTable: $db.clientas,
+      referencedTable: $db.clientes,
       getReferencedColumn: (t) => t.promocionId,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$ClientasTableAnnotationComposer(
+          }) => $$ClientesTableAnnotationComposer(
             $db: $db,
-            $table: $db.clientas,
+            $table: $db.clientes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3658,7 +3658,7 @@ class $$PromocionesTableTableManager
           $$PromocionesTableUpdateCompanionBuilder,
           (Promocion, $$PromocionesTableReferences),
           Promocion,
-          PrefetchHooks Function({bool clientasRefs, bool premiosRefs})
+          PrefetchHooks Function({bool clientesRefs, bool premiosRefs})
         > {
   $$PromocionesTableTableManager(_$BaseDeDatos db, $PromocionesTable table)
     : super(
@@ -3715,32 +3715,32 @@ class $$PromocionesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({clientasRefs = false, premiosRefs = false}) {
+          prefetchHooksCallback: ({clientesRefs = false, premiosRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
-                if (clientasRefs) db.clientas,
+                if (clientesRefs) db.clientes,
                 if (premiosRefs) db.premios,
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
                 return [
-                  if (clientasRefs)
+                  if (clientesRefs)
                     await $_getPrefetchedDataByColumns<
                       Promocion,
                       $PromocionesTable,
-                      Clienta,
-                      $ClientasTable
+                      Cliente,
+                      $ClientesTable
                     >(
                       currentTable: table,
                       referencedTable: $$PromocionesTableReferences
-                          ._clientasRefsTable(db),
+                          ._clientesRefsTable(db),
                       managerFromTypedResult: (p0) =>
                           $$PromocionesTableReferences(
                             db,
                             table,
                             p0,
-                          ).clientasRefs,
+                          ).clientesRefs,
                       currentColumn: 'id',
                       referencedColumn: 'promocion_id',
                       typedResults: items,
@@ -3785,9 +3785,9 @@ typedef $$PromocionesTableProcessedTableManager =
       $$PromocionesTableUpdateCompanionBuilder,
       (Promocion, $$PromocionesTableReferences),
       Promocion,
-      PrefetchHooks Function({bool clientasRefs, bool premiosRefs})
+      PrefetchHooks Function({bool clientesRefs, bool premiosRefs})
     >;
-typedef $$ClientasTableCreateCompanionBuilder = ClientasCompanion Function({
+typedef $$ClientesTableCreateCompanionBuilder = ClientesCompanion Function({
   Value<int> id,
   required String nombre,
   Value<String?> telefono,
@@ -3797,7 +3797,7 @@ typedef $$ClientasTableCreateCompanionBuilder = ClientasCompanion Function({
   Value<int?> promocionId,
   Value<DateTime> creadaEn,
 });
-typedef $$ClientasTableUpdateCompanionBuilder = ClientasCompanion Function({
+typedef $$ClientesTableUpdateCompanionBuilder = ClientesCompanion Function({
   Value<int> id,
   Value<String> nombre,
   Value<String?> telefono,
@@ -3808,12 +3808,12 @@ typedef $$ClientasTableUpdateCompanionBuilder = ClientasCompanion Function({
   Value<DateTime> creadaEn,
 });
 
-final class $$ClientasTableReferences
-    extends BaseReferences<_$BaseDeDatos, $ClientasTable, Clienta> {
-  $$ClientasTableReferences(super.$_db, super.$_table, super.$_typedResult);
+final class $$ClientesTableReferences
+    extends BaseReferences<_$BaseDeDatos, $ClientesTable, Cliente> {
+  $$ClientesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $PromocionesTable _promocionIdTable(_$BaseDeDatos db) =>
-      db.promociones.createAlias('clientas__promocion_id__promociones__id');
+      db.promociones.createAlias('clientes__promocion_id__promociones__id');
 
   $$PromocionesTableProcessedTableManager? get promocionId {
     final $_column = $_itemColumn<int>('promocion_id');
@@ -3833,14 +3833,14 @@ final class $$ClientasTableReferences
     _$BaseDeDatos db,
   ) => MultiTypedResultKey.fromTable(
     db.citas,
-    aliasName: 'clientas__id__citas__clienta_id',
+    aliasName: 'clientes__id__citas__cliente_id',
   );
 
   $$CitasTableProcessedTableManager get citasRefs {
     final manager = $$CitasTableTableManager(
       $_db,
       $_db.citas,
-    ).filter((f) => f.clientaId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.clienteId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_citasRefsTable($_db));
     return ProcessedTableManager(
@@ -3852,14 +3852,14 @@ final class $$ClientasTableReferences
     _$BaseDeDatos db,
   ) => MultiTypedResultKey.fromTable(
     db.premios,
-    aliasName: 'clientas__id__premios__clienta_id',
+    aliasName: 'clientes__id__premios__cliente_id',
   );
 
   $$PremiosTableProcessedTableManager get premiosRefs {
     final manager = $$PremiosTableTableManager(
       $_db,
       $_db.premios,
-    ).filter((f) => f.clientaId.id.sqlEquals($_itemColumn<int>('id')!));
+    ).filter((f) => f.clienteId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_premiosRefsTable($_db));
     return ProcessedTableManager(
@@ -3868,9 +3868,9 @@ final class $$ClientasTableReferences
   }
 }
 
-class $$ClientasTableFilterComposer
-    extends Composer<_$BaseDeDatos, $ClientasTable> {
-  $$ClientasTableFilterComposer({
+class $$ClientesTableFilterComposer
+    extends Composer<_$BaseDeDatos, $ClientesTable> {
+  $$ClientesTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -3942,7 +3942,7 @@ class $$ClientasTableFilterComposer
       composer: this,
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.citas,
-      getReferencedColumn: (t) => t.clientaId,
+      getReferencedColumn: (t) => t.clienteId,
       builder:
           (
             joinBuilder, {
@@ -3967,7 +3967,7 @@ class $$ClientasTableFilterComposer
       composer: this,
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.premios,
-      getReferencedColumn: (t) => t.clientaId,
+      getReferencedColumn: (t) => t.clienteId,
       builder:
           (
             joinBuilder, {
@@ -3986,9 +3986,9 @@ class $$ClientasTableFilterComposer
   }
 }
 
-class $$ClientasTableOrderingComposer
-    extends Composer<_$BaseDeDatos, $ClientasTable> {
-  $$ClientasTableOrderingComposer({
+class $$ClientesTableOrderingComposer
+    extends Composer<_$BaseDeDatos, $ClientesTable> {
+  $$ClientesTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -4054,9 +4054,9 @@ class $$ClientasTableOrderingComposer
   }
 }
 
-class $$ClientasTableAnnotationComposer
-    extends Composer<_$BaseDeDatos, $ClientasTable> {
-  $$ClientasTableAnnotationComposer({
+class $$ClientesTableAnnotationComposer
+    extends Composer<_$BaseDeDatos, $ClientesTable> {
+  $$ClientesTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -4118,7 +4118,7 @@ class $$ClientasTableAnnotationComposer
       composer: this,
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.citas,
-      getReferencedColumn: (t) => t.clientaId,
+      getReferencedColumn: (t) => t.clienteId,
       builder:
           (
             joinBuilder, {
@@ -4143,7 +4143,7 @@ class $$ClientasTableAnnotationComposer
       composer: this,
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.premios,
-      getReferencedColumn: (t) => t.clientaId,
+      getReferencedColumn: (t) => t.clienteId,
       builder:
           (
             joinBuilder, {
@@ -4162,36 +4162,36 @@ class $$ClientasTableAnnotationComposer
   }
 }
 
-class $$ClientasTableTableManager
+class $$ClientesTableTableManager
     extends
         RootTableManager<
           _$BaseDeDatos,
-          $ClientasTable,
-          Clienta,
-          $$ClientasTableFilterComposer,
-          $$ClientasTableOrderingComposer,
-          $$ClientasTableAnnotationComposer,
-          $$ClientasTableCreateCompanionBuilder,
-          $$ClientasTableUpdateCompanionBuilder,
-          (Clienta, $$ClientasTableReferences),
-          Clienta,
+          $ClientesTable,
+          Cliente,
+          $$ClientesTableFilterComposer,
+          $$ClientesTableOrderingComposer,
+          $$ClientesTableAnnotationComposer,
+          $$ClientesTableCreateCompanionBuilder,
+          $$ClientesTableUpdateCompanionBuilder,
+          (Cliente, $$ClientesTableReferences),
+          Cliente,
           PrefetchHooks Function({
             bool promocionId,
             bool citasRefs,
             bool premiosRefs,
           })
         > {
-  $$ClientasTableTableManager(_$BaseDeDatos db, $ClientasTable table)
+  $$ClientesTableTableManager(_$BaseDeDatos db, $ClientesTable table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$ClientasTableFilterComposer($db: db, $table: table),
+              $$ClientesTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$ClientasTableOrderingComposer($db: db, $table: table),
+              $$ClientesTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $$ClientasTableAnnotationComposer($db: db, $table: table),
+              $$ClientesTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
@@ -4202,7 +4202,7 @@ class $$ClientasTableTableManager
                 Value<DateTime?> fidelidadDesde = const Value.absent(),
                 Value<int?> promocionId = const Value.absent(),
                 Value<DateTime> creadaEn = const Value.absent(),
-              }) => ClientasCompanion(
+              }) => ClientesCompanion(
                 id: id,
                 nombre: nombre,
                 telefono: telefono,
@@ -4222,7 +4222,7 @@ class $$ClientasTableTableManager
                 Value<DateTime?> fidelidadDesde = const Value.absent(),
                 Value<int?> promocionId = const Value.absent(),
                 Value<DateTime> creadaEn = const Value.absent(),
-              }) => ClientasCompanion.insert(
+              }) => ClientesCompanion.insert(
                 id: id,
                 nombre: nombre,
                 telefono: telefono,
@@ -4235,8 +4235,8 @@ class $$ClientasTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$ClientasTable, Clienta>(table),
-                  $$ClientasTableReferences(db, table, e),
+                  e.readTable<$ClientesTable, Cliente>(table),
+                  $$ClientesTableReferences(db, table, e),
                 ),
               )
               .toList(),
@@ -4268,9 +4268,9 @@ class $$ClientasTableTableManager
                           state = state.withJoin(
                             currentTable: table,
                             currentColumn: table.promocionId,
-                            referencedTable: $$ClientasTableReferences
+                            referencedTable: $$ClientesTableReferences
                                 ._promocionIdTable(db),
-                            referencedColumn: $$ClientasTableReferences
+                            referencedColumn: $$ClientesTableReferences
                                 ._promocionIdTable(db)
                                 .id,
                           ) as T;
@@ -4282,42 +4282,42 @@ class $$ClientasTableTableManager
                     return [
                       if (citasRefs)
                         await $_getPrefetchedDataByColumns<
-                          Clienta,
-                          $ClientasTable,
+                          Cliente,
+                          $ClientesTable,
                           Cita,
                           $CitasTable
                         >(
                           currentTable: table,
-                          referencedTable: $$ClientasTableReferences
+                          referencedTable: $$ClientesTableReferences
                               ._citasRefsTable(db),
                           managerFromTypedResult: (p0) =>
-                              $$ClientasTableReferences(
+                              $$ClientesTableReferences(
                                 db,
                                 table,
                                 p0,
                               ).citasRefs,
                           currentColumn: 'id',
-                          referencedColumn: 'clienta_id',
+                          referencedColumn: 'cliente_id',
                           typedResults: items,
                         ),
                       if (premiosRefs)
                         await $_getPrefetchedDataByColumns<
-                          Clienta,
-                          $ClientasTable,
+                          Cliente,
+                          $ClientesTable,
                           Premio,
                           $PremiosTable
                         >(
                           currentTable: table,
-                          referencedTable: $$ClientasTableReferences
+                          referencedTable: $$ClientesTableReferences
                               ._premiosRefsTable(db),
                           managerFromTypedResult: (p0) =>
-                              $$ClientasTableReferences(
+                              $$ClientesTableReferences(
                                 db,
                                 table,
                                 p0,
                               ).premiosRefs,
                           currentColumn: 'id',
-                          referencedColumn: 'clienta_id',
+                          referencedColumn: 'cliente_id',
                           typedResults: items,
                         ),
                     ];
@@ -4328,18 +4328,18 @@ class $$ClientasTableTableManager
       );
 }
 
-typedef $$ClientasTableProcessedTableManager =
+typedef $$ClientesTableProcessedTableManager =
     ProcessedTableManager<
       _$BaseDeDatos,
-      $ClientasTable,
-      Clienta,
-      $$ClientasTableFilterComposer,
-      $$ClientasTableOrderingComposer,
-      $$ClientasTableAnnotationComposer,
-      $$ClientasTableCreateCompanionBuilder,
-      $$ClientasTableUpdateCompanionBuilder,
-      (Clienta, $$ClientasTableReferences),
-      Clienta,
+      $ClientesTable,
+      Cliente,
+      $$ClientesTableFilterComposer,
+      $$ClientesTableOrderingComposer,
+      $$ClientesTableAnnotationComposer,
+      $$ClientesTableCreateCompanionBuilder,
+      $$ClientesTableUpdateCompanionBuilder,
+      (Cliente, $$ClientesTableReferences),
+      Cliente,
       PrefetchHooks Function({
         bool promocionId,
         bool citasRefs,
@@ -4641,7 +4641,7 @@ typedef $$ServiciosTableProcessedTableManager =
     >;
 typedef $$CitasTableCreateCompanionBuilder = CitasCompanion Function({
   Value<int> id,
-  required int clientaId,
+  required int clienteId,
   required int servicioId,
   required DateTime inicio,
   required DateTime fin,
@@ -4650,7 +4650,7 @@ typedef $$CitasTableCreateCompanionBuilder = CitasCompanion Function({
 });
 typedef $$CitasTableUpdateCompanionBuilder = CitasCompanion Function({
   Value<int> id,
-  Value<int> clientaId,
+  Value<int> clienteId,
   Value<int> servicioId,
   Value<DateTime> inicio,
   Value<DateTime> fin,
@@ -4662,17 +4662,17 @@ final class $$CitasTableReferences
     extends BaseReferences<_$BaseDeDatos, $CitasTable, Cita> {
   $$CitasTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static $ClientasTable _clientaIdTable(_$BaseDeDatos db) =>
-      db.clientas.createAlias('citas__clienta_id__clientas__id');
+  static $ClientesTable _clienteIdTable(_$BaseDeDatos db) =>
+      db.clientes.createAlias('citas__cliente_id__clientes__id');
 
-  $$ClientasTableProcessedTableManager get clientaId {
-    final $_column = $_itemColumn<int>('clienta_id')!;
+  $$ClientesTableProcessedTableManager get clienteId {
+    final $_column = $_itemColumn<int>('cliente_id')!;
 
-    final manager = $$ClientasTableTableManager(
+    final manager = $$ClientesTableTableManager(
       $_db,
-      $_db.clientas,
+      $_db.clientes,
     ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_clientaIdTable($_db));
+    final item = $_typedResult.readTableOrNull(_clienteIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -4731,20 +4731,20 @@ class $$CitasTableFilterComposer extends Composer<_$BaseDeDatos, $CitasTable> {
     builder: (column) => ColumnFilters(column),
   );
 
-  $$ClientasTableFilterComposer get clientaId {
-    final $$ClientasTableFilterComposer composer = $composerBuilder(
+  $$ClientesTableFilterComposer get clienteId {
+    final $$ClientesTableFilterComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.clientaId,
-      referencedTable: $db.clientas,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
       getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$ClientasTableFilterComposer(
+          }) => $$ClientesTableFilterComposer(
             $db: $db,
-            $table: $db.clientas,
+            $table: $db.clientes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4812,20 +4812,20 @@ class $$CitasTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  $$ClientasTableOrderingComposer get clientaId {
-    final $$ClientasTableOrderingComposer composer = $composerBuilder(
+  $$ClientesTableOrderingComposer get clienteId {
+    final $$ClientesTableOrderingComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.clientaId,
-      referencedTable: $db.clientas,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
       getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$ClientasTableOrderingComposer(
+          }) => $$ClientesTableOrderingComposer(
             $db: $db,
-            $table: $db.clientas,
+            $table: $db.clientes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4883,20 +4883,20 @@ class $$CitasTableAnnotationComposer
   GeneratedColumn<String> get notas =>
       $composableBuilder(column: $table.notas, builder: (column) => column);
 
-  $$ClientasTableAnnotationComposer get clientaId {
-    final $$ClientasTableAnnotationComposer composer = $composerBuilder(
+  $$ClientesTableAnnotationComposer get clienteId {
+    final $$ClientesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.clientaId,
-      referencedTable: $db.clientas,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
       getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$ClientasTableAnnotationComposer(
+          }) => $$ClientesTableAnnotationComposer(
             $db: $db,
-            $table: $db.clientas,
+            $table: $db.clientes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4943,7 +4943,7 @@ class $$CitasTableTableManager
           $$CitasTableUpdateCompanionBuilder,
           (Cita, $$CitasTableReferences),
           Cita,
-          PrefetchHooks Function({bool clientaId, bool servicioId})
+          PrefetchHooks Function({bool clienteId, bool servicioId})
         > {
   $$CitasTableTableManager(_$BaseDeDatos db, $CitasTable table)
     : super(
@@ -4959,7 +4959,7 @@ class $$CitasTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                Value<int> clientaId = const Value.absent(),
+                Value<int> clienteId = const Value.absent(),
                 Value<int> servicioId = const Value.absent(),
                 Value<DateTime> inicio = const Value.absent(),
                 Value<DateTime> fin = const Value.absent(),
@@ -4967,7 +4967,7 @@ class $$CitasTableTableManager
                 Value<String?> notas = const Value.absent(),
               }) => CitasCompanion(
                 id: id,
-                clientaId: clientaId,
+                clienteId: clienteId,
                 servicioId: servicioId,
                 inicio: inicio,
                 fin: fin,
@@ -4977,7 +4977,7 @@ class $$CitasTableTableManager
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                required int clientaId,
+                required int clienteId,
                 required int servicioId,
                 required DateTime inicio,
                 required DateTime fin,
@@ -4985,7 +4985,7 @@ class $$CitasTableTableManager
                 Value<String?> notas = const Value.absent(),
               }) => CitasCompanion.insert(
                 id: id,
-                clientaId: clientaId,
+                clienteId: clienteId,
                 servicioId: servicioId,
                 inicio: inicio,
                 fin: fin,
@@ -5000,7 +5000,7 @@ class $$CitasTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({clientaId = false, servicioId = false}) {
+          prefetchHooksCallback: ({clienteId = false, servicioId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -5020,15 +5020,15 @@ class $$CitasTableTableManager
                       dynamic
                     >
                   >(state) {
-                    if (clientaId) {
+                    if (clienteId) {
                       state = state.withJoin(
                         currentTable: table,
-                        currentColumn: table.clientaId,
-                        referencedTable: $$CitasTableReferences._clientaIdTable(
+                        currentColumn: table.clienteId,
+                        referencedTable: $$CitasTableReferences._clienteIdTable(
                           db,
                         ),
                         referencedColumn: $$CitasTableReferences
-                            ._clientaIdTable(db)
+                            ._clienteIdTable(db)
                             .id,
                       ) as T;
                     }
@@ -5067,7 +5067,7 @@ typedef $$CitasTableProcessedTableManager =
       $$CitasTableUpdateCompanionBuilder,
       (Cita, $$CitasTableReferences),
       Cita,
-      PrefetchHooks Function({bool clientaId, bool servicioId})
+      PrefetchHooks Function({bool clienteId, bool servicioId})
     >;
 typedef $$HorariosBaseTableCreateCompanionBuilder =
     HorariosBaseCompanion Function({
@@ -5492,7 +5492,7 @@ typedef $$BloqueosTableProcessedTableManager =
     >;
 typedef $$PremiosTableCreateCompanionBuilder = PremiosCompanion Function({
   Value<int> id,
-  required int clientaId,
+  required int clienteId,
   required int promocionId,
   required DateTime ganadoEl,
   Value<int?> citaGanadaId,
@@ -5502,7 +5502,7 @@ typedef $$PremiosTableCreateCompanionBuilder = PremiosCompanion Function({
 });
 typedef $$PremiosTableUpdateCompanionBuilder = PremiosCompanion Function({
   Value<int> id,
-  Value<int> clientaId,
+  Value<int> clienteId,
   Value<int> promocionId,
   Value<DateTime> ganadoEl,
   Value<int?> citaGanadaId,
@@ -5515,17 +5515,17 @@ final class $$PremiosTableReferences
     extends BaseReferences<_$BaseDeDatos, $PremiosTable, Premio> {
   $$PremiosTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static $ClientasTable _clientaIdTable(_$BaseDeDatos db) =>
-      db.clientas.createAlias('premios__clienta_id__clientas__id');
+  static $ClientesTable _clienteIdTable(_$BaseDeDatos db) =>
+      db.clientes.createAlias('premios__cliente_id__clientes__id');
 
-  $$ClientasTableProcessedTableManager get clientaId {
-    final $_column = $_itemColumn<int>('clienta_id')!;
+  $$ClientesTableProcessedTableManager get clienteId {
+    final $_column = $_itemColumn<int>('cliente_id')!;
 
-    final manager = $$ClientasTableTableManager(
+    final manager = $$ClientesTableTableManager(
       $_db,
-      $_db.clientas,
+      $_db.clientes,
     ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_clientaIdTable($_db));
+    final item = $_typedResult.readTableOrNull(_clienteIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -5613,20 +5613,20 @@ class $$PremiosTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  $$ClientasTableFilterComposer get clientaId {
-    final $$ClientasTableFilterComposer composer = $composerBuilder(
+  $$ClientesTableFilterComposer get clienteId {
+    final $$ClientesTableFilterComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.clientaId,
-      referencedTable: $db.clientas,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
       getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$ClientasTableFilterComposer(
+          }) => $$ClientesTableFilterComposer(
             $db: $db,
-            $table: $db.clientas,
+            $table: $db.clientes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5735,20 +5735,20 @@ class $$PremiosTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  $$ClientasTableOrderingComposer get clientaId {
-    final $$ClientasTableOrderingComposer composer = $composerBuilder(
+  $$ClientesTableOrderingComposer get clienteId {
+    final $$ClientesTableOrderingComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.clientaId,
-      referencedTable: $db.clientas,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
       getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$ClientasTableOrderingComposer(
+          }) => $$ClientesTableOrderingComposer(
             $db: $db,
-            $table: $db.clientas,
+            $table: $db.clientes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5853,20 +5853,20 @@ class $$PremiosTableAnnotationComposer
     builder: (column) => column,
   );
 
-  $$ClientasTableAnnotationComposer get clientaId {
-    final $$ClientasTableAnnotationComposer composer = $composerBuilder(
+  $$ClientesTableAnnotationComposer get clienteId {
+    final $$ClientesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.clientaId,
-      referencedTable: $db.clientas,
+      getCurrentColumn: (t) => t.clienteId,
+      referencedTable: $db.clientes,
       getReferencedColumn: (t) => t.id,
       builder:
           (
             joinBuilder, {
             $addJoinBuilderToRootComposer,
             $removeJoinBuilderFromRootComposer,
-          }) => $$ClientasTableAnnotationComposer(
+          }) => $$ClientesTableAnnotationComposer(
             $db: $db,
-            $table: $db.clientas,
+            $table: $db.clientes,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5960,7 +5960,7 @@ class $$PremiosTableTableManager
           (Premio, $$PremiosTableReferences),
           Premio,
           PrefetchHooks Function({
-            bool clientaId,
+            bool clienteId,
             bool promocionId,
             bool citaGanadaId,
             bool citaReclamoId,
@@ -5980,7 +5980,7 @@ class $$PremiosTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                Value<int> clientaId = const Value.absent(),
+                Value<int> clienteId = const Value.absent(),
                 Value<int> promocionId = const Value.absent(),
                 Value<DateTime> ganadoEl = const Value.absent(),
                 Value<int?> citaGanadaId = const Value.absent(),
@@ -5989,7 +5989,7 @@ class $$PremiosTableTableManager
                 Value<int?> citaReclamoId = const Value.absent(),
               }) => PremiosCompanion(
                 id: id,
-                clientaId: clientaId,
+                clienteId: clienteId,
                 promocionId: promocionId,
                 ganadoEl: ganadoEl,
                 citaGanadaId: citaGanadaId,
@@ -6000,7 +6000,7 @@ class $$PremiosTableTableManager
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                required int clientaId,
+                required int clienteId,
                 required int promocionId,
                 required DateTime ganadoEl,
                 Value<int?> citaGanadaId = const Value.absent(),
@@ -6009,7 +6009,7 @@ class $$PremiosTableTableManager
                 Value<int?> citaReclamoId = const Value.absent(),
               }) => PremiosCompanion.insert(
                 id: id,
-                clientaId: clientaId,
+                clienteId: clienteId,
                 promocionId: promocionId,
                 ganadoEl: ganadoEl,
                 citaGanadaId: citaGanadaId,
@@ -6027,7 +6027,7 @@ class $$PremiosTableTableManager
               .toList(),
           prefetchHooksCallback:
               ({
-                clientaId = false,
+                clienteId = false,
                 promocionId = false,
                 citaGanadaId = false,
                 citaReclamoId = false,
@@ -6051,14 +6051,14 @@ class $$PremiosTableTableManager
                           dynamic
                         >
                       >(state) {
-                        if (clientaId) {
+                        if (clienteId) {
                           state = state.withJoin(
                             currentTable: table,
-                            currentColumn: table.clientaId,
+                            currentColumn: table.clienteId,
                             referencedTable: $$PremiosTableReferences
-                                ._clientaIdTable(db),
+                                ._clienteIdTable(db),
                             referencedColumn: $$PremiosTableReferences
-                                ._clientaIdTable(db)
+                                ._clienteIdTable(db)
                                 .id,
                           ) as T;
                         }
@@ -6120,7 +6120,7 @@ typedef $$PremiosTableProcessedTableManager =
       (Premio, $$PremiosTableReferences),
       Premio,
       PrefetchHooks Function({
-        bool clientaId,
+        bool clienteId,
         bool promocionId,
         bool citaGanadaId,
         bool citaReclamoId,
@@ -6271,8 +6271,8 @@ class $BaseDeDatosManager {
   $BaseDeDatosManager(this._db);
   $$PromocionesTableTableManager get promociones =>
       $$PromocionesTableTableManager(_db, _db.promociones);
-  $$ClientasTableTableManager get clientas =>
-      $$ClientasTableTableManager(_db, _db.clientas);
+  $$ClientesTableTableManager get clientes =>
+      $$ClientesTableTableManager(_db, _db.clientes);
   $$ServiciosTableTableManager get servicios =>
       $$ServiciosTableTableManager(_db, _db.servicios);
   $$CitasTableTableManager get citas =>

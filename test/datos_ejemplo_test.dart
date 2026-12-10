@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/datos_ejemplo.dart';
-import 'package:nails_check/datos/tablas.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/datos_ejemplo.dart';
+import 'package:agenda_check/datos/tablas.dart';
 
 void main() {
   // Miércoles 11 de marzo de 2026, 11:07.
@@ -17,12 +17,12 @@ void main() {
   tearDown(() => bd.close());
 
   test(
-    'crea servicios, clientas, promociones y citas pasadas y futuras',
+    'crea servicios, clientes, promociones y citas pasadas y futuras',
     () async {
       final servicios = await bd.select(bd.servicios).get();
       expect(servicios.length, 12);
       expect(servicios.every((s) => s.duracionMinutos % 15 == 0), isTrue);
-      expect((await bd.select(bd.clientas).get()).length, 24);
+      expect((await bd.select(bd.clientes).get()).length, 24);
       expect((await bd.select(bd.promociones).get()).length, 4);
       expect((await bd.select(bd.horariosBase).get()).length, 7);
       expect((await bd.select(bd.bloqueos).get()).length, 2);
@@ -93,7 +93,7 @@ void main() {
         bd.citas,
       )..where((t) => t.id.equals(p.citaReclamoId!))).getSingle();
       expect(cita.estado, EstadoCita.completada);
-      expect(cita.clientaId, p.clientaId);
+      expect(cita.clienteId, p.clienteId);
       expect(cita.inicio.isAfter(p.ganadoEl), isTrue);
     }
   });
@@ -101,7 +101,7 @@ void main() {
   test('cargar dos veces deja el mismo número de filas', () async {
     Future<List<int>> conteos() async => [
       (await bd.select(bd.servicios).get()).length,
-      (await bd.select(bd.clientas).get()).length,
+      (await bd.select(bd.clientes).get()).length,
       (await bd.select(bd.promociones).get()).length,
       (await bd.select(bd.citas).get()).length,
       (await bd.select(bd.premios).get()).length,

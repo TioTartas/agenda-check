@@ -2,9 +2,9 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/pantallas/agenda_pagina.dart';
-import 'package:nails_check/pantallas/cita_formulario_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/pantallas/agenda_pagina.dart';
+import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
 
 Widget _app(Widget hijo) => MaterialApp(
   localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -30,9 +30,9 @@ void main() {
   testWidgets('La agenda muestra la cita de hoy', (tester) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
     await tester.runAsync(() async {
-      final clientaId = await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Marta Pérez'));
+      final clienteId = await bd
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Marta Pérez'));
       final servicioId = await bd
           .into(bd.servicios)
           .insert(
@@ -44,7 +44,7 @@ void main() {
           .into(bd.citas)
           .insert(
             CitasCompanion.insert(
-              clientaId: clientaId,
+              clienteId: clienteId,
               servicioId: servicioId,
               inicio: inicio,
               fin: inicio.add(const Duration(hours: 1)),
@@ -61,22 +61,22 @@ void main() {
     await _cerrar(tester, bd);
   });
 
-  testWidgets('El paso de clienta ofrece crear y filtra', (tester) async {
+  testWidgets('El paso de cliente ofrece crear y filtra', (tester) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
     await tester.runAsync(() async {
       await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Ána López'));
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Ána López'));
       await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Beatriz'));
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Beatriz'));
     });
 
     await tester.pumpWidget(_app(CitaFormularioPagina(bd: bd)));
     await _esperar(tester);
 
-    expect(find.text('Paso 1 de 4 · Clienta'), findsOneWidget);
-    expect(find.text('Crear nueva clienta'), findsOneWidget);
+    expect(find.text('Paso 1 de 4 · Cliente'), findsOneWidget);
+    expect(find.text('Crear nuevo cliente'), findsOneWidget);
     expect(find.text('Ána López'), findsOneWidget);
     expect(find.text('Beatriz'), findsOneWidget);
 
@@ -84,7 +84,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Ána López'), findsOneWidget);
     expect(find.text('Beatriz'), findsNothing);
-    expect(find.text('Crear nueva clienta'), findsOneWidget);
+    expect(find.text('Crear nuevo cliente'), findsOneWidget);
 
     await _cerrar(tester, bd);
   });

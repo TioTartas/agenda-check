@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nails_check/pantallas/servicios_pagina.dart';
+import 'package:agenda_check/pantallas/servicios_pagina.dart';
 
 void main() {
   test('acepta enteros y decimales con punto o coma', () {

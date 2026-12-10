@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nails_check/datos/ajustes_repo.dart';
-import 'package:nails_check/logica/tema.dart';
-import 'package:nails_check/widgets/celebracion.dart';
-import 'package:nails_check/widgets/esqueleto.dart';
-import 'package:nails_check/widgets/fila_animada.dart';
-import 'package:nails_check/widgets/palomita_animada.dart';
-import 'package:nails_check/widgets/presionable.dart';
-import 'package:nails_check/widgets/transicion_suave.dart';
+import 'package:agenda_check/datos/ajustes_repo.dart';
+import 'package:agenda_check/logica/tema.dart';
+import 'package:agenda_check/widgets/celebracion.dart';
+import 'package:agenda_check/widgets/esqueleto.dart';
+import 'package:agenda_check/widgets/fila_animada.dart';
+import 'package:agenda_check/widgets/palomita_animada.dart';
+import 'package:agenda_check/widgets/presionable.dart';
+import 'package:agenda_check/widgets/transicion_suave.dart';
 
 Widget _app(Widget hijo) => MaterialApp(home: Scaffold(body: hijo));
 

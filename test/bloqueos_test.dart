@@ -1,7 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/bloqueos_repo.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/bloqueos_repo.dart';
 
 void main() {
   late BaseDeDatos bd;

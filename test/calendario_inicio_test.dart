@@ -3,14 +3,14 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/tablas.dart' show EstadoCita;
-import 'package:nails_check/pantallas/calendario_inicio.dart';
-import 'package:nails_check/logica/formato.dart';
-import 'package:nails_check/pantallas/cita_detalle_pagina.dart';
-import 'package:nails_check/pantallas/cita_formulario_pagina.dart';
-import 'package:nails_check/pantallas/inicio_pagina.dart';
-import 'package:nails_check/widgets/selector_capsula.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/tablas.dart' show EstadoCita;
+import 'package:agenda_check/pantallas/calendario_inicio.dart';
+import 'package:agenda_check/logica/formato.dart';
+import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
+import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
+import 'package:agenda_check/pantallas/inicio_pagina.dart';
+import 'package:agenda_check/widgets/selector_capsula.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
@@ -26,9 +26,9 @@ Future<void> _cerrar(WidgetTester tester, BaseDeDatos bd) async {
 }
 
 Future<void> _insertarCita(BaseDeDatos bd) async {
-  final clientaId = await bd
-      .into(bd.clientas)
-      .insert(ClientasCompanion.insert(nombre: 'Ana'));
+  final clienteId = await bd
+      .into(bd.clientes)
+      .insert(ClientesCompanion.insert(nombre: 'Ana'));
   final servicioId = await bd
       .into(bd.servicios)
       .insert(
@@ -40,7 +40,7 @@ Future<void> _insertarCita(BaseDeDatos bd) async {
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clientaId: clientaId,
+          clienteId: clienteId,
           servicioId: servicioId,
           inicio: inicio,
           fin: inicio.add(const Duration(hours: 1)),
@@ -154,7 +154,7 @@ void main() {
         .getSize(find.ancestor(of: find.text(t), matching: find.byType(Card)))
         .width;
     final ref = ancho('Respaldo');
-    for (final t in ['Citas', 'Fidelidad', 'Servicios', 'Clientas']) {
+    for (final t in ['Citas', 'Fidelidad', 'Servicios', 'Clientes']) {
       expect(ancho(t), closeTo(ref, 0.5), reason: t);
     }
     expect(tester.takeException(), isNull);
@@ -189,14 +189,14 @@ Future<BaseDeDatos> _bdTablero(WidgetTester tester, DateTime hoy) async {
       EstadoCita estado,
     ) async {
       final c = await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: nombre));
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: nombre));
       final inicio = DateTime(hoy.year, hoy.month, hoy.day, h);
       await bd
           .into(bd.citas)
           .insert(
             CitasCompanion.insert(
-              clientaId: c,
+              clienteId: c,
               servicioId: servicio,
               inicio: inicio,
               fin: inicio.add(Duration(hours: horas)),

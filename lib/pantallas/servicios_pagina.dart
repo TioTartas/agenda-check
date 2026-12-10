@@ -64,7 +64,7 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
               Hero(
                 tag: 'seccion-servicios',
                 child: IconoRedondeado(
-                  icono: Icons.spa,
+                  icono: Icons.design_services,
                   tamano: 36,
                   suave: true,
                 ),
@@ -87,7 +87,7 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
             _animar.addAll(_vistos.registrar(servicios.map((s) => s.id)));
             if (servicios.isEmpty) {
               return EstadoVacio(
-                icono: Icons.spa,
+                icono: Icons.design_services,
                 titulo: 'Aún no tienes servicios',
                 texto: 'Agrega los servicios que ofreces con su duración y precio.',
                 accion: 'Agregar el primero',
@@ -109,7 +109,7 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
                   animarEntrada: _animar.contains(s.id),
                   child: FilaTarjeta(
                     inicio: const IconoRedondeado(
-                      icono: Icons.spa,
+                      icono: Icons.design_services,
                       tamano: 40,
                       suave: true,
                     ),

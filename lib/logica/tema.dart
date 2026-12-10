@@ -96,7 +96,7 @@ ColorScheme esquemaDe(AjustesNegocio a) {
     seedColor: principal,
     brightness: a.oscuro ? Brightness.dark : Brightness.light,
   );
-  // Superficies neutras (gris rosado muy claro en claro, p. ej. #F3EEF0): el
+  // Superficies neutras (gris claro con matiz cálido en claro, p. ej. #F3EEF0): el
   // fondo mezclado con el texto y apenas un 3% del principal.
   Color neutro(double k) =>
       Color.lerp(Color.lerp(fondo, texto, k)!, principal, 0.03)!;

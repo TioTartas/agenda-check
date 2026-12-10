@@ -2,11 +2,11 @@ import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/citas_repo.dart';
-import 'package:nails_check/datos/fidelidad_repo.dart';
-import 'package:nails_check/datos/promociones_repo.dart';
-import 'package:nails_check/datos/tablas.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/citas_repo.dart';
+import 'package:agenda_check/datos/fidelidad_repo.dart';
+import 'package:agenda_check/datos/promociones_repo.dart';
+import 'package:agenda_check/datos/tablas.dart';
 
 void main() {
   late BaseDeDatos bd;
@@ -20,11 +20,11 @@ void main() {
   setUp(() async {
     bd = BaseDeDatos(NativeDatabase.memory());
     ana = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Ana'));
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Ana'));
     bea = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Bea'));
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Bea'));
     mani = await bd
         .into(bd.servicios)
         .insert(
@@ -35,7 +35,7 @@ void main() {
 
   // Crea una cita programada en el día [d].
   Future<int> cita(
-    int clienta,
+    int cliente,
     int d, [
     EstadoCita estado = EstadoCita.programada,
   ]) {
@@ -44,7 +44,7 @@ void main() {
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
-            clientaId: clienta,
+            clienteId: cliente,
             servicioId: mani,
             inicio: inicio,
             fin: inicio.add(const Duration(hours: 1)),
@@ -55,11 +55,11 @@ void main() {
 
   // Crea y completa una cita; devuelve el premio ganado.
   Future<Premio?> completar(
-    int clienta,
+    int cliente,
     int d, {
     bool usarPremio = false,
   }) async {
-    final id = await cita(clienta, d);
+    final id = await cita(cliente, d);
     return marcarEstado(
       bd,
       id,
@@ -225,7 +225,7 @@ void main() {
         isA<ArgumentError>().having(
           (e) => e.message,
           'message',
-          'La clienta no tiene premios pendientes.',
+          'El cliente no tiene premios pendientes.',
         ),
       ),
     );
@@ -373,9 +373,9 @@ void main() {
     expect((await resumen(ana)).visitas, 1);
   });
 
-  Future<void> completadas(int clienta, int n) async {
+  Future<void> completadas(int cliente, int n) async {
     for (var i = 1; i <= n; i++) {
-      await cita(clienta, i, EstadoCita.completada);
+      await cita(cliente, i, EstadoCita.completada);
     }
   }
 
@@ -479,7 +479,7 @@ void main() {
     expect((await premios(ana)).length, 2);
   });
 
-  test('quitar una promoción la conserva en las clientas suscritas', () async {
+  test('quitar una promoción la conserva en los clientes suscritos', () async {
     final p = await promo(visitas: 1);
     await suscribir(bd, ana, p, conservarVisitas: false, ahora: dia(0));
     await quitarPromocion(bd, p);
@@ -487,13 +487,13 @@ void main() {
     expect((await resumen(ana)).promocion?.id, p);
   });
 
-  test('verVisitasPorClienta incluye la meta', () async {
+  test('verVisitasPorCliente incluye la meta', () async {
     final p = await promo(visitas: 10);
     await suscribir(bd, ana, p, conservarVisitas: true);
     await completar(ana, 1);
     await completar(ana, 2);
     await cita(bea, 1, EstadoCita.completada);
-    expect(await verVisitasPorClienta(bd).first, {
+    expect(await verVisitasPorCliente(bd).first, {
       ana: (visitas: 2, meta: 10),
       bea: (visitas: 1, meta: null),
     });

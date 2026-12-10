@@ -1,16 +1,16 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/bloqueos_repo.dart';
-import 'package:nails_check/datos/citas_repo.dart';
-import 'package:nails_check/datos/disponibilidad_repo.dart';
-import 'package:nails_check/datos/horarios_repo.dart';
-import 'package:nails_check/datos/tablas.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/bloqueos_repo.dart';
+import 'package:agenda_check/datos/citas_repo.dart';
+import 'package:agenda_check/datos/disponibilidad_repo.dart';
+import 'package:agenda_check/datos/horarios_repo.dart';
+import 'package:agenda_check/datos/tablas.dart';
 
 void main() {
   late BaseDeDatos bd;
-  late int clienta;
+  late int cliente;
   late int servicio; // 60 min
   // Lunes 7 de diciembre de 2026, jornada 9:00-12:00.
   final ahora = DateTime(2026, 12, 1);
@@ -25,9 +25,9 @@ void main() {
       inicioMinutos: 540,
       finMinutos: 720,
     );
-    clienta = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Ana'));
+    cliente = await bd
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Ana'));
     servicio = await bd
         .into(bd.servicios)
         .insert(
@@ -38,7 +38,7 @@ void main() {
 
   Future<int> crear(DateTime inicio, {String? notas}) => crearCita(
     bd,
-    clientaId: clienta,
+    clienteId: cliente,
     servicioId: servicio,
     inicio: inicio,
     notas: notas,
@@ -56,7 +56,7 @@ void main() {
   test('crea cita a las 9:00 con ahora = 9:05 (dentro de la gracia)', () async {
     final id = await crearCita(
       bd,
-      clientaId: clienta,
+      clienteId: cliente,
       servicioId: servicio,
       inicio: lun(9),
       ahora: lun(9, 5),
@@ -68,7 +68,7 @@ void main() {
     expect(
       () => crearCita(
         bd,
-        clientaId: clienta,
+        clienteId: cliente,
         servicioId: 999,
         inicio: lun(9),
         ahora: ahora,
@@ -158,12 +158,12 @@ void main() {
     );
   });
 
-  test('verCitasEntre devuelve clienta y servicio', () async {
+  test('verCitasEntre devuelve cliente y servicio', () async {
     await crear(lun(10));
     await crear(lun(9));
     final r = await verCitasEntre(bd, lun(0), DateTime(2026, 12, 8)).first;
     expect(r.map((c) => c.cita.inicio.hour), [9, 10]);
-    expect(r.first.clienta.nombre, 'Ana');
+    expect(r.first.cliente.nombre, 'Ana');
     expect(r.first.servicio.nombre, 'Manicure');
     expect(
       await verCitasEntre(
@@ -175,10 +175,10 @@ void main() {
     );
   });
 
-  test('verCitasDeClienta ordena de más reciente a más antigua', () async {
+  test('verCitasDeCliente ordena de más reciente a más antigua', () async {
     await crear(lun(9));
     await crear(lun(10));
-    final r = await verCitasDeClienta(bd, clienta).first;
+    final r = await verCitasDeCliente(bd, cliente).first;
     expect(r.map((c) => c.cita.inicio.hour), [10, 9]);
   });
 

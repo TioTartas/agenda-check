@@ -17,11 +17,11 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('No se pudo iniciar el recordatorio: $e');
   }
-  runApp(NailsCheckApp(bd: bd));
+  runApp(AgendaCheckApp(bd: bd));
 }
 
-class NailsCheckApp extends StatelessWidget {
-  const NailsCheckApp({super.key, required this.bd});
+class AgendaCheckApp extends StatelessWidget {
+  const AgendaCheckApp({super.key, required this.bd});
 
   final BaseDeDatos bd;
 

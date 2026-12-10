@@ -5,15 +5,15 @@ import 'disponibilidad_repo.dart';
 import 'promociones_repo.dart';
 import 'tablas.dart';
 
-// Una cita junto con su clienta y su servicio.
+// Una cita junto con su cliente y su servicio.
 class CitaDetalle {
   final Cita cita;
-  final Clienta clienta;
+  final Cliente cliente;
   final Servicio servicio;
 
   const CitaDetalle({
     required this.cita,
-    required this.clienta,
+    required this.cliente,
     required this.servicio,
   });
 }
@@ -22,7 +22,7 @@ class CitaDetalle {
 // Falla si la hora no está disponible. Devuelve el id.
 Future<int> crearCita(
   BaseDeDatos bd, {
-  required int clientaId,
+  required int clienteId,
   required int servicioId,
   required DateTime inicio,
   String? notas,
@@ -47,7 +47,7 @@ Future<int> crearCita(
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
-            clientaId: clientaId,
+            clienteId: clienteId,
             servicioId: servicioId,
             inicio: inicio,
             fin: inicio.add(Duration(minutes: dur)),
@@ -150,7 +150,7 @@ Future<Premio?> marcarEstado(
             await (bd.select(bd.premios)
                   ..where(
                     (t) =>
-                        t.clientaId.equals(ganado.clientaId) &
+                        t.clienteId.equals(ganado.clienteId) &
                         t.id.equals(ganado.id).not() &
                         (t.ganadoEl.isBiggerThanValue(ganado.ganadoEl) |
                             (t.ganadoEl.equals(ganado.ganadoEl) &
@@ -167,9 +167,9 @@ Future<Premio?> marcarEstado(
           bd.premios,
         )..where((t) => t.id.equals(ganado.id))).go();
         await (bd.update(
-          bd.clientas,
-        )..where((t) => t.id.equals(cita.clientaId))).write(
-          ClientasCompanion(fidelidadDesde: Value(ganado.cicloDesdeAnterior)),
+          bd.clientes,
+        )..where((t) => t.id.equals(cita.clienteId))).write(
+          ClientesCompanion(fidelidadDesde: Value(ganado.cicloDesdeAnterior)),
         );
       }
     }
@@ -180,7 +180,7 @@ Future<Premio?> marcarEstado(
           await (bd.select(bd.premios)
                 ..where(
                   (t) =>
-                      t.clientaId.equals(cita.clientaId) &
+                      t.clienteId.equals(cita.clienteId) &
                       t.reclamadoEl.isNull(),
                 )
                 ..orderBy([
@@ -190,7 +190,7 @@ Future<Premio?> marcarEstado(
                 ..limit(1))
               .getSingleOrNull();
       if (pendiente == null) {
-        throw ArgumentError('La clienta no tiene premios pendientes.');
+        throw ArgumentError('El cliente no tiene premios pendientes.');
       }
     }
 
@@ -210,7 +210,7 @@ Future<Premio?> marcarEstado(
       );
       return null;
     }
-    final creados = await otorgarPremiosPendientes(bd, cita.clientaId);
+    final creados = await otorgarPremiosPendientes(bd, cita.clienteId);
     return creados.isEmpty ? null : creados.last;
   });
 }
@@ -230,10 +230,10 @@ Stream<List<CitaDetalle>> verCitasEntre(
   return consulta.watch().map((f) => f.map((r) => _aDetalle(bd, r)).toList());
 }
 
-// Todas las citas de una clienta, la más reciente primero.
-Stream<List<CitaDetalle>> verCitasDeClienta(BaseDeDatos bd, int clientaId) {
+// Todas las citas de un cliente, la más reciente primero.
+Stream<List<CitaDetalle>> verCitasDeCliente(BaseDeDatos bd, int clienteId) {
   final consulta = _consultaDetalle(bd)
-    ..where(bd.citas.clientaId.equals(clientaId))
+    ..where(bd.citas.clienteId.equals(clienteId))
     ..orderBy([OrderingTerm.desc(bd.citas.inicio)]);
   return consulta.watch().map((f) => f.map((r) => _aDetalle(bd, r)).toList());
 }
@@ -262,14 +262,14 @@ Future<Cita> _leerFila(BaseDeDatos bd, int citaId) async {
 
 JoinedSelectStatement<HasResultSet, dynamic> _consultaDetalle(BaseDeDatos bd) {
   return bd.select(bd.citas).join([
-    innerJoin(bd.clientas, bd.clientas.id.equalsExp(bd.citas.clientaId)),
+    innerJoin(bd.clientes, bd.clientes.id.equalsExp(bd.citas.clienteId)),
     innerJoin(bd.servicios, bd.servicios.id.equalsExp(bd.citas.servicioId)),
   ]);
 }
 
 CitaDetalle _aDetalle(BaseDeDatos bd, TypedResult fila) => CitaDetalle(
   cita: fila.readTable(bd.citas),
-  clienta: fila.readTable(bd.clientas),
+  cliente: fila.readTable(bd.clientes),
   servicio: fila.readTable(bd.servicios),
 );
 

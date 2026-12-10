@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/logica/formato.dart';
-import 'package:nails_check/pantallas/respaldo_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/logica/formato.dart';
+import 'package:agenda_check/pantallas/respaldo_pagina.dart';
 
 Future<BaseDeDatos> _abrir(
   WidgetTester tester,
@@ -149,7 +149,7 @@ void main() {
     ))!;
     await tester.runAsync(
       () =>
-          bd.into(bd.clientas).insert(ClientasCompanion.insert(nombre: 'Ana')),
+          bd.into(bd.clientes).insert(ClientesCompanion.insert(nombre: 'Ana')),
     );
     final copias = <String>[];
     await tester.pumpWidget(
@@ -167,7 +167,7 @@ void main() {
 
     await abrirDialogoBorrar(tester);
     expect(find.text('¿Borrar todos los datos?'), findsOneWidget);
-    expect(find.textContaining('Se borrarán 1 clientas'), findsOneWidget);
+    expect(find.textContaining('Se borrarán 1 clientes'), findsOneWidget);
     FilledButton boton() => tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Borrar todo'),
     );
@@ -189,7 +189,7 @@ void main() {
 
     expect(copias, ['antes_de_borrar']);
     final cuantas = await tester.runAsync(
-      () => bd.select(bd.clientas).get().then((l) => l.length),
+      () => bd.select(bd.clientes).get().then((l) => l.length),
     );
     expect(cuantas, 0);
     expect(find.text('Se borraron todos los datos.'), findsOneWidget);
@@ -204,7 +204,7 @@ void main() {
     final bd = await _abrir(tester, {});
     await tester.runAsync(
       () =>
-          bd.into(bd.clientas).insert(ClientasCompanion.insert(nombre: 'Ana')),
+          bd.into(bd.clientes).insert(ClientesCompanion.insert(nombre: 'Ana')),
     );
 
     await abrirDialogoBorrar(tester);
@@ -212,7 +212,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     final cuantas = await tester.runAsync(
-      () => bd.select(bd.clientas).get().then((l) => l.length),
+      () => bd.select(bd.clientes).get().then((l) => l.length),
     );
     expect(cuantas, 1);
 

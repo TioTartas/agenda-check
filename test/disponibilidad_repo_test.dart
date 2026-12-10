@@ -2,11 +2,11 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/bloqueos_repo.dart';
-import 'package:nails_check/datos/disponibilidad_repo.dart';
-import 'package:nails_check/datos/horarios_repo.dart';
-import 'package:nails_check/datos/tablas.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/bloqueos_repo.dart';
+import 'package:agenda_check/datos/disponibilidad_repo.dart';
+import 'package:agenda_check/datos/horarios_repo.dart';
+import 'package:agenda_check/datos/tablas.dart';
 
 void main() {
   late BaseDeDatos bd;
@@ -33,9 +33,9 @@ void main() {
   );
 
   Future<void> crearCita(EstadoCita estado, int h1, int h2) async {
-    final clienta = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Ana'));
+    final cliente = await bd
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Ana'));
     final servicio = await bd
         .into(bd.servicios)
         .insert(
@@ -45,7 +45,7 @@ void main() {
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
-            clientaId: clienta,
+            clienteId: cliente,
             servicioId: servicio,
             inicio: DateTime(2026, 12, 7, h1),
             fin: DateTime(2026, 12, 7, h2),

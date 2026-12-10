@@ -2,8 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/tablas.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/tablas.dart';
 
 void main() {
   late BaseDeDatos bd;
@@ -17,11 +17,11 @@ void main() {
     await bd.close();
   });
 
-  test('guarda y lee una clienta y un servicio', () async {
+  test('guarda y lee un cliente y un servicio', () async {
     await bd
-        .into(bd.clientas)
+        .into(bd.clientes)
         .insert(
-          ClientasCompanion.insert(
+          ClientesCompanion.insert(
             nombre: 'Ana Prueba',
             telefono: const Value('5551234'),
           ),
@@ -32,17 +32,17 @@ void main() {
           ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 45),
         );
 
-    final clientas = await bd.select(bd.clientas).get();
+    final clientes = await bd.select(bd.clientes).get();
     final servicios = await bd.select(bd.servicios).get();
 
-    expect(clientas.length, 1);
-    expect(clientas.first.nombre, 'Ana Prueba');
-    expect(clientas.first.fidelidadDesde, null);
+    expect(clientes.length, 1);
+    expect(clientes.first.nombre, 'Ana Prueba');
+    expect(clientes.first.fidelidadDesde, null);
     expect(servicios.first.duracionMinutos, 45);
     expect(servicios.first.activo, true);
   });
 
-  test('no permite una cita con una clienta que no existe', () async {
+  test('no permite una cita con un cliente que no existe', () async {
     await bd
         .into(bd.servicios)
         .insert(ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60));
@@ -53,7 +53,7 @@ void main() {
           .into(bd.citas)
           .insert(
             CitasCompanion.insert(
-              clientaId: 999,
+              clienteId: 999,
               servicioId: 1,
               inicio: inicio,
               fin: inicio.add(const Duration(minutes: 60)),
@@ -64,9 +64,9 @@ void main() {
   });
 
   test('una cita nueva queda como programada', () async {
-    final clientaId = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Luisa'));
+    final clienteId = await bd
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Luisa'));
     final servicioId = await bd
         .into(bd.servicios)
         .insert(
@@ -78,7 +78,7 @@ void main() {
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
-            clientaId: clientaId,
+            clienteId: clienteId,
             servicioId: servicioId,
             inicio: inicio,
             fin: inicio.add(const Duration(minutes: 60)),
@@ -130,16 +130,16 @@ void main() {
   });
 
   test('la base rechaza un estado de cita con texto inválido', () async {
-    final clientaId = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Marta'));
+    final clienteId = await bd
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Marta'));
     final servicioId = await bd
         .into(bd.servicios)
         .insert(ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60));
     await expectLater(
       bd.customStatement(
-        'INSERT INTO citas (clienta_id, servicio_id, inicio, fin, estado) '
-        "VALUES ($clientaId, $servicioId, 1800000000, 1800003600, 'completado')",
+        'INSERT INTO citas (cliente_id, servicio_id, inicio, fin, estado) '
+        "VALUES ($clienteId, $servicioId, 1800000000, 1800003600, 'completado')",
       ),
       throwsA(anything),
     );

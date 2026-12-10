@@ -3,11 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/tablas.dart';
-import 'package:nails_check/main.dart';
-import 'package:nails_check/pantallas/inicio_pagina.dart';
-import 'package:nails_check/pantallas/premios_pendientes_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/tablas.dart';
+import 'package:agenda_check/main.dart';
+import 'package:agenda_check/pantallas/inicio_pagina.dart';
+import 'package:agenda_check/pantallas/premios_pendientes_pagina.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
@@ -29,13 +29,13 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(bd: bd));
     await _esperar(tester);
 
-    expect(find.textContaining('nailsCheck'), findsWidgets);
+    expect(find.textContaining('Agenda Check'), findsWidgets);
     expect(find.text('Citas'), findsOneWidget);
     expect(find.text('Servicios'), findsOneWidget);
-    expect(find.text('Clientas'), findsOneWidget);
+    expect(find.text('Clientes'), findsOneWidget);
     expect(find.text('Fidelidad'), findsOneWidget);
     expect(find.text('Jornada laboral'), findsOneWidget);
     expect(find.text('Bloqueos'), findsOneWidget);
@@ -105,9 +105,9 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
     await tester.runAsync(() async {
-      final clienta = await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Valeria Ruiz'));
+      final cliente = await bd
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Valeria Ruiz'));
       final servicio = await bd
           .into(bd.servicios)
           .insert(
@@ -119,7 +119,7 @@ void main() {
           .into(bd.citas)
           .insert(
             CitasCompanion.insert(
-              clientaId: clienta,
+              clienteId: cliente,
               servicioId: servicio,
               inicio: inicio,
               fin: inicio.add(const Duration(minutes: 30)),
@@ -139,7 +139,7 @@ void main() {
             .into(bd.premios)
             .insert(
               PremiosCompanion.insert(
-                clientaId: clienta,
+                clienteId: cliente,
                 promocionId: promo,
                 ganadoEl: hoy,
               ),
@@ -154,7 +154,7 @@ void main() {
     );
     await _esperar(tester);
 
-    expect(find.text('1 registrada'), findsOneWidget);
+    expect(find.text('1 registrado'), findsOneWidget);
     expect(find.text('1 activo'), findsOneWidget);
     expect(find.textContaining('Buen'), findsOneWidget);
     expect(find.text('Siguiente: Valeria Ruiz'), findsOneWidget);
@@ -167,7 +167,7 @@ void main() {
     expect(ajustes.right, closeTo(1152 - 24, 0.5));
     expect(tarjeta.right, lessThan(ajustes.right));
 
-    // La pastilla abre la lista de clientas con premios por entregar.
+    // La pastilla abre la lista de clientes con premios por entregar.
     await tester.tap(find.text('2 premios por entregar'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));

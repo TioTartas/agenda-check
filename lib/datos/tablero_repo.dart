@@ -18,7 +18,7 @@ class ResumenTablero {
   final CitaDetalle? siguienteCita;
   final int premiosPendientes; // total global
   final int serviciosActivos;
-  final int clientas;
+  final int clientes;
   final HorarioDia? jornadaHoy;
   // Tramos libres desde ahora al cierre donde cabe el servicio activo más
   // corto (0 si no hay servicios activos o el día está cerrado).
@@ -33,7 +33,7 @@ class ResumenTablero {
     required this.siguienteCita,
     required this.premiosPendientes,
     required this.serviciosActivos,
-    required this.clientas,
+    required this.clientes,
     required this.jornadaHoy,
     required this.huecosHoy,
     required this.proximoBloqueo,
@@ -48,7 +48,7 @@ class EstadoRespaldo {
   const EstadoRespaldo({required this.ultimo, required this.tocaRespaldar});
 }
 
-// Tablero reactivo a citas, premios, servicios, clientas, horarios y
+// Tablero reactivo a citas, premios, servicios, clientes, horarios y
 // bloqueos. "Hoy" se fija con [reloj] en cada recálculo, pero el stream solo
 // se recalcula cuando cambian los datos: la UI debe volver a pedirlo (o
 // reconstruirlo) al cambiar de día o cada cierto tiempo.
@@ -60,7 +60,7 @@ Stream<ResumenTablero> verTablero(
     'SELECT 1 AS x',
     readsFrom: {
       bd.citas,
-      bd.clientas,
+      bd.clientes,
       bd.servicios,
       bd.premios,
       bd.horariosBase,
@@ -83,12 +83,12 @@ Future<ResumenTablero> leerTablero(BaseDeDatos bd, DateTime ahora) async {
   );
   final lunesSig = DateTime(lunes.year, lunes.month, lunes.day + 7);
 
-  // Citas de la semana (con clienta y servicio), sin canceladas.
+  // Citas de la semana (con cliente y servicio), sin canceladas.
   final filas =
       await (bd.select(bd.citas).join([
               innerJoin(
-                bd.clientas,
-                bd.clientas.id.equalsExp(bd.citas.clientaId),
+                bd.clientes,
+                bd.clientes.id.equalsExp(bd.citas.clienteId),
               ),
               innerJoin(
                 bd.servicios,
@@ -106,7 +106,7 @@ Future<ResumenTablero> leerTablero(BaseDeDatos bd, DateTime ahora) async {
     for (final f in filas)
       CitaDetalle(
         cita: f.readTable(bd.citas),
-        clienta: f.readTable(bd.clientas),
+        cliente: f.readTable(bd.clientes),
         servicio: f.readTable(bd.servicios),
       ),
   ];
@@ -138,7 +138,7 @@ Future<ResumenTablero> leerTablero(BaseDeDatos bd, DateTime ahora) async {
     bd.servicios,
     bd.servicios.activo.equals(true),
   );
-  final clientas = await contar(bd.clientas, null);
+  final clientes = await contar(bd.clientes, null);
 
   final jornadaHoy = await (bd.select(
     bd.horariosBase,
@@ -197,7 +197,7 @@ Future<ResumenTablero> leerTablero(BaseDeDatos bd, DateTime ahora) async {
     siguienteCita: siguiente,
     premiosPendientes: premios,
     serviciosActivos: serviciosActivos,
-    clientas: clientas,
+    clientes: clientes,
     jornadaHoy: jornadaHoy,
     huecosHoy: huecos,
     proximoBloqueo: proximoBloqueo,

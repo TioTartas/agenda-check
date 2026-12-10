@@ -13,11 +13,11 @@ import '../widgets/estado_vacio.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
-import 'clienta_detalle_pagina.dart';
+import 'cliente_detalle_pagina.dart';
 
-enum _Paso { clienta, servicio, dia, hora }
+enum _Paso { cliente, servicio, dia, hora }
 
-// Formulario por pasos para crear una cita (clienta, servicio, día, hora) o
+// Formulario por pasos para crear una cita (cliente, servicio, día, hora) o
 // reprogramar una existente (día, hora).
 class CitaFormularioPagina extends StatefulWidget {
   const CitaFormularioPagina({
@@ -26,7 +26,7 @@ class CitaFormularioPagina extends StatefulWidget {
     this.fechaInicial,
     this.reprogramar,
     this.horaInicial,
-    this.clientaInicial,
+    this.clienteInicial,
   });
 
   final BaseDeDatos bd;
@@ -36,9 +36,9 @@ class CitaFormularioPagina extends StatefulWidget {
   // Al cargar las horas libres del servicio elegido se marca sola si cabe;
   // si no cabe se avisa. Se ignora al reprogramar.
   final DateTime? horaInicial;
-  // Clienta ya elegida: se empieza en el paso de servicio. Se ignora al
+  // Cliente ya elegido: se empieza en el paso de servicio. Se ignora al
   // reprogramar.
-  final Clienta? clientaInicial;
+  final Cliente? clienteInicial;
 
   @override
   State<CitaFormularioPagina> createState() => _CitaFormularioPaginaState();
@@ -50,7 +50,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             ..where((t) => t.activo.equals(true))
             ..orderBy([(t) => OrderingTerm(expression: t.nombre)]))
           .get();
-  late Future<List<Clienta>> _clientas = _cargarClientas();
+  late Future<List<Cliente>> _clientes = _cargarClientes();
   final _notas = TextEditingController();
   final _busqueda = TextEditingController();
   late final DateTime _hoy = DateTime(
@@ -60,7 +60,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   );
   late DateTime _fecha;
   late bool _diaElegido;
-  Clienta? _clienta;
+  Cliente? _cliente;
   Servicio? _servicio;
   DateTime? _horaElegida;
   Future<({bool abierto, List<DateTime> horas})>? _horas;
@@ -75,10 +75,10 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
 
   List<_Paso> get _pasos => _reprogramando
       ? const [_Paso.dia, _Paso.hora]
-      : const [_Paso.clienta, _Paso.servicio, _Paso.dia, _Paso.hora];
+      : const [_Paso.cliente, _Paso.servicio, _Paso.dia, _Paso.hora];
 
   static const _nombres = {
-    _Paso.clienta: 'Clienta',
+    _Paso.cliente: 'Cliente',
     _Paso.servicio: 'Servicio',
     _Paso.dia: 'Día',
     _Paso.hora: 'Hora',
@@ -93,12 +93,12 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     if (f.isBefore(_hoy)) f = _hoy;
     _fecha = f;
     _diaElegido = r != null || widget.fechaInicial != null;
-    if (r == null && widget.clientaInicial != null) {
-      _clienta = widget.clientaInicial;
+    if (r == null && widget.clienteInicial != null) {
+      _cliente = widget.clienteInicial;
       _paso = 1;
     }
     if (r != null) {
-      _clienta = r.clienta;
+      _cliente = r.cliente;
       _servicio = r.servicio;
       _recalcular();
     }
@@ -111,9 +111,9 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     super.dispose();
   }
 
-  Future<List<Clienta>> _cargarClientas() {
+  Future<List<Cliente>> _cargarClientes() {
     return (widget.bd.select(
-      widget.bd.clientas,
+      widget.bd.clientes,
     )..orderBy([(t) => OrderingTerm(expression: t.nombre)])).get();
   }
 
@@ -124,7 +124,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       : _servicio?.duracionMinutos;
 
   bool _completo(_Paso p) => switch (p) {
-    _Paso.clienta => _clienta != null,
+    _Paso.cliente => _cliente != null,
     _Paso.servicio => _servicio != null,
     _Paso.dia => _diaElegido,
     _Paso.hora => _horaElegida != null,
@@ -207,23 +207,23 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     if (f != null) _ponerFecha(f);
   }
 
-  void _elegirClienta(Clienta c) {
-    setState(() => _clienta = c);
+  void _elegirCliente(Cliente c) {
+    setState(() => _cliente = c);
     _irA(_pasos.indexOf(_Paso.servicio));
   }
 
-  Future<void> _crearClienta() async {
+  Future<void> _crearCliente() async {
     final id = await Navigator.push<int>(
       context,
-      MaterialPageRoute(builder: (_) => ClientaDetallePagina(bd: widget.bd)),
+      MaterialPageRoute(builder: (_) => ClienteDetallePagina(bd: widget.bd)),
     );
     if (id == null || !mounted) return;
     final c = await (widget.bd.select(
-      widget.bd.clientas,
+      widget.bd.clientes,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (!mounted) return;
-    setState(() => _clientas = _cargarClientas());
-    if (c != null) _elegirClienta(c);
+    setState(() => _clientes = _cargarClientes());
+    if (c != null) _elegirCliente(c);
   }
 
   void _elegirServicio(Servicio s) {
@@ -244,7 +244,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       } else {
         await crearCita(
           widget.bd,
-          clientaId: _clienta!.id,
+          clienteId: _cliente!.id,
           servicioId: _servicio!.id,
           inicio: inicio,
           notas: _notas.text,
@@ -285,14 +285,14 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     if (_reprogramando) {
       chips.add(
         _pastilla(
-          texto: _clienta!.nombre,
-          avatar: AvatarIniciales(nombre: _clienta!.nombre, tamano: 22),
+          texto: _cliente!.nombre,
+          avatar: AvatarIniciales(nombre: _cliente!.nombre, tamano: 22),
         ),
       );
       chips.add(
         _pastilla(
           texto: '${_servicio!.nombre} · $_duracion min',
-          icono: Icons.spa,
+          icono: Icons.design_services,
         ),
       );
     }
@@ -301,17 +301,17 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       if (!_completo(p)) continue;
       VoidCallback? ir() => _puedeIr(i) ? () => _irA(i) : null;
       switch (p) {
-        case _Paso.clienta:
+        case _Paso.cliente:
           chips.add(
             _pastilla(
-              texto: _clienta!.nombre,
-              avatar: AvatarIniciales(nombre: _clienta!.nombre, tamano: 22),
+              texto: _cliente!.nombre,
+              avatar: AvatarIniciales(nombre: _cliente!.nombre, tamano: 22),
               onTap: ir(),
             ),
           );
         case _Paso.servicio:
           chips.add(
-            _pastilla(texto: _servicio!.nombre, icono: Icons.spa, onTap: ir()),
+            _pastilla(texto: _servicio!.nombre, icono: Icons.design_services, onTap: ir()),
           );
         case _Paso.dia:
           chips.add(
@@ -385,7 +385,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     child: EsqueletoLista(avatar: avatar),
   );
 
-  Widget _pasoClienta() {
+  Widget _pasoCliente() {
     return Column(
       children: [
         Padding(
@@ -397,13 +397,13 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
           ),
         ),
         Expanded(
-          child: FutureBuilder<List<Clienta>>(
-            future: _clientas,
+          child: FutureBuilder<List<Cliente>>(
+            future: _clientes,
             builder: (context, snapshot) {
               if (cargando(snapshot)) return _esqueleto();
               final filtradas = (snapshot.data ?? [])
                   .where(
-                    (c) => coincideClienta(
+                    (c) => coincideCliente(
                       nombre: c.nombre,
                       telefono: c.telefono,
                       busqueda: _busqueda.text,
@@ -422,8 +422,8 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
                         icono: Icons.person_add,
                         suave: true,
                       ),
-                      titulo: 'Crear nueva clienta',
-                      onTap: _crearClienta,
+                      titulo: 'Crear nuevo cliente',
+                      onTap: _crearCliente,
                     );
                   }
                   final c = filtradas[i - 1];
@@ -431,7 +431,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
                     inicio: AvatarIniciales(nombre: c.nombre),
                     titulo: c.nombre,
                     subtitulo: c.telefono,
-                    onTap: () => _elegirClienta(c),
+                    onTap: () => _elegirCliente(c),
                   );
                 },
               );
@@ -450,7 +450,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
         final servicios = snapshot.data ?? [];
         if (servicios.isEmpty) {
           return const EstadoVacio(
-            icono: Icons.spa,
+            icono: Icons.design_services,
             titulo: 'Primero registra un servicio en Servicios.',
           );
         }
@@ -464,7 +464,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
                 ? 'Sin precio'
                 : '\$${s.precio!.toStringAsFixed(2)}';
             return FilaTarjeta(
-              inicio: const IconoRedondeado(icono: Icons.spa, suave: true),
+              inicio: const IconoRedondeado(icono: Icons.design_services, suave: true),
               titulo: s.nombre,
               subtitulo: '${s.duracionMinutos} min · $precio',
               onTap: () => _elegirServicio(s),
@@ -591,7 +591,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   }
 
   Widget _contenido(_Paso p) => switch (p) {
-    _Paso.clienta => _pasoClienta(),
+    _Paso.cliente => _pasoCliente(),
     _Paso.servicio => _pasoServicio(),
     _Paso.dia => _pasoDia(),
     _Paso.hora => _pasoHora(),

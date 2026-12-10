@@ -109,7 +109,7 @@
                       ".isIn(",
                       {
                         "lexeme": "TipoPremio",
-                        "import_uri": "package:nails_check/datos/tablas.dart"
+                        "import_uri": "package:agenda_check/datos/tablas.dart"
                       },
                       ".values.map((e) => e.name))"
                     ]
@@ -497,7 +497,7 @@
                       ".isIn(",
                       {
                         "lexeme": "EstadoCita",
-                        "import_uri": "package:nails_check/datos/tablas.dart"
+                        "import_uri": "package:agenda_check/datos/tablas.dart"
                       },
                       ".values.map((e) => e.name))"
                     ]

@@ -3,11 +3,11 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/promociones_repo.dart';
-import 'package:nails_check/datos/tablas.dart';
-import 'package:nails_check/pantallas/clienta_detalle_pagina.dart';
-import 'package:nails_check/pantallas/premios_pendientes_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/promociones_repo.dart';
+import 'package:agenda_check/datos/tablas.dart';
+import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
+import 'package:agenda_check/pantallas/premios_pendientes_pagina.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
@@ -16,8 +16,8 @@ Future<void> _esperar(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
-Future<int> _clienta(BaseDeDatos bd, String n) =>
-    bd.into(bd.clientas).insert(ClientasCompanion.insert(nombre: n));
+Future<int> _cliente(BaseDeDatos bd, String n) =>
+    bd.into(bd.clientes).insert(ClientesCompanion.insert(nombre: n));
 
 Future<int> _promo(BaseDeDatos bd, String n, TipoPremio t, {int? pct}) => bd
     .into(bd.promociones)
@@ -32,7 +32,7 @@ Future<int> _promo(BaseDeDatos bd, String n, TipoPremio t, {int? pct}) => bd
 
 Future<void> _premio(
   BaseDeDatos bd,
-  int clienta,
+  int cliente,
   int promo,
   DateTime ganado, {
   bool reclamado = false,
@@ -40,7 +40,7 @@ Future<void> _premio(
     .into(bd.premios)
     .insert(
       PremiosCompanion.insert(
-        clientaId: clienta,
+        clienteId: cliente,
         promocionId: promo,
         ganadoEl: ganado,
         reclamadoEl: Value(reclamado ? ganado : null),
@@ -49,13 +49,13 @@ Future<void> _premio(
 
 void main() {
   test(
-    'verPremiosPendientes agrupa por clienta y ordena por antigüedad',
+    'verPremiosPendientes agrupa por cliente y ordena por antigüedad',
     () async {
       final bd = BaseDeDatos(NativeDatabase.memory());
       addTearDown(bd.close);
-      final ana = await _clienta(bd, 'Ana');
-      final bea = await _clienta(bd, 'Bea');
-      final cris = await _clienta(bd, 'Cris');
+      final ana = await _cliente(bd, 'Ana');
+      final bea = await _cliente(bd, 'Bea');
+      final cris = await _cliente(bd, 'Cris');
       final gratis = await _promo(bd, 'G', TipoPremio.servicioGratis);
       final desc = await _promo(bd, 'D', TipoPremio.descuento, pct: 30);
       await _premio(bd, ana, gratis, DateTime(2026, 12, 5));
@@ -64,7 +64,7 @@ void main() {
       await _premio(bd, cris, gratis, DateTime(2026, 11, 1), reclamado: true);
 
       final r = await verPremiosPendientes(bd).first;
-      expect(r.map((x) => x.clienta.nombre), ['Bea', 'Ana']);
+      expect(r.map((x) => x.cliente.nombre), ['Bea', 'Ana']);
       expect(r[0].pendientes, 1);
       expect(r[0].descripcion, '1 servicio gratis');
       expect(r[1].pendientes, 2);
@@ -73,15 +73,15 @@ void main() {
     },
   );
 
-  testWidgets('Lista clientas con premios, y abre la ficha al tocar', (
+  testWidgets('Lista clientes con premios, y abre la ficha al tocar', (
     tester,
   ) async {
     final bd = (await tester.runAsync(
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
     await tester.runAsync(() async {
-      final ana = await _clienta(bd, 'Ana Pérez');
-      final bea = await _clienta(bd, 'Bea Soto');
+      final ana = await _cliente(bd, 'Ana Pérez');
+      final bea = await _cliente(bd, 'Bea Soto');
       final g = await _promo(bd, 'G', TipoPremio.servicioGratis);
       await _premio(bd, ana, g, DateTime(2026, 12, 1));
       await _premio(bd, ana, g, DateTime(2026, 12, 3));
@@ -106,7 +106,7 @@ void main() {
     await tester.tap(find.text('Bea Soto'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(ClientaDetallePagina), findsOneWidget);
+    expect(find.byType(ClienteDetallePagina), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

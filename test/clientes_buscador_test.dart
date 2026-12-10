@@ -2,8 +2,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/pantallas/clientas_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/pantallas/clientes_pagina.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
@@ -13,18 +13,18 @@ Future<void> _esperar(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('El buscador filtra la lista de clientas', (tester) async {
+  testWidgets('El buscador filtra la lista de clientes', (tester) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
     await tester.runAsync(() async {
       await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Ana'));
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Ana'));
       await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Beatriz'));
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Beatriz'));
     });
 
-    await tester.pumpWidget(MaterialApp(home: ClientasPagina(bd: bd)));
+    await tester.pumpWidget(MaterialApp(home: ClientesPagina(bd: bd)));
     await _esperar(tester);
     await _esperar(tester);
 
@@ -40,7 +40,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'zzz');
     await tester.pump(const Duration(seconds: 1));
     expect(
-      find.text('No hay clientas que coincidan con "zzz".'),
+      find.text('No hay clientes que coincidan con "zzz".'),
       findsOneWidget,
     );
 

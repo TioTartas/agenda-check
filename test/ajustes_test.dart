@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nails_check/datos/ajustes_repo.dart';
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/datos_ejemplo.dart';
-import 'package:nails_check/datos/respaldo_repo.dart';
-import 'package:nails_check/logica/tema.dart';
+import 'package:agenda_check/datos/ajustes_repo.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/datos_ejemplo.dart';
+import 'package:agenda_check/datos/respaldo_repo.dart';
+import 'package:agenda_check/logica/tema.dart';
 
 Future<void> _fila(BaseDeDatos bd, String clave, String valor) => bd
     .into(bd.ajustes)
@@ -34,13 +34,13 @@ void main() {
   group('repo de ajustes', () {
     test('valores por defecto', () async {
       final a = await leerAjustesNegocio(bd);
-      expect(a.nombre, 'nailsCheck');
+      expect(a.nombre, 'Agenda Check');
       expect(a.oscuro, false);
       expect(a.colorFondo, 0xFFFAFAFA);
-      expect(a.colorPrincipal, 0xFFE91E63);
-      expect(a.colorTextoClaro, 0xFF22191A);
-      expect(a.colorTextoOscuro, 0xFFF0DEE0);
-      expect(a.colorTexto, 0xFF22191A);
+      expect(a.colorPrincipal, 0xFF4F5BD5);
+      expect(a.colorTextoClaro, 0xFF1F1D24);
+      expect(a.colorTextoOscuro, 0xFFE6E1EA);
+      expect(a.colorTexto, 0xFF1F1D24);
       expect(await verAjustesNegocio(bd).first, a);
     });
 
@@ -77,7 +77,7 @@ void main() {
           .toList();
       await Future<void>.delayed(const Duration(milliseconds: 50));
       await guardarNombreNegocio(bd, 'Nuevo');
-      expect(await futuro, ['nailsCheck', 'Nuevo']);
+      expect(await futuro, ['Agenda Check', 'Nuevo']);
     });
 
     test('validaciones del nombre', () async {
@@ -177,6 +177,16 @@ void main() {
   });
 
   group('tema', () {
+    test('texto por defecto cumple contraste con fondo y tarjeta', () {
+      for (final oscuro in [false, true]) {
+        final a = AjustesNegocio(oscuro: oscuro);
+        final texto = Color(a.colorTexto);
+        for (final f in [Color(a.colorFondo), colorTarjeta(a)]) {
+          expect(contraste(texto, f), greaterThanOrEqualTo(contrasteMinimo));
+        }
+      }
+    });
+
     test('contraste', () {
       expect(contraste(Colors.black, Colors.white), closeTo(21, 0.01));
       expect(contraste(Colors.white, Colors.white), closeTo(1, 0.01));
@@ -187,7 +197,7 @@ void main() {
         final a = AjustesNegocio(oscuro: oscuro);
         final e = esquemaDe(a);
         expect(e.brightness, oscuro ? Brightness.dark : Brightness.light);
-        expect(e.primary, const Color(0xFFE91E63));
+        expect(e.primary, const Color(0xFF4F5BD5));
         expect(e.onPrimary, Colors.white);
         expect(e.surface, Color(a.colorFondo));
         expect(e.onSurface, Color(a.colorTexto));

@@ -381,7 +381,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
   }
 }
 
-// Verde de "Completada": contrasta ≥3 con el gris rosado en claro y oscuro.
+// Verde de "Completada": contrasta ≥3 con el gris claro y oscuro.
 Color _verde(ColorScheme c) => c.brightness == Brightness.dark
     ? const Color(0xFF7BD69B)
     : const Color(0xFF2E7D4F);
@@ -799,7 +799,7 @@ class _BloqueCita extends StatefulWidget {
 class _BloqueCitaState extends State<_BloqueCita> {
   static const _altoFidelidad = 110.0;
   Stream<ResumenFidelidad>? _fidelidad;
-  int? _clientaFid;
+  int? _clienteFid;
 
   bool get _quiereFidelidad =>
       widget.siguiente && widget.alto >= _altoFidelidad;
@@ -808,13 +808,13 @@ class _BloqueCitaState extends State<_BloqueCita> {
   void _preparar() {
     if (!_quiereFidelidad) {
       _fidelidad = null;
-      _clientaFid = null;
+      _clienteFid = null;
       return;
     }
-    final id = widget.detalle.clienta.id;
-    if (_fidelidad == null || _clientaFid != id) {
+    final id = widget.detalle.cliente.id;
+    if (_fidelidad == null || _clienteFid != id) {
       _fidelidad = verFidelidad(widget.bd, id);
-      _clientaFid = id;
+      _clienteFid = id;
     }
   }
 
@@ -873,7 +873,7 @@ class _BloqueCitaState extends State<_BloqueCita> {
                     shape: BoxShape.circle,
                   ),
                   child: Text(
-                    iniciales(d.clienta.nombre),
+                    iniciales(d.cliente.nombre),
                     style: TextStyle(
                       color: texto,
                       fontSize: compacto ? 12 : 13,
@@ -941,7 +941,7 @@ class _BloqueCitaState extends State<_BloqueCita> {
       centro = Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: d.clienta.nombre, style: estiloNombre),
+            TextSpan(text: d.cliente.nombre, style: estiloNombre),
             TextSpan(text: ' · $detalle', style: estiloDetalle),
           ],
         ),
@@ -954,7 +954,7 @@ class _BloqueCitaState extends State<_BloqueCita> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            d.clienta.nombre,
+            d.cliente.nombre,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: estiloNombre,
@@ -1085,7 +1085,7 @@ class _VistaSemana extends StatelessWidget {
                   ),
                 Expanded(
                   child: Text(
-                    '${hora(d.cita.inicio)} ${d.clienta.nombre}',
+                    '${hora(d.cita.inicio)} ${d.cliente.nombre}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(

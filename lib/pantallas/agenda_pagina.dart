@@ -135,9 +135,9 @@ class _AgendaPaginaState extends State<AgendaPagina> {
               key: ValueKey(d.cita.id),
               animarEntrada: _animar.contains(d.cita.id),
               child: FilaTarjeta(
-                inicio: AvatarIniciales(nombre: d.clienta.nombre, tamano: 40),
+                inicio: AvatarIniciales(nombre: d.cliente.nombre, tamano: 40),
                 titulo:
-                    '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.clienta.nombre}',
+                    '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.cliente.nombre}',
                 subtitulo: '${d.servicio.nombre} · ${d.cita.estado.etiqueta}',
                 tachado: cancelada,
                 atenuado: cancelada,

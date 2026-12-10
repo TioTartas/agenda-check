@@ -6,7 +6,7 @@ import '../logica/texto.dart';
 import '../pantallas/agenda_pagina.dart';
 import '../pantallas/ajustes_pagina.dart';
 import '../pantallas/bloqueos_pagina.dart';
-import '../pantallas/clientas_pagina.dart';
+import '../pantallas/clientes_pagina.dart';
 import '../pantallas/disponibilidad_pagina.dart';
 import '../pantallas/horario_pagina.dart';
 import '../pantallas/promociones_pagina.dart';
@@ -18,8 +18,8 @@ import 'presionable.dart';
 enum Seccion {
   citas('Citas', Icons.event_note),
   fidelidad('Fidelidad', Icons.loyalty),
-  servicios('Servicios', Icons.spa),
-  clientas('Clientas', Icons.people),
+  servicios('Servicios', Icons.design_services),
+  clientes('Clientes', Icons.people),
   disponibilidad('Disponibilidad', Icons.event_available),
   jornada('Jornada', Icons.schedule),
   bloqueos('Bloqueos', Icons.block),
@@ -35,7 +35,7 @@ enum Seccion {
     Seccion.citas => AgendaPagina(bd: bd),
     Seccion.fidelidad => PromocionesPagina(bd: bd),
     Seccion.servicios => ServiciosPagina(bd: bd),
-    Seccion.clientas => ClientasPagina(bd: bd),
+    Seccion.clientes => ClientesPagina(bd: bd),
     Seccion.disponibilidad => DisponibilidadPagina(bd: bd),
     Seccion.jornada => HorarioPagina(bd: bd),
     Seccion.bloqueos => BloqueosPagina(bd: bd),

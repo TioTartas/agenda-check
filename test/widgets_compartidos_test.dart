@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nails_check/datos/ajustes_repo.dart';
-import 'package:nails_check/logica/tema.dart';
-import 'package:nails_check/widgets/icono_redondeado.dart';
-import 'package:nails_check/widgets/mensajes.dart';
+import 'package:agenda_check/datos/ajustes_repo.dart';
+import 'package:agenda_check/logica/tema.dart';
+import 'package:agenda_check/widgets/icono_redondeado.dart';
+import 'package:agenda_check/widgets/mensajes.dart';
 
 void main() {
   coloresDeLaMaqueta();

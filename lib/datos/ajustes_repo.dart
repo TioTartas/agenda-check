@@ -2,15 +2,15 @@ import 'dart:math' as math;
 
 import 'base_de_datos.dart';
 
-const nombreNegocioPorDefecto = 'nailsCheck';
+const nombreNegocioPorDefecto = 'Agenda Check';
 // Fondos neutros de cada modo.
 const colorFondoClaro = 0xFFFAFAFA;
 const colorFondoOscuro = 0xFF121212;
-// Principal: la semilla Colors.pink del tema original.
-const colorPrincipalPorDefecto = 0xFFE91E63;
-// Texto: onSurface de ColorScheme.fromSeed(Colors.pink) en claro y en oscuro.
-const colorTextoClaroPorDefecto = 0xFF22191A;
-const colorTextoOscuroPorDefecto = 0xFFF0DEE0;
+// Principal: índigo del logo de Agenda Check (#4F5BD5).
+const colorPrincipalPorDefecto = 0xFF4F5BD5;
+// Texto: tonos neutros con un leve matiz cálido, en claro y en oscuro.
+const colorTextoClaroPorDefecto = 0xFF1F1D24;
+const colorTextoOscuroPorDefecto = 0xFFE6E1EA;
 const largoMaximoNombreNegocio = 40;
 
 const _claveNombre = 'nombre_negocio';

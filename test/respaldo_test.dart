@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nails_check/datos/ajustes_respaldo.dart';
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/bloqueos_repo.dart';
-import 'package:nails_check/datos/promociones_repo.dart';
-import 'package:nails_check/datos/respaldo_repo.dart';
-import 'package:nails_check/datos/tablas.dart';
+import 'package:agenda_check/datos/ajustes_respaldo.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/bloqueos_repo.dart';
+import 'package:agenda_check/datos/promociones_repo.dart';
+import 'package:agenda_check/datos/respaldo_repo.dart';
+import 'package:agenda_check/datos/tablas.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _llenar(BaseDeDatos bd) async {
@@ -66,9 +66,9 @@ Future<void> _llenar(BaseDeDatos bd) async {
     tipoPremio: TipoPremio.servicioGratis,
   );
   final c1 = await bd
-      .into(bd.clientas)
+      .into(bd.clientes)
       .insert(
-        ClientasCompanion.insert(
+        ClientesCompanion.insert(
           nombre: 'Ana',
           telefono: const Value('555'),
           cumpleanos: Value(DateTime(1990, 5, 3)),
@@ -76,13 +76,13 @@ Future<void> _llenar(BaseDeDatos bd) async {
         ),
       );
   final c2 = await bd
-      .into(bd.clientas)
-      .insert(ClientasCompanion.insert(nombre: 'Bea'));
+      .into(bd.clientes)
+      .insert(ClientesCompanion.insert(nombre: 'Bea'));
   Future<int> cita(int c, int s, int dia, EstadoCita e) => bd
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clientaId: c,
+          clienteId: c,
           servicioId: s,
           inicio: DateTime(2026, 11, dia, 10),
           fin: DateTime(2026, 11, dia, 11),
@@ -99,7 +99,7 @@ Future<void> _llenar(BaseDeDatos bd) async {
       .into(bd.premios)
       .insert(
         PremiosCompanion.insert(
-          clientaId: c1,
+          clienteId: c1,
           promocionId: p1,
           ganadoEl: DateTime(2026, 11, 2, 11),
           citaGanadaId: Value(k2),
@@ -112,7 +112,7 @@ Future<void> _llenar(BaseDeDatos bd) async {
       .into(bd.premios)
       .insert(
         PremiosCompanion.insert(
-          clientaId: c1,
+          clienteId: c1,
           promocionId: p1,
           ganadoEl: DateTime(2026, 11, 1, 11),
           citaGanadaId: Value(k1),
@@ -150,14 +150,44 @@ void main() {
     expect(fa['citas']!.length, 5);
     expect(fa['premios']!.length, 2);
     expect(fb, fa);
-    final res = leerResumen(texto, versionBaseDeDatosActual: 6);
-    expect(res.clientas, 2);
+    final res = leerResumen(texto, versionBaseDeDatosActual: 7);
+    expect(res.clientes, 2);
     expect(res.citas, 5);
     expect(res.servicios, 2);
     expect(res.promociones, 2);
     expect(res.premios, 2);
     expect(res.bloqueos, 5);
     expect(res.versionApp, '1.0');
+  });
+
+  test('importa un respaldo viejo con clientas y clientaId', () async {
+    await _llenar(a);
+    final r = await exportarRespaldo(a, versionApp: '1.0');
+    final tablas = Map<String, dynamic>.of(r['tablas'] as Map<String, dynamic>);
+    // Reconstruye el formato anterior (versión 6).
+    tablas['clientas'] = tablas.remove('clientes');
+    for (final n in ['citas', 'premios']) {
+      tablas[n] = [
+        for (final f in tablas[n] as List)
+          {
+            for (final e in (f as Map<String, dynamic>).entries)
+              (e.key == 'clienteId' ? 'clientaId' : e.key): e.value,
+          },
+      ];
+    }
+    final viejo = jsonEncode({...r, 'versionBaseDeDatos': 6, 'tablas': tablas});
+    expect(viejo, contains('clientaId'));
+    expect(viejo, isNot(contains('clienteId')));
+
+    final res = leerResumen(viejo, versionBaseDeDatosActual: 7);
+    expect(res.clientes, 2);
+    expect(res.citas, 5);
+    expect(res.premios, 2);
+
+    await importarRespaldo(b, viejo);
+    expect(await _foto(b), await _foto(a));
+    expect((await _foto(b))['clientes']!.length, 2);
+    expect((await _foto(b))['premios']!.length, 2);
   });
 
   test('importar reemplaza los datos existentes', () async {
@@ -207,12 +237,21 @@ void main() {
     final antes = await _foto(b);
     await _llenar(a);
     final r = await exportarRespaldo(a, versionApp: '1');
-    ((r['tablas'] as Map)['citas'] as List).last['clientaId'] = 999;
+    ((r['tablas'] as Map)['citas'] as List).last['clienteId'] = 999;
     await expectLater(
       importarRespaldo(b, respaldoATexto(r)),
       throwsArgumentError,
     );
     expect(await _foto(b), antes);
+  });
+
+  test('exporta con app AgendaCheck y acepta respaldos viejos nailsCheck',
+      () async {
+    final r = await exportarRespaldo(a, versionApp: '1');
+    expect(r['app'], 'AgendaCheck');
+    for (final app in ['AgendaCheck', 'nailsCheck']) {
+      await importarRespaldo(b, jsonEncode({...r, 'app': app}));
+    }
   });
 
   test('tablas ausentes se tratan como vacías', () async {
@@ -237,7 +276,7 @@ void main() {
     });
     await _llenar(a);
     final res = await resumenActual(a);
-    expect(res.clientas, 2);
+    expect(res.clientes, 2);
     expect(res.citas, 5);
     await borrarTodosLosDatos(a);
     final f = await _foto(a);

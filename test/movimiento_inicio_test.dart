@@ -2,14 +2,14 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/citas_repo.dart';
-import 'package:nails_check/datos/promociones_repo.dart';
-import 'package:nails_check/datos/tablas.dart' show TipoPremio;
-import 'package:nails_check/pantallas/calendario_inicio.dart';
-import 'package:nails_check/pantallas/cita_detalle_pagina.dart';
-import 'package:nails_check/pantallas/inicio_pagina.dart';
-import 'package:nails_check/widgets/palomita_animada.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/citas_repo.dart';
+import 'package:agenda_check/datos/promociones_repo.dart';
+import 'package:agenda_check/datos/tablas.dart' show TipoPremio;
+import 'package:agenda_check/pantallas/calendario_inicio.dart';
+import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
+import 'package:agenda_check/pantallas/inicio_pagina.dart';
+import 'package:agenda_check/widgets/palomita_animada.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
@@ -24,12 +24,12 @@ Future<void> _cerrar(WidgetTester tester, BaseDeDatos bd) async {
   await tester.runAsync(() => bd.close());
 }
 
-// Crea clienta Ana, servicio y una cita que empezó hace 2 horas. Con
-// [premio] la clienta queda suscrita a una promoción de 1 visita.
+// Crea cliente Ana, servicio y una cita que empezó hace 2 horas. Con
+// [premio] el cliente queda suscrito a una promoción de 1 visita.
 Future<int> _cita(BaseDeDatos bd, {bool premio = false, int dias = 0}) async {
   final cid = await bd
-      .into(bd.clientas)
-      .insert(ClientasCompanion.insert(nombre: 'Ana'));
+      .into(bd.clientes)
+      .insert(ClientesCompanion.insert(nombre: 'Ana'));
   final sid = await bd
       .into(bd.servicios)
       .insert(
@@ -52,7 +52,7 @@ Future<int> _cita(BaseDeDatos bd, {bool premio = false, int dias = 0}) async {
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clientaId: cid,
+          clienteId: cid,
           servicioId: sid,
           inicio: inicio,
           fin: inicio.add(const Duration(hours: 1)),

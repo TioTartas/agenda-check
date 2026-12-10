@@ -8,9 +8,9 @@ import '../widgets/esqueleto.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_tarjeta.dart';
-import 'clienta_detalle_pagina.dart';
+import 'cliente_detalle_pagina.dart';
 
-// Clientas con premios por entregar, las que más esperan primero.
+// Clientes con premios por entregar, los que más esperan primero.
 class PremiosPendientesPagina extends StatefulWidget {
   const PremiosPendientesPagina({super.key, required this.bd, this.reloj});
 
@@ -33,18 +33,18 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
     final reloj = widget.reloj;
     return Scaffold(
       appBar: AppBar(title: const Text('Premios por entregar')),
-      body: StreamBuilder<List<PremiosDeClienta>>(
+      body: StreamBuilder<List<PremiosDeCliente>>(
         stream: verPremiosPendientes(bd),
         builder: (context, snap) {
           if (cargando(snap)) return const EsqueletoLista();
           final lista = snap.data;
           if (lista == null) return const SizedBox.shrink();
-          _animar.addAll(_vistos.registrar(lista.map((p) => p.clienta.id)));
+          _animar.addAll(_vistos.registrar(lista.map((p) => p.cliente.id)));
           if (lista.isEmpty) {
             return const EstadoVacio(
               icono: Icons.card_giftcard,
               titulo: 'No hay premios por entregar',
-              texto: 'Cuando una clienta gane un premio aparecerá aquí.',
+              texto: 'Cuando un cliente gane un premio aparecerá aquí.',
             );
           }
           final ahora = (reloj ?? DateTime.now)();
@@ -53,8 +53,8 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
             itemCount: lista.length,
             separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
             itemBuilder: (context, i) => FilaAnimada(
-              key: ValueKey(lista[i].clienta.id),
-              animarEntrada: _animar.contains(lista[i].clienta.id),
+              key: ValueKey(lista[i].cliente.id),
+              animarEntrada: _animar.contains(lista[i].cliente.id),
               child: _Fila(
                 datos: lista[i],
                 ahora: ahora,
@@ -62,7 +62,7 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
                   context,
                   MaterialPageRoute(
                     builder: (_) =>
-                        ClientaDetallePagina(bd: bd, clienta: lista[i].clienta),
+                        ClienteDetallePagina(bd: bd, cliente: lista[i].cliente),
                   ),
                 ),
               ),
@@ -77,7 +77,7 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
 class _Fila extends StatelessWidget {
   const _Fila({required this.datos, required this.ahora, required this.onTap});
 
-  final PremiosDeClienta datos;
+  final PremiosDeCliente datos;
   final DateTime ahora;
   final VoidCallback onTap;
 
@@ -85,7 +85,7 @@ class _Fila extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final e = tema.colorScheme;
-    final nombre = datos.clienta.nombre;
+    final nombre = datos.cliente.nombre;
     final gano = haceDias(datos.ganadoDesde, ahora);
     final cuando = gano == 'Hoy'
         ? 'Lo ganó hoy'

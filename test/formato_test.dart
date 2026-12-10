@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nails_check/logica/formato.dart';
+import 'package:agenda_check/logica/formato.dart';
 
 void main() {
   pruebasTablero();

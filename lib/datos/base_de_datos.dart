@@ -12,7 +12,7 @@ part 'base_de_datos.g.dart';
 
 @DriftDatabase(
   tables: [
-    Clientas,
+    Clientes,
     Servicios,
     Citas,
     HorariosBase,
@@ -26,7 +26,7 @@ class BaseDeDatos extends _$BaseDeDatos {
   BaseDeDatos(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -56,7 +56,7 @@ class BaseDeDatos extends _$BaseDeDatos {
         await m.addColumn(schema.bloqueos, schema.bloqueos.todoElDia);
       },
       from3To4: (m, schema) async {
-        // Quita visitasFidelidad y agrega fidelidadDesde (null) sin perder clientas.
+        // Quita visitasFidelidad y agrega fidelidadDesde (null) sin perder clientes.
         await m.alterTable(
           TableMigration(
             schema.clientas,
@@ -72,9 +72,24 @@ class BaseDeDatos extends _$BaseDeDatos {
       from5To6: (m, schema) async {
         await m.createTable(schema.ajustes);
       },
+      from6To7: (m, schema) async {
+        // Renombra clientas -> clientes y clienta_id -> cliente_id sin perder
+        // datos (SQLite actualiza solo las relaciones que apuntan a ellos).
+        await m.renameTable(schema.clientes, 'clientas');
+        await m.renameColumn(
+          schema.citas,
+          'clienta_id',
+          schema.citas.clienteId,
+        );
+        await m.renameColumn(
+          schema.premios,
+          'clienta_id',
+          schema.premios.clienteId,
+        );
+      },
     ),
     beforeOpen: (details) async {
-      // Hace que SQLite revise las relaciones entre tablas (clienta, servicio).
+      // Hace que SQLite revise las relaciones entre tablas (cliente, servicio).
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
@@ -83,6 +98,6 @@ class BaseDeDatos extends _$BaseDeDatos {
 // Abre la base de datos guardada en el dispositivo (un archivo dentro de la app).
 Future<BaseDeDatos> abrirBaseDeDatos() async {
   final carpeta = await getApplicationDocumentsDirectory();
-  final archivo = File(p.join(carpeta.path, 'nailscheck.sqlite'));
+  final archivo = File(p.join(carpeta.path, 'agendacheck.sqlite'));
   return BaseDeDatos(NativeDatabase.createInBackground(archivo));
 }

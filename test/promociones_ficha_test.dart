@@ -3,14 +3,14 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/promociones_repo.dart';
-import 'package:nails_check/datos/tablas.dart' show EstadoCita, TipoPremio;
-import 'package:nails_check/pantallas/cita_detalle_pagina.dart';
-import 'package:nails_check/pantallas/clienta_detalle_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/promociones_repo.dart';
+import 'package:agenda_check/datos/tablas.dart' show EstadoCita, TipoPremio;
+import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
+import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
 
-Future<int> _clienta(BaseDeDatos bd) =>
-    bd.into(bd.clientas).insert(ClientasCompanion.insert(nombre: 'Ana'));
+Future<int> _cliente(BaseDeDatos bd) =>
+    bd.into(bd.clientes).insert(ClientesCompanion.insert(nombre: 'Ana'));
 
 Future<int> _servicio(BaseDeDatos bd) => bd
     .into(bd.servicios)
@@ -18,7 +18,7 @@ Future<int> _servicio(BaseDeDatos bd) => bd
 
 Future<int> _cita(
   BaseDeDatos bd,
-  int clientaId,
+  int clienteId,
   int servicioId,
   Duration atras,
   EstadoCita estado,
@@ -28,7 +28,7 @@ Future<int> _cita(
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clientaId: clientaId,
+          clienteId: clienteId,
           servicioId: servicioId,
           inicio: inicio,
           fin: inicio.add(const Duration(hours: 1)),
@@ -68,20 +68,20 @@ void main() {
   testWidgets('Ficha: suscribirse desde el diálogo', (tester) async {
     _pantallaGrande(tester);
     final bd = BaseDeDatos(NativeDatabase.memory());
-    final clienta = (await tester.runAsync(() async {
-      await _clienta(bd);
+    final cliente = (await tester.runAsync(() async {
+      await _cliente(bd);
       await crearPromocion(
         bd,
         nombre: 'Frecuente',
         visitasNecesarias: 3,
         tipoPremio: TipoPremio.servicioGratis,
       );
-      return bd.select(bd.clientas).getSingle();
+      return bd.select(bd.clientes).getSingle();
     }))!;
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClientaDetallePagina(bd: bd, clienta: clienta),
+        home: ClienteDetallePagina(bd: bd, cliente: cliente),
       ),
     );
     await _esperar(tester);
@@ -109,8 +109,8 @@ void main() {
   ) async {
     _pantallaGrande(tester);
     final bd = BaseDeDatos(NativeDatabase.memory());
-    final clienta = (await tester.runAsync(() async {
-      final cid = await _clienta(bd);
+    final cliente = (await tester.runAsync(() async {
+      final cid = await _cliente(bd);
       final sid = await _servicio(bd);
       // Cambio: el premio ahora se gana en la cita N-ésima (la 2.ª), así que
       // se necesita una 3.ª cita libre para poder reclamarlo.
@@ -124,12 +124,12 @@ void main() {
         tipoPremio: TipoPremio.servicioGratis,
       );
       await suscribir(bd, cid, pid, conservarVisitas: true);
-      return bd.select(bd.clientas).getSingle();
+      return bd.select(bd.clientes).getSingle();
     }))!;
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClientaDetallePagina(bd: bd, clienta: clienta),
+        home: ClienteDetallePagina(bd: bd, cliente: cliente),
       ),
     );
     await _esperar(tester);
@@ -162,7 +162,7 @@ void main() {
     _pantallaGrande(tester);
     final bd = BaseDeDatos(NativeDatabase.memory());
     final citaId = (await tester.runAsync(() async {
-      final cid = await _clienta(bd);
+      final cid = await _cliente(bd);
       final sid = await _servicio(bd);
       final pid = await crearPromocion(
         bd,
@@ -207,7 +207,7 @@ void main() {
     _pantallaGrande(tester);
     final bd = BaseDeDatos(NativeDatabase.memory());
     final citaId = (await tester.runAsync(() async {
-      final cid = await _clienta(bd);
+      final cid = await _cliente(bd);
       final sid = await _servicio(bd);
       await _cita(
         bd,

@@ -17,7 +17,7 @@ import 'ajustes_pagina.dart';
 import 'bloqueos_pagina.dart';
 import 'calendario_inicio.dart';
 import 'cita_detalle_pagina.dart';
-import 'clientas_pagina.dart';
+import 'clientes_pagina.dart';
 import 'disponibilidad_pagina.dart';
 import 'horario_pagina.dart';
 import 'premios_pendientes_pagina.dart';
@@ -179,20 +179,20 @@ class _InicioPaginaState extends State<InicioPagina>
       onTap: () => _abrir((_) => PromocionesPagina(bd: bd)),
     );
     final servicios = _Tarjeta(
-      icono: Icons.spa,
+      icono: Icons.design_services,
       heroTag: 'seccion-servicios',
       titulo: 'Servicios',
       subtitulo: sub((r) => plural(r.serviciosActivos, 'activo', 'activos')),
       principal: true,
       onTap: () => _abrir((_) => ServiciosPagina(bd: bd)),
     );
-    final clientas = _Tarjeta(
+    final clientes = _Tarjeta(
       icono: Icons.people,
-      heroTag: 'seccion-clientas',
-      titulo: 'Clientas',
-      subtitulo: sub((r) => plural(r.clientas, 'registrada', 'registradas')),
+      heroTag: 'seccion-clientes',
+      titulo: 'Clientes',
+      subtitulo: sub((r) => plural(r.clientes, 'registrado', 'registrados')),
       principal: true,
-      onTap: () => _abrir((_) => ClientasPagina(bd: bd)),
+      onTap: () => _abrir((_) => ClientesPagina(bd: bd)),
     );
     final disponibilidad = _Tarjeta(
       icono: Icons.event_available,
@@ -300,7 +300,7 @@ class _InicioPaginaState extends State<InicioPagina>
                                 const SizedBox(height: sep),
                                 Expanded(child: servicios),
                                 const SizedBox(height: sep),
-                                Expanded(child: clientas),
+                                Expanded(child: clientes),
                               ],
                             ),
                           ),
@@ -342,7 +342,7 @@ class _InicioPaginaState extends State<InicioPagina>
                       citas,
                       fidelidad,
                       servicios,
-                      clientas,
+                      clientes,
                       disponibilidad,
                       jornada,
                       bloqueos,
@@ -525,7 +525,7 @@ class _Encabezado extends StatelessWidget {
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    'Siguiente: ${siguiente.clienta.nombre}',
+                    'Siguiente: ${siguiente.cliente.nombre}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: tema.textTheme.bodyMedium?.copyWith(

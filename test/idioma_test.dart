@@ -2,8 +2,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/main.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/main.dart';
 
 void main() {
   testWidgets('La app usa textos en español y la semana empieza en lunes', (
@@ -13,7 +13,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(bd: bd));
     await tester.pump();
 
     final context = tester.element(find.text('Servicios'));
@@ -35,7 +35,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(bd: bd));
     await tester.pump();
 
     final context = tester.element(find.text('Servicios'));

@@ -2,14 +2,14 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/tablas.dart' show EstadoCita;
-import 'package:nails_check/pantallas/cita_detalle_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/tablas.dart' show EstadoCita;
+import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
 
 Future<int> _preparar(BaseDeDatos bd) async {
-  final clientaId = await bd
-      .into(bd.clientas)
-      .insert(ClientasCompanion.insert(nombre: 'Ana'));
+  final clienteId = await bd
+      .into(bd.clientes)
+      .insert(ClientesCompanion.insert(nombre: 'Ana'));
   final servicioId = await bd
       .into(bd.servicios)
       .insert(
@@ -20,7 +20,7 @@ Future<int> _preparar(BaseDeDatos bd) async {
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clientaId: clientaId,
+          clienteId: clienteId,
           servicioId: servicioId,
           inicio: inicio,
           fin: inicio.add(const Duration(hours: 1)),

@@ -1,17 +1,44 @@
-# nails_check
+# Agenda Check
 
-A new Flutter project.
+Agenda de citas para negocios de servicios. Pensada para tablets Android, con
+todos los datos guardados en el dispositivo (sin nube ni cuentas).
 
-## Getting Started
+Incluye:
 
-This project is a starting point for a Flutter application.
+- Clientes con su historial de citas.
+- Catálogo de servicios con duración y precio.
+- Agenda con vistas de día y calendario.
+- Jornada laboral y bloqueos de horario.
+- Fidelidad: promociones y premios pendientes.
+- Respaldos en JSON para guardar y restaurar los datos, con recordatorio semanal.
+- Nombre del negocio y colores personalizables.
 
-A few resources to get you started if this is your first Flutter project:
+## Cómo correrla
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```
+flutter pub get
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Pruebas
+
+```
+flutter test
+```
+
+## Íconos
+
+Para regenerar los íconos de la app:
+
+```
+flutter test tool/generar_iconos_test.dart
+```
+
+## Base de datos
+
+El código de la base de datos (drift) es generado. Si cambias las tablas,
+regéneralo con:
+
+```
+dart run build_runner build --delete-conflicting-outputs
+```

@@ -2,17 +2,17 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/bloqueos_repo.dart';
-import 'package:nails_check/pantallas/agenda_pagina.dart';
-import 'package:nails_check/pantallas/bloqueos_pagina.dart';
-import 'package:nails_check/pantallas/clientas_pagina.dart';
-import 'package:nails_check/pantallas/disponibilidad_pagina.dart';
-import 'package:nails_check/pantallas/horario_pagina.dart';
-import 'package:nails_check/pantallas/promociones_pagina.dart';
-import 'package:nails_check/pantallas/respaldo_pagina.dart';
-import 'package:nails_check/pantallas/servicios_pagina.dart';
-import 'package:nails_check/widgets/esqueleto.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/bloqueos_repo.dart';
+import 'package:agenda_check/pantallas/agenda_pagina.dart';
+import 'package:agenda_check/pantallas/bloqueos_pagina.dart';
+import 'package:agenda_check/pantallas/clientes_pagina.dart';
+import 'package:agenda_check/pantallas/disponibilidad_pagina.dart';
+import 'package:agenda_check/pantallas/horario_pagina.dart';
+import 'package:agenda_check/pantallas/promociones_pagina.dart';
+import 'package:agenda_check/pantallas/respaldo_pagina.dart';
+import 'package:agenda_check/pantallas/servicios_pagina.dart';
+import 'package:agenda_check/widgets/esqueleto.dart';
 
 Future<BaseDeDatos> _crearBd(WidgetTester tester) async =>
     (await tester.runAsync(() async => BaseDeDatos(NativeDatabase.memory())))!;
@@ -147,7 +147,7 @@ void main() {
       'seccion-citas': (bd) => AgendaPagina(bd: bd),
       'seccion-fidelidad': (bd) => PromocionesPagina(bd: bd),
       'seccion-servicios': (bd) => ServiciosPagina(bd: bd),
-      'seccion-clientas': (bd) => ClientasPagina(bd: bd),
+      'seccion-clientes': (bd) => ClientesPagina(bd: bd),
       'seccion-disponibilidad': (bd) => DisponibilidadPagina(bd: bd),
       'seccion-jornada': (bd) => HorarioPagina(bd: bd),
       'seccion-bloqueos': (bd) => BloqueosPagina(bd: bd),

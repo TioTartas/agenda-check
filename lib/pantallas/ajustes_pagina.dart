@@ -337,6 +337,7 @@ class _Muestra extends StatelessWidget {
 }
 
 const _paleta = <int>[
+  0xFF4F5BD5, // índigo (por defecto)
   0xFFF8BBD0, // rosa pastel
   0xFFE91E63, // rosa
   0xFFC2185B, // rosa fuerte
@@ -519,7 +520,7 @@ class _DialogoColorState extends State<_DialogoColor> {
 }
 
 const _paletaTexto = <int>[
-  0xFF22191A, // casi negro rosado (original)
+  0xFF1F1D24, // casi negro neutro (por defecto)
   0xFF000000, // negro
   0xFF212121, // gris muy oscuro
   0xFF4E342E, // café

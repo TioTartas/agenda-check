@@ -3,9 +3,9 @@
 
 import 'package:drift/drift.dart';
 
-// Clientas: cada persona que viene al salón.
-@DataClassName('Clienta')
-class Clientas extends Table {
+// Clientes: cada persona a la que se atiende.
+@DataClassName('Cliente')
+class Clientes extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get nombre => text()();
   TextColumn get telefono => text().nullable()();
@@ -29,7 +29,7 @@ extension TipoPremioEtiqueta on TipoPremio {
   };
 }
 
-// Promociones del catálogo: tras N visitas la clienta gana un premio.
+// Promociones del catálogo: tras N visitas el cliente gana un premio.
 @DataClassName('Promocion')
 class Promociones extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -47,23 +47,23 @@ class Promociones extends Table {
   DateTimeColumn get creadaEn => dateTime().withDefault(currentDateAndTime)();
 }
 
-// Premios ganados por las clientas (pendientes o reclamados).
+// Premios ganados por los clientes (pendientes o reclamados).
 @DataClassName('Premio')
 class Premios extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get clientaId => integer().references(Clientas, #id)();
+  IntColumn get clienteId => integer().references(Clientes, #id)();
   IntColumn get promocionId => integer().references(Promociones, #id)();
   DateTimeColumn get ganadoEl => dateTime()();
   // Cita que completó el ciclo (null si se ganó al suscribirse).
   IntColumn get citaGanadaId => integer().nullable().references(Citas, #id)();
-  // fidelidadDesde de la clienta antes de ganar (para poder deshacer).
+  // fidelidadDesde del cliente antes de ganar (para poder deshacer).
   DateTimeColumn get cicloDesdeAnterior => dateTime().nullable()();
   DateTimeColumn get reclamadoEl => dateTime().nullable()();
   IntColumn get citaReclamoId =>
       integer().nullable().unique().references(Citas, #id)();
 }
 
-// Servicios del catálogo (manicure, pedicure, gel, etc.).
+// Servicios del catálogo (corte, consulta, sesión, etc.).
 @DataClassName('Servicio')
 class Servicios extends Table {
   IntColumn get id => integer().autoIncrement()();
@@ -86,11 +86,11 @@ extension EstadoCitaEtiqueta on EstadoCita {
   };
 }
 
-// Citas: una clienta, un servicio, un inicio y un fin.
+// Citas: un cliente, un servicio, un inicio y un fin.
 @DataClassName('Cita')
 class Citas extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get clientaId => integer().references(Clientas, #id)();
+  IntColumn get clienteId => integer().references(Clientes, #id)();
   IntColumn get servicioId => integer().references(Servicios, #id)();
   DateTimeColumn get inicio => dateTime()();
   DateTimeColumn get fin => dateTime()();

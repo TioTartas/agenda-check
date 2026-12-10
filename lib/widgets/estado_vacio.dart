@@ -8,9 +8,9 @@ import 'icono_redondeado.dart';
 /// Ejemplo:
 ///   EstadoVacio(
 ///     icono: Icons.people_outline,
-///     titulo: 'Aún no hay clientas',
+///     titulo: 'Aún no hay clientes',
 ///     texto: 'Agrega la primera para empezar.',
-///     accion: 'Nueva clienta',
+///     accion: 'Nuevo cliente',
 ///     onAccion: _nueva,
 ///   )
 class EstadoVacio extends StatelessWidget {

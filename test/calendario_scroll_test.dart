@@ -2,8 +2,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/pantallas/calendario_inicio.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/pantallas/calendario_inicio.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(

@@ -5,7 +5,7 @@ import 'package:drift/drift.dart';
 import 'base_de_datos.dart';
 import 'tablas.dart';
 
-// Un servicio y cuántas veces lo ha tomado la clienta.
+// Un servicio y cuántas veces lo ha tomado el cliente.
 class ServicioFrecuente {
   final Servicio servicio;
   final int veces;
@@ -13,7 +13,7 @@ class ServicioFrecuente {
   const ServicioFrecuente({required this.servicio, required this.veces});
 }
 
-// Resumen del programa de fidelidad de una clienta.
+// Resumen del programa de fidelidad de un cliente.
 class ResumenFidelidad {
   final int visitas; // desde el último reinicio
   final DateTime? ultimaVisita; // de todo el historial
@@ -91,7 +91,7 @@ ResumenFidelidad calcularFidelidad({
   );
 }
 
-// Regla única de "visita que cuenta" (SQL; alias c = clientas, t = citas):
+// Regla única de "visita que cuenta" (SQL; alias c = clientes, t = citas):
 // completada, dentro del ciclo actual y que no sea cita donde se reclamó un premio.
 const _condicionVisita =
     "t.estado = 'completada' "
@@ -99,52 +99,52 @@ const _condicionVisita =
     'AND t.id NOT IN (SELECT cita_reclamo_id FROM premios '
     'WHERE cita_reclamo_id IS NOT NULL)';
 
-// Cuántas visitas cuentan hoy para el ciclo actual de la clienta.
-Future<int> contarVisitas(BaseDeDatos bd, int clientaId) async {
+// Cuántas visitas cuentan hoy para el ciclo actual del cliente.
+Future<int> contarVisitas(BaseDeDatos bd, int clienteId) async {
   final fila = await bd
       .customSelect(
-        'SELECT COUNT(t.id) AS n FROM clientas c '
-        'JOIN citas t ON t.clienta_id = c.id '
+        'SELECT COUNT(t.id) AS n FROM clientes c '
+        'JOIN citas t ON t.cliente_id = c.id '
         'WHERE c.id = ? AND $_condicionVisita',
-        variables: [Variable.withInt(clientaId)],
-        readsFrom: {bd.clientas, bd.citas, bd.premios},
+        variables: [Variable.withInt(clienteId)],
+        readsFrom: {bd.clientes, bd.citas, bd.premios},
       )
       .getSingle();
   return fila.read<int>('n');
 }
 
-// Resumen de fidelidad de una clienta; se actualiza con citas, clienta,
+// Resumen de fidelidad de un cliente; se actualiza con citas, cliente,
 // servicios, promociones y premios.
-Stream<ResumenFidelidad> verFidelidad(BaseDeDatos bd, int clientaId) {
+Stream<ResumenFidelidad> verFidelidad(BaseDeDatos bd, int clienteId) {
   final aviso = bd.customSelect(
     'SELECT 1 AS x',
     readsFrom: {
-      bd.clientas,
+      bd.clientes,
       bd.citas,
       bd.servicios,
       bd.promociones,
       bd.premios,
     },
   );
-  return aviso.watch().asyncMap((_) => _leerFidelidad(bd, clientaId));
+  return aviso.watch().asyncMap((_) => _leerFidelidad(bd, clienteId));
 }
 
-Future<ResumenFidelidad> _leerFidelidad(BaseDeDatos bd, int clientaId) async {
-  final clienta = await (bd.select(
-    bd.clientas,
-  )..where((t) => t.id.equals(clientaId))).getSingleOrNull();
+Future<ResumenFidelidad> _leerFidelidad(BaseDeDatos bd, int clienteId) async {
+  final cliente = await (bd.select(
+    bd.clientes,
+  )..where((t) => t.id.equals(clienteId))).getSingleOrNull();
   final filas = await (bd.select(bd.citas).join([
     innerJoin(bd.servicios, bd.servicios.id.equalsExp(bd.citas.servicioId)),
-  ])..where(bd.citas.clientaId.equals(clientaId))).get();
+  ])..where(bd.citas.clienteId.equals(clienteId))).get();
   final citas = [
     for (final f in filas)
       (cita: f.readTable(bd.citas), servicio: f.readTable(bd.servicios)),
   ];
   final premios = await (bd.select(
     bd.premios,
-  )..where((t) => t.clientaId.equals(clientaId))).get();
+  )..where((t) => t.clienteId.equals(clienteId))).get();
   Promocion? promo;
-  final promoId = clienta?.promocionId;
+  final promoId = cliente?.promocionId;
   if (promoId != null) {
     promo = await (bd.select(
       bd.promociones,
@@ -152,7 +152,7 @@ Future<ResumenFidelidad> _leerFidelidad(BaseDeDatos bd, int clientaId) async {
   }
   return calcularFidelidad(
     citas: citas,
-    contandoDesde: clienta?.fidelidadDesde,
+    contandoDesde: cliente?.fidelidadDesde,
     citasReclamo: {
       for (final p in premios)
         if (p.citaReclamoId != null) p.citaReclamoId!,
@@ -162,25 +162,25 @@ Future<ResumenFidelidad> _leerFidelidad(BaseDeDatos bd, int clientaId) async {
   );
 }
 
-// Visitas actuales y meta por clienta (clientaId -> visitas y meta).
+// Visitas actuales y meta por cliente (clienteId -> visitas y meta).
 // Aparecen las que tienen visitas o promoción; meta es null sin promoción.
-Stream<Map<int, ({int visitas, int? meta})>> verVisitasPorClienta(
+Stream<Map<int, ({int visitas, int? meta})>> verVisitasPorCliente(
   BaseDeDatos bd,
 ) {
   final consulta = bd.customSelect(
-    'SELECT c.id AS clienta_id, COUNT(t.id) AS visitas, '
+    'SELECT c.id AS cliente_id, COUNT(t.id) AS visitas, '
     'p.visitas_necesarias AS meta '
-    'FROM clientas c '
+    'FROM clientes c '
     'LEFT JOIN promociones p ON p.id = c.promocion_id '
-    'LEFT JOIN citas t ON t.clienta_id = c.id AND $_condicionVisita '
+    'LEFT JOIN citas t ON t.cliente_id = c.id AND $_condicionVisita '
     'GROUP BY c.id '
     'HAVING COUNT(t.id) > 0 OR p.id IS NOT NULL',
-    readsFrom: {bd.clientas, bd.citas, bd.promociones, bd.premios},
+    readsFrom: {bd.clientes, bd.citas, bd.promociones, bd.premios},
   );
   return consulta.watch().map(
     (filas) => {
       for (final f in filas)
-        f.read<int>('clienta_id'): (
+        f.read<int>('cliente_id'): (
           visitas: f.read<int>('visitas'),
           meta: f.readNullable<int>('meta'),
         ),
@@ -188,17 +188,17 @@ Stream<Map<int, ({int visitas, int? meta})>> verVisitasPorClienta(
   );
 }
 
-// Reinicia el contador de visitas de una clienta (el historial se conserva).
+// Reinicia el contador de visitas de un cliente (el historial se conserva).
 Future<void> reiniciarContador(
   BaseDeDatos bd,
-  int clientaId, {
+  int clienteId, {
   DateTime? ahora,
 }) async {
   final filas =
       await (bd.update(
-        bd.clientas,
-      )..where((t) => t.id.equals(clientaId))).write(
-        ClientasCompanion(fidelidadDesde: Value(ahora ?? DateTime.now())),
+        bd.clientes,
+      )..where((t) => t.id.equals(clienteId))).write(
+        ClientesCompanion(fidelidadDesde: Value(ahora ?? DateTime.now())),
       );
-  if (filas == 0) throw ArgumentError('La clienta no existe.');
+  if (filas == 0) throw ArgumentError('El cliente no existe.');
 }

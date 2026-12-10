@@ -2,9 +2,9 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/horarios_repo.dart';
-import 'package:nails_check/pantallas/horario_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/horarios_repo.dart';
+import 'package:agenda_check/pantallas/horario_pagina.dart';
 
 void main() {
   late BaseDeDatos bd;

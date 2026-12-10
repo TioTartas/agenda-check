@@ -3,24 +3,24 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/fidelidad_repo.dart';
-import 'package:nails_check/datos/horarios_repo.dart';
-import 'package:nails_check/datos/tablas.dart';
-import 'package:nails_check/datos/tablero_repo.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/fidelidad_repo.dart';
+import 'package:agenda_check/datos/horarios_repo.dart';
+import 'package:agenda_check/datos/tablas.dart';
+import 'package:agenda_check/datos/tablero_repo.dart';
 
 void main() {
   late BaseDeDatos bd;
-  late int clienta;
+  late int cliente;
   late int servicio;
   // Miércoles 9 de diciembre de 2026, 12:00.
   final ahora = DateTime(2026, 12, 9, 12);
 
   setUp(() async {
     bd = BaseDeDatos(NativeDatabase.memory());
-    clienta = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Ana'));
+    cliente = await bd
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Ana'));
     servicio = await bd
         .into(bd.servicios)
         .insert(
@@ -37,7 +37,7 @@ void main() {
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clientaId: clienta,
+          clienteId: cliente,
           servicioId: servicio,
           inicio: inicio,
           fin: inicio.add(Duration(minutes: minutos)),
@@ -52,7 +52,7 @@ void main() {
     expect(r.citasHoy, 0);
     expect(r.citasSemana, 0);
     expect(r.siguienteCita, isNull);
-    expect(r.clientas, 1);
+    expect(r.clientes, 1);
     expect(r.serviciosActivos, 1);
     expect(r.premiosPendientes, 0);
     expect(r.proximoBloqueo, isNull);
@@ -79,7 +79,7 @@ void main() {
     await cita(DateTime(2026, 12, 9, 14), 60);
     final r = await leer();
     expect(r.siguienteCita!.cita.inicio, DateTime(2026, 12, 9, 11, 30));
-    expect(r.siguienteCita!.clienta.nombre, 'Ana');
+    expect(r.siguienteCita!.cliente.nombre, 'Ana');
   });
 
   test('premios pendientes y servicios activos', () async {
@@ -96,7 +96,7 @@ void main() {
         .into(bd.premios)
         .insert(
           PremiosCompanion.insert(
-            clientaId: clienta,
+            clienteId: cliente,
             promocionId: promo,
             ganadoEl: ahora,
           ),
@@ -105,7 +105,7 @@ void main() {
         .into(bd.premios)
         .insert(
           PremiosCompanion.insert(
-            clientaId: clienta,
+            clienteId: cliente,
             promocionId: promo,
             ganadoEl: ahora,
             reclamadoEl: Value(ahora),

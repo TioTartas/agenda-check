@@ -2,10 +2,10 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/citas_repo.dart';
-import 'package:nails_check/datos/fidelidad_repo.dart';
-import 'package:nails_check/datos/tablas.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/citas_repo.dart';
+import 'package:agenda_check/datos/fidelidad_repo.dart';
+import 'package:agenda_check/datos/tablas.dart';
 
 void main() {
   late BaseDeDatos bd;
@@ -19,11 +19,11 @@ void main() {
   setUp(() async {
     bd = BaseDeDatos(NativeDatabase.memory());
     ana = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Ana'));
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Ana'));
     bea = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Bea'));
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Bea'));
     Future<int> serv(String n) => bd
         .into(bd.servicios)
         .insert(ServiciosCompanion.insert(nombre: n, duracionMinutos: 60));
@@ -35,7 +35,7 @@ void main() {
   tearDown(() async => bd.close());
 
   Future<int> cita(
-    int clienta,
+    int cliente,
     int servicio,
     DateTime inicio, [
     EstadoCita estado = EstadoCita.completada,
@@ -44,7 +44,7 @@ void main() {
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
-            clientaId: clienta,
+            clienteId: cliente,
             servicioId: servicio,
             inicio: inicio,
             fin: inicio.add(const Duration(hours: 1)),
@@ -95,7 +95,7 @@ void main() {
     },
   );
 
-  test('reiniciar una clienta que no existe falla', () async {
+  test('reiniciar un cliente que no existe falla', () async {
     expect(() => reiniciarContador(bd, 999), throwsArgumentError);
   });
 
@@ -116,14 +116,14 @@ void main() {
     expect(r.favoritos.map((f) => f.veces), [3, 2, 1]);
   });
 
-  test('verVisitasPorClienta da el mapa correcto', () async {
+  test('verVisitasPorCliente da el mapa correcto', () async {
     await cita(ana, mani, dia(1));
     await cita(ana, mani, dia(5));
     await cita(bea, gel, dia(2));
     await cita(bea, gel, dia(8));
     await cita(bea, gel, dia(9), EstadoCita.cancelada);
     await reiniciarContador(bd, bea, ahora: dia(5));
-    expect(await verVisitasPorClienta(bd).first, {
+    expect(await verVisitasPorCliente(bd).first, {
       ana: (visitas: 2, meta: null),
       bea: (visitas: 1, meta: null),
     });

@@ -2,9 +2,9 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/pantallas/clienta_detalle_pagina.dart';
-import 'package:nails_check/pantallas/cita_formulario_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
+import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
 
 void main() {
   testWidgets('El historial separa citas próximas y anteriores', (
@@ -13,10 +13,10 @@ void main() {
     final bd = BaseDeDatos(NativeDatabase.memory());
 
     // La base de datos usa E/S real: fuera del reloj falso de testWidgets.
-    final clienta = (await tester.runAsync(() async {
-      final clientaId = await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Ana'));
+    final cliente = (await tester.runAsync(() async {
+      final clienteId = await bd
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Ana'));
       final servicioId = await bd
           .into(bd.servicios)
           .insert(
@@ -32,19 +32,19 @@ void main() {
             .into(bd.citas)
             .insert(
               CitasCompanion.insert(
-                clientaId: clientaId,
+                clienteId: clienteId,
                 servicioId: servicioId,
                 inicio: inicio,
                 fin: inicio.add(const Duration(hours: 1)),
               ),
             );
       }
-      return bd.select(bd.clientas).getSingle();
+      return bd.select(bd.clientes).getSingle();
     }))!;
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClientaDetallePagina(bd: bd, clienta: clienta),
+        home: ClienteDetallePagina(bd: bd, cliente: cliente),
       ),
     );
     await tester.runAsync(
@@ -61,21 +61,21 @@ void main() {
     await tester.runAsync(() => bd.close());
   });
 
-  testWidgets('La ficha ofrece Agendar cita con esa clienta', (tester) async {
+  testWidgets('La ficha ofrece Agendar cita con ese cliente', (tester) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final bd = BaseDeDatos(NativeDatabase.memory());
-    final clienta = (await tester.runAsync(() async {
+    final cliente = (await tester.runAsync(() async {
       await bd
-          .into(bd.clientas)
-          .insert(ClientasCompanion.insert(nombre: 'Ana'));
-      return bd.select(bd.clientas).getSingle();
+          .into(bd.clientes)
+          .insert(ClientesCompanion.insert(nombre: 'Ana'));
+      return bd.select(bd.clientes).getSingle();
     }))!;
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClientaDetallePagina(bd: bd, clienta: clienta),
+        home: ClienteDetallePagina(bd: bd, cliente: cliente),
       ),
     );
     await tester.runAsync(
@@ -94,7 +94,7 @@ void main() {
     final form = tester.widget<CitaFormularioPagina>(
       find.byType(CitaFormularioPagina),
     );
-    expect(form.clientaInicial?.id, clienta.id);
+    expect(form.clienteInicial?.id, cliente.id);
     expect(find.text('Paso 2 de 4 · Servicio'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());

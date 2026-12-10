@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/widgets/avatar_iniciales.dart';
-import 'package:nails_check/widgets/buscador_pildora.dart';
-import 'package:nails_check/widgets/estado_vacio.dart';
-import 'package:nails_check/widgets/fila_tarjeta.dart';
-import 'package:nails_check/widgets/hoja_inferior.dart';
+import 'package:agenda_check/widgets/avatar_iniciales.dart';
+import 'package:agenda_check/widgets/buscador_pildora.dart';
+import 'package:agenda_check/widgets/estado_vacio.dart';
+import 'package:agenda_check/widgets/fila_tarjeta.dart';
+import 'package:agenda_check/widgets/hoja_inferior.dart';
 
 Widget _app(Widget hijo) => MaterialApp(home: Scaffold(body: hijo));
 

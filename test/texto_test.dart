@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nails_check/logica/texto.dart';
+import 'package:agenda_check/logica/texto.dart';
 
 void main() {
   pruebasIniciales();
@@ -7,16 +7,16 @@ void main() {
     expect(normalizar('Ána LÓPEZ Ñu'), 'ana lopez nu');
   });
 
-  group('coincideClienta', () {
+  group('coincideCliente', () {
     test('ana encuentra Ána López', () {
-      expect(coincideClienta(nombre: 'Ána López', busqueda: 'ana'), isTrue);
+      expect(coincideCliente(nombre: 'Ána López', busqueda: 'ana'), isTrue);
     });
     test('lopez encuentra López', () {
-      expect(coincideClienta(nombre: 'López', busqueda: 'lopez'), isTrue);
+      expect(coincideCliente(nombre: 'López', busqueda: 'lopez'), isTrue);
     });
     test('teléfono parcial', () {
       expect(
-        coincideClienta(
+        coincideCliente(
           nombre: 'Bea',
           telefono: '5512345678',
           busqueda: '123 45',
@@ -24,16 +24,16 @@ void main() {
         isTrue,
       );
       expect(
-        coincideClienta(nombre: 'Bea', telefono: '5512345678', busqueda: '999'),
+        coincideCliente(nombre: 'Bea', telefono: '5512345678', busqueda: '999'),
         isFalse,
       );
     });
     test('búsqueda vacía coincide siempre', () {
-      expect(coincideClienta(nombre: 'Bea', busqueda: ''), isTrue);
-      expect(coincideClienta(nombre: 'Bea', busqueda: '  '), isTrue);
+      expect(coincideCliente(nombre: 'Bea', busqueda: ''), isTrue);
+      expect(coincideCliente(nombre: 'Bea', busqueda: '  '), isTrue);
     });
     test('sin coincidencia', () {
-      expect(coincideClienta(nombre: 'Bea', busqueda: 'zoe'), isFalse);
+      expect(coincideCliente(nombre: 'Bea', busqueda: 'zoe'), isFalse);
     });
   });
 }

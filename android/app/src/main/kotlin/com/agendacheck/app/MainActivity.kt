@@ -1,4 +1,4 @@
-package com.nailscheck.nails_check
+package com.agendacheck.app
 
 import io.flutter.embedding.android.FlutterActivity
 

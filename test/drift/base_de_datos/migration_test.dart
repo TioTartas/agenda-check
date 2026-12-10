@@ -2,7 +2,7 @@
 // ignore_for_file: unused_local_variable, unused_import
 import 'package:drift/drift.dart';
 import 'package:drift_dev/api/migrations_native.dart';
-import 'package:nails_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'generated/schema.dart';
@@ -12,6 +12,8 @@ import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
+import 'generated/schema_v7.dart' as v7;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -256,6 +258,95 @@ void main() {
             inicio: 1800000000,
             fin: 1800002700,
             estado: 'completada',
+          ),
+        ]);
+      },
+    );
+  });
+
+  // Clientes, citas y premios de v6 sobreviven al renombrar clientas -> clientes.
+  test('migración de v6 a v7 conserva clientes, citas y premios', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 6,
+      newVersion: 7,
+      createOld: v6.DatabaseAtV6.new,
+      createNew: v7.DatabaseAtV7.new,
+      openTestedDatabase: BaseDeDatos.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.promociones, [
+          v6.PromocionesData(
+            id: 1,
+            nombre: 'Cada 5',
+            visitasNecesarias: 5,
+            tipoPremio: 'servicioGratis',
+            activa: 1,
+            creadaEn: 1700000000,
+          ),
+        ]);
+        batch.insertAll(oldDb.clientas, [
+          v6.ClientasData(
+            id: 1,
+            nombre: 'Ana',
+            telefono: '5551234',
+            promocionId: 1,
+            creadaEn: 1700000000,
+          ),
+        ]);
+        batch.insertAll(oldDb.servicios, [
+          v6.ServiciosData(
+            id: 1,
+            nombre: 'Manicure',
+            duracionMinutos: 45,
+            activo: 1,
+          ),
+        ]);
+        batch.insertAll(oldDb.citas, [
+          v6.CitasData(
+            id: 1,
+            clientaId: 1,
+            servicioId: 1,
+            inicio: 1800000000,
+            fin: 1800002700,
+            estado: 'completada',
+          ),
+        ]);
+        batch.insertAll(oldDb.premios, [
+          v6.PremiosData(
+            id: 1,
+            clientaId: 1,
+            promocionId: 1,
+            ganadoEl: 1800002700,
+            citaGanadaId: 1,
+          ),
+        ]);
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.clientes).get(), [
+          v7.ClientesData(
+            id: 1,
+            nombre: 'Ana',
+            telefono: '5551234',
+            promocionId: 1,
+            creadaEn: 1700000000,
+          ),
+        ]);
+        expect(await newDb.select(newDb.citas).get(), [
+          v7.CitasData(
+            id: 1,
+            clienteId: 1,
+            servicioId: 1,
+            inicio: 1800000000,
+            fin: 1800002700,
+            estado: 'completada',
+          ),
+        ]);
+        expect(await newDb.select(newDb.premios).get(), [
+          v7.PremiosData(
+            id: 1,
+            clienteId: 1,
+            promocionId: 1,
+            ganadoEl: 1800002700,
+            citaGanadaId: 1,
           ),
         ]);
       },

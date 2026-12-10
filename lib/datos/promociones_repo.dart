@@ -59,7 +59,7 @@ Future<int> crearPromocion(
       );
 }
 
-// Edita una promoción; aplica a todas sus clientas.
+// Edita una promoción; aplica a todos sus clientes.
 Future<void> editarPromocion(
   BaseDeDatos bd,
   int promocionId, {
@@ -87,17 +87,17 @@ Future<void> editarPromocion(
           ),
         );
     if (filas == 0) throw ArgumentError('La promoción no existe.');
-    // Con una meta menor, algunas clientas pueden haber ganado ya el premio.
-    final clientas = await (bd.select(
-      bd.clientas,
+    // Con una meta menor, algunos clientes pueden haber ganado ya el premio.
+    final clientes = await (bd.select(
+      bd.clientes,
     )..where((t) => t.promocionId.equals(promocionId))).get();
-    for (final c in clientas) {
+    for (final c in clientes) {
       await otorgarPremiosPendientes(bd, c.id);
     }
   });
 }
 
-// Baja lógica: las clientas suscritas la conservan, pero ya no se ofrece.
+// Baja lógica: los clientes suscritos la conservan, pero ya no se ofrece.
 Future<void> quitarPromocion(BaseDeDatos bd, int promocionId) async {
   final filas =
       await (bd.update(bd.promociones)..where((t) => t.id.equals(promocionId)))
@@ -117,19 +117,19 @@ Stream<List<Promocion>> verPromociones(
 
 // ------------------------------------------------------------ Suscripción
 
-// Crea todos los premios pendientes de la clienta: mientras las visitas del
+// Crea todos los premios pendientes del cliente: mientras las visitas del
 // ciclo lleguen a la meta, un premio por cada grupo de [meta] visitas. Cada
 // premio se gana en la cita N-ésima y el ciclo reinicia al fin de esa cita.
 // Úsese dentro de una transacción. Devuelve los premios creados, en orden.
 Future<List<Premio>> otorgarPremiosPendientes(
   BaseDeDatos bd,
-  int clientaId,
+  int clienteId,
 ) async {
-  final clienta = await (bd.select(
-    bd.clientas,
-  )..where((t) => t.id.equals(clientaId))).getSingleOrNull();
-  final promoId = clienta?.promocionId;
-  if (clienta == null || promoId == null) return [];
+  final cliente = await (bd.select(
+    bd.clientes,
+  )..where((t) => t.id.equals(clienteId))).getSingleOrNull();
+  final promoId = cliente?.promocionId;
+  if (cliente == null || promoId == null) return [];
   final promo = await (bd.select(
     bd.promociones,
   )..where((t) => t.id.equals(promoId))).getSingleOrNull();
@@ -142,7 +142,7 @@ Future<List<Premio>> otorgarPremiosPendientes(
       await (bd.select(bd.citas)
             ..where(
               (t) =>
-                  t.clientaId.equals(clientaId) &
+                  t.clienteId.equals(clienteId) &
                   t.estado.equalsValue(EstadoCita.completada) &
                   t.id.isNotInQuery(reclamo),
             )
@@ -152,7 +152,7 @@ Future<List<Premio>> otorgarPremiosPendientes(
             ]))
           .get();
 
-  var desde = clienta.fidelidadDesde;
+  var desde = cliente.fidelidadDesde;
   var restantes = [
     for (final c in todas)
       if (desde == null || !c.inicio.isBefore(desde)) c,
@@ -165,7 +165,7 @@ Future<List<Premio>> otorgarPremiosPendientes(
         .into(bd.premios)
         .insert(
           PremiosCompanion.insert(
-            clientaId: clientaId,
+            clienteId: clienteId,
             promocionId: promoId,
             ganadoEl: ganadora.inicio,
             citaGanadaId: Value(ganadora.id),
@@ -182,60 +182,60 @@ Future<List<Premio>> otorgarPremiosPendientes(
     ];
   }
   if (creados.isNotEmpty) {
-    await (bd.update(bd.clientas)..where((t) => t.id.equals(clientaId))).write(
-      ClientasCompanion(fidelidadDesde: Value(desde)),
+    await (bd.update(bd.clientes)..where((t) => t.id.equals(clienteId))).write(
+      ClientesCompanion(fidelidadDesde: Value(desde)),
     );
   }
   return creados;
 }
 
-// Suscribe a la clienta a una promoción activa (cambia la anterior si había).
+// Suscribe al cliente a una promoción activa (cambia la anterior si había).
 Future<void> suscribir(
   BaseDeDatos bd,
-  int clientaId,
+  int clienteId,
   int promocionId, {
   required bool conservarVisitas,
   DateTime? ahora,
 }) {
   final ahoraReal = ahora ?? DateTime.now();
   return bd.transaction(() async {
-    final clienta = await (bd.select(
-      bd.clientas,
-    )..where((t) => t.id.equals(clientaId))).getSingleOrNull();
-    if (clienta == null) throw ArgumentError('La clienta no existe.');
+    final cliente = await (bd.select(
+      bd.clientes,
+    )..where((t) => t.id.equals(clienteId))).getSingleOrNull();
+    if (cliente == null) throw ArgumentError('El cliente no existe.');
     final promo = await (bd.select(
       bd.promociones,
     )..where((t) => t.id.equals(promocionId))).getSingleOrNull();
     if (promo == null) throw ArgumentError('La promoción no existe.');
     if (!promo.activa) throw ArgumentError('La promoción ya no está activa.');
-    await (bd.update(bd.clientas)..where((t) => t.id.equals(clientaId))).write(
-      ClientasCompanion(
+    await (bd.update(bd.clientes)..where((t) => t.id.equals(clienteId))).write(
+      ClientesCompanion(
         promocionId: Value(promocionId),
         fidelidadDesde: conservarVisitas
-            ? Value(clienta.fidelidadDesde)
+            ? Value(cliente.fidelidadDesde)
             : Value(ahoraReal),
       ),
     );
     if (conservarVisitas) {
-      await otorgarPremiosPendientes(bd, clientaId);
+      await otorgarPremiosPendientes(bd, clienteId);
     }
   });
 }
 
-// Quita la promoción de la clienta (las visitas no se tocan).
-Future<void> desuscribir(BaseDeDatos bd, int clientaId) async {
+// Quita la promoción del cliente (las visitas no se tocan).
+Future<void> desuscribir(BaseDeDatos bd, int clienteId) async {
   final filas =
-      await (bd.update(bd.clientas)..where((t) => t.id.equals(clientaId)))
-          .write(const ClientasCompanion(promocionId: Value(null)));
-  if (filas == 0) throw ArgumentError('La clienta no existe.');
+      await (bd.update(bd.clientes)..where((t) => t.id.equals(clienteId)))
+          .write(const ClientesCompanion(promocionId: Value(null)));
+  if (filas == 0) throw ArgumentError('El cliente no existe.');
 }
 
 // ---------------------------------------------------------------- Premios
 
 // Pendientes primero, luego por fecha ganada (la más reciente primero).
-Stream<List<Premio>> verPremios(BaseDeDatos bd, int clientaId) {
+Stream<List<Premio>> verPremios(BaseDeDatos bd, int clienteId) {
   final q = bd.select(bd.premios)
-    ..where((t) => t.clientaId.equals(clientaId))
+    ..where((t) => t.clienteId.equals(clienteId))
     ..orderBy([
       (t) => OrderingTerm(
         expression: t.reclamadoEl.isNull(),
@@ -247,16 +247,16 @@ Stream<List<Premio>> verPremios(BaseDeDatos bd, int clientaId) {
   return q.watch();
 }
 
-// Una clienta con premios por entregar.
-class PremiosDeClienta {
-  const PremiosDeClienta({
-    required this.clienta,
+// Un cliente con premios por entregar.
+class PremiosDeCliente {
+  const PremiosDeCliente({
+    required this.cliente,
     required this.pendientes,
     required this.descripcion,
     required this.ganadoDesde,
   });
 
-  final Clienta clienta;
+  final Cliente cliente;
   final int pendientes;
   // Descripciones distintas de sus premios, del más antiguo al más reciente,
   // separadas por " · ".
@@ -265,14 +265,14 @@ class PremiosDeClienta {
   final DateTime ganadoDesde;
 }
 
-// Clientas con premios pendientes (reclamadoEl nulo), las que llevan más
+// Clientes con premios pendientes (reclamadoEl nulo), los que llevan más
 // tiempo esperando primero.
-Stream<List<PremiosDeClienta>> verPremiosPendientes(BaseDeDatos bd) {
+Stream<List<PremiosDeCliente>> verPremiosPendientes(BaseDeDatos bd) {
   final q =
       bd.select(bd.premios).join([
           innerJoin(
-            bd.clientas,
-            bd.clientas.id.equalsExp(bd.premios.clientaId),
+            bd.clientes,
+            bd.clientes.id.equalsExp(bd.premios.clienteId),
           ),
           innerJoin(
             bd.promociones,
@@ -286,14 +286,14 @@ Stream<List<PremiosDeClienta>> verPremiosPendientes(BaseDeDatos bd) {
         ]);
   return q.watch().map((filas) {
     // Los grupos quedan en orden de su premio más antiguo (orden de inserción).
-    final porClienta = <int, List<TypedResult>>{};
+    final porCliente = <int, List<TypedResult>>{};
     for (final f in filas) {
-      porClienta.putIfAbsent(f.readTable(bd.clientas).id, () => []).add(f);
+      porCliente.putIfAbsent(f.readTable(bd.clientes).id, () => []).add(f);
     }
     return [
-      for (final grupo in porClienta.values)
-        PremiosDeClienta(
-          clienta: grupo.first.readTable(bd.clientas),
+      for (final grupo in porCliente.values)
+        PremiosDeCliente(
+          cliente: grupo.first.readTable(bd.clientes),
           pendientes: grupo.length,
           descripcion: {
             for (final f in grupo)
@@ -315,12 +315,12 @@ Expression<bool> _citaLibre(BaseDeDatos bd) {
   return bd.citas.id.isNotInQuery(reclamo) & bd.citas.id.isNotInQuery(ganada);
 }
 
-// Citas completadas de la clienta donde se puede reclamar un premio.
-Future<List<Cita>> citasParaReclamar(BaseDeDatos bd, int clientaId) {
+// Citas completadas del cliente donde se puede reclamar un premio.
+Future<List<Cita>> citasParaReclamar(BaseDeDatos bd, int clienteId) {
   final q = bd.select(bd.citas)
     ..where(
       (t) =>
-          t.clientaId.equals(clientaId) &
+          t.clienteId.equals(clienteId) &
           t.estado.equalsValue(EstadoCita.completada) &
           _citaLibre(bd),
     )
@@ -328,7 +328,7 @@ Future<List<Cita>> citasParaReclamar(BaseDeDatos bd, int clientaId) {
   return q.get();
 }
 
-// Reclama un premio pendiente en una cita completada de la misma clienta.
+// Reclama un premio pendiente en una cita completada de la mismo cliente.
 Future<void> reclamarPremio(BaseDeDatos bd, int premioId, int citaId) {
   return bd.transaction(() async {
     final premio = await (bd.select(
@@ -342,13 +342,13 @@ Future<void> reclamarPremio(BaseDeDatos bd, int premioId, int citaId) {
       bd.citas,
     )..where((t) => t.id.equals(citaId))).getSingleOrNull();
     if (cita == null) throw ArgumentError('La cita no existe.');
-    if (cita.clientaId != premio.clientaId) {
-      throw ArgumentError('La cita es de otra clienta.');
+    if (cita.clienteId != premio.clienteId) {
+      throw ArgumentError('La cita es de otro cliente.');
     }
     if (cita.estado != EstadoCita.completada) {
       throw ArgumentError('La cita debe estar completada.');
     }
-    final validas = await citasParaReclamar(bd, premio.clientaId);
+    final validas = await citasParaReclamar(bd, premio.clienteId);
     if (!validas.any((c) => c.id == citaId)) {
       throw ArgumentError('Esa cita no se puede usar para reclamar.');
     }

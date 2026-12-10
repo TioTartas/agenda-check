@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nails_check/logica/disponibilidad.dart';
+import 'package:agenda_check/logica/disponibilidad.dart';
 
 void main() {
   pruebasHuecos();

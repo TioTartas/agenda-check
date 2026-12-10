@@ -3,11 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/pantallas/clientas_pagina.dart';
-import 'package:nails_check/pantallas/servicios_pagina.dart';
-import 'package:nails_check/widgets/barra_lateral.dart';
-import 'package:nails_check/widgets/observador_rutas.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/pantallas/clientes_pagina.dart';
+import 'package:agenda_check/pantallas/servicios_pagina.dart';
+import 'package:agenda_check/widgets/barra_lateral.dart';
+import 'package:agenda_check/widgets/observador_rutas.dart';
 
 Future<BaseDeDatos> _crearBd(WidgetTester tester) async =>
     (await tester.runAsync(() async => BaseDeDatos(NativeDatabase.memory())))!;
@@ -25,7 +25,7 @@ Future<void> _cerrar(WidgetTester tester, BaseDeDatos bd) async {
   await tester.runAsync(() => bd.close());
 }
 
-// Home simple que no tiene barra; abre ClientasPagina con un botón.
+// Home simple que no tiene barra; abre ClientesPagina con un botón.
 class _Home extends StatelessWidget {
   const _Home({required this.bd});
   final BaseDeDatos bd;
@@ -36,7 +36,7 @@ class _Home extends StatelessWidget {
       child: TextButton(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => ClientasPagina(bd: bd)),
+          MaterialPageRoute(builder: (_) => ClientesPagina(bd: bd)),
         ),
         child: const Text('Abrir'),
       ),
@@ -47,7 +47,7 @@ class _Home extends StatelessWidget {
 Finder _enBarra(Finder f) =>
     find.descendant(of: find.byType(BarraLateral), matching: f);
 
-Future<BaseDeDatos> _abrirClientas(WidgetTester tester, Size tam) async {
+Future<BaseDeDatos> _abrirClientes(WidgetTester tester, Size tam) async {
   tester.view.physicalSize = tam;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -66,7 +66,7 @@ void main() {
   testWidgets('A 1152x720 se ve la barra con sus destinos y sin flecha', (
     tester,
   ) async {
-    final bd = await _abrirClientas(tester, const Size(1152, 720));
+    final bd = await _abrirClientes(tester, const Size(1152, 720));
     expect(find.byType(BarraLateral), findsOneWidget);
     for (final s in Seccion.values) {
       expect(_enBarra(find.text(s.etiqueta)), findsOneWidget);
@@ -75,7 +75,7 @@ void main() {
     expect(find.byType(BackButton), findsNothing);
     expect(tester.takeException(), isNull);
 
-    // 'Clientas' es el destino marcado.
+    // 'Clientes' es el destino marcado.
     final marcado = tester.widgetList<Semantics>(
       find.descendant(
         of: find.byType(BarraLateral),
@@ -85,12 +85,12 @@ void main() {
       ),
     );
     expect(marcado.length, 1);
-    expect(marcado.single.properties.label, 'Clientas');
+    expect(marcado.single.properties.label, 'Clientes');
     await _cerrar(tester, bd);
   });
 
   testWidgets('A 1152x600 no hay overflow', (tester) async {
-    final bd = await _abrirClientas(tester, const Size(1152, 600));
+    final bd = await _abrirClientes(tester, const Size(1152, 600));
     expect(find.byType(BarraLateral), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _cerrar(tester, bd);
@@ -99,18 +99,18 @@ void main() {
   testWidgets('Tocar otra sección reemplaza la página sin apilar', (
     tester,
   ) async {
-    final bd = await _abrirClientas(tester, const Size(1152, 720));
+    final bd = await _abrirClientes(tester, const Size(1152, 720));
     // Tocar la sección actual no hace nada.
-    await tester.tap(_enBarra(find.text('Clientas')));
+    await tester.tap(_enBarra(find.text('Clientes')));
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byType(ClientasPagina), findsOneWidget);
+    expect(find.byType(ClientesPagina), findsOneWidget);
 
     await tester.tap(_enBarra(find.text('Servicios')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await _datos(tester);
     expect(find.byType(ServiciosPagina), findsOneWidget);
-    expect(find.byType(ClientasPagina), findsNothing);
+    expect(find.byType(ClientesPagina), findsNothing);
 
     // Un solo atrás regresa al home.
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
@@ -122,19 +122,19 @@ void main() {
   });
 
   testWidgets('Tocar Inicio regresa al home', (tester) async {
-    final bd = await _abrirClientas(tester, const Size(1152, 720));
+    final bd = await _abrirClientes(tester, const Size(1152, 720));
     await tester.tap(_enBarra(find.text('Inicio')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Abrir'), findsOneWidget);
-    expect(find.byType(ClientasPagina), findsNothing);
+    expect(find.byType(ClientesPagina), findsNothing);
     await _cerrar(tester, bd);
   });
 
   testWidgets('A 800x600 no hay barra y sí hay flecha de atrás', (
     tester,
   ) async {
-    final bd = await _abrirClientas(tester, const Size(800, 600));
+    final bd = await _abrirClientes(tester, const Size(800, 600));
     expect(find.byType(BarraLateral), findsNothing);
     expect(find.byType(BackButton), findsOneWidget);
     await _cerrar(tester, bd);

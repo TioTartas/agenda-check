@@ -2,9 +2,9 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/datos/citas_repo.dart';
-import 'package:nails_check/pantallas/cita_formulario_pagina.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/citas_repo.dart';
+import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
@@ -34,14 +34,14 @@ Future<BaseDeDatos> _crearBd(WidgetTester tester, DateTime manana) async {
         );
     // Una cita mañana a las 12:00 para que esa hora no esté libre.
     final c = await bd
-        .into(bd.clientas)
-        .insert(ClientasCompanion.insert(nombre: 'Ana'));
+        .into(bd.clientes)
+        .insert(ClientesCompanion.insert(nombre: 'Ana'));
     final inicio = DateTime(manana.year, manana.month, manana.day, 12);
     await bd
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
-            clientaId: c,
+            clienteId: c,
             servicioId: 1,
             inicio: inicio,
             fin: inicio.add(const Duration(hours: 1)),
@@ -53,7 +53,7 @@ Future<BaseDeDatos> _crearBd(WidgetTester tester, DateTime manana) async {
 
 Widget _app(Widget hijo) => MaterialApp(home: hijo);
 
-Future<void> _elegirClienta(WidgetTester tester) async {
+Future<void> _elegirCliente(WidgetTester tester) async {
   await tester.tap(find.text('Ana'));
   await tester.pump(const Duration(seconds: 1));
   await _esperar(tester);
@@ -64,9 +64,9 @@ Future<void> _elegirServicio(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
-// Con día ya puesto: clienta -> servicio -> (día) -> paso 4.
+// Con día ya puesto: cliente -> servicio -> (día) -> paso 4.
 Future<void> _hastaHora(WidgetTester tester) async {
-  await _elegirClienta(tester);
+  await _elegirCliente(tester);
   await _elegirServicio(tester);
   await tester.tap(find.text('Siguiente'));
   await tester.pump(const Duration(seconds: 1));
@@ -83,7 +83,7 @@ void main() {
   final n = DateTime.now();
   final manana = DateTime(n.year, n.month, n.day + 1);
 
-  testWidgets('el flujo avanza sola de clienta a servicio y a día', (
+  testWidgets('el flujo avanza solo de cliente a servicio y a día', (
     tester,
   ) async {
     final bd = await _crearBd(tester, manana);
@@ -91,14 +91,14 @@ void main() {
       _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
     );
     await _esperar(tester);
-    expect(find.text('Paso 1 de 4 · Clienta'), findsOneWidget);
+    expect(find.text('Paso 1 de 4 · Cliente'), findsOneWidget);
     expect(find.text('Atrás'), findsNothing);
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,
     );
 
-    await _elegirClienta(tester);
+    await _elegirCliente(tester);
     expect(find.text('Paso 2 de 4 · Servicio'), findsOneWidget);
     expect(find.text('60 min · Sin precio'), findsOneWidget);
 
@@ -134,7 +134,7 @@ void main() {
       ),
     );
     await _esperar(tester);
-    await _elegirClienta(tester);
+    await _elegirCliente(tester);
     await _elegirServicio(tester);
     await _esperar(tester);
     await tester.tap(find.text('Siguiente'));
@@ -300,15 +300,15 @@ void main() {
     await _cerrar(tester, bd);
   });
 
-  testWidgets('clientaInicial empieza en el paso 2 con la clienta', (
+  testWidgets('clienteInicial empieza en el paso 2 con el cliente', (
     tester,
   ) async {
     final bd = await _crearBd(tester, manana);
     final ana = (await tester.runAsync(
-      () => bd.select(bd.clientas).getSingle(),
+      () => bd.select(bd.clientes).getSingle(),
     ))!;
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, clientaInicial: ana)),
+      _app(CitaFormularioPagina(bd: bd, clienteInicial: ana)),
     );
     await _esperar(tester);
 

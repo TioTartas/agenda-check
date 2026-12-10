@@ -98,7 +98,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
       final texto = respaldoATexto(
         await exportarRespaldo(widget.bd, versionApp: version, ahora: ahora),
       );
-      final nombre = 'nailsCheck_respaldo_${_marcaArchivo(ahora)}.json';
+      final nombre = 'AgendaCheck_respaldo_${_marcaArchivo(ahora)}.json';
       final bytes = utf8.encode(texto);
       var hecho = false;
       if (ajustes.destino == DestinoRespaldo.local) {
@@ -116,7 +116,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
         final resultado = await SharePlus.instance.share(
           ShareParams(
             files: [XFile(ruta, mimeType: 'application/json')],
-            subject: 'Respaldo nailsCheck',
+            subject: 'Respaldo Agenda Check',
           ),
         );
         hecho = resultado.status != ShareResultStatus.dismissed;
@@ -137,7 +137,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
     final ok = await Notificaciones.pedirPermiso();
     if (!ok) {
       _mensaje(
-        'Activa las notificaciones de nailsCheck en los ajustes de la tablet para recibir el recordatorio.',
+        'Activa las notificaciones de Agenda Check en los ajustes de la tablet para recibir el recordatorio.',
       );
     }
   }
@@ -247,7 +247,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
     final cuando = c == null
         ? 'Respaldo'
         : 'Respaldo del ${fechaCorta(c)} ${hora(c)}';
-    return '$cuando · versión ${r.versionApp} · ${r.clientas} clientas, '
+    return '$cuando · versión ${r.versionApp} · ${r.clientes} clientes, '
         '${r.citas} citas, ${r.servicios} servicios, ${r.promociones} promociones, '
         '${r.premios} premios, ${r.bloqueos} bloqueos';
   }
@@ -290,7 +290,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Se crearán clientas, servicios, promociones, citas y premios '
+                'Se crearán clientes, servicios, promociones, citas y premios '
                 'de ejemplo para probar la app.',
               ),
               const SizedBox(height: 12),
@@ -544,9 +544,9 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
         ),
         const SizedBox(height: 8),
         Text(
-          'Elimina clientas, citas, servicios, jornada, bloqueos, promociones '
+          'Elimina clientes, citas, servicios, jornada, bloqueos, promociones '
           'y premios de esta tablet. También regresa el nombre del negocio a '
-          '"nailsCheck" y los colores a los originales. No se puede deshacer.',
+          '"Agenda Check" y los colores a los originales. No se puede deshacer.',
           style: TextStyle(color: tema.colorScheme.error),
         ),
         const SizedBox(height: 12),
@@ -673,11 +673,11 @@ class _DialogoBorrarState extends State<_DialogoBorrar> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Se borrarán ${r.clientas} clientas, ${r.citas} citas, '
+            'Se borrarán ${r.clientes} clientes, ${r.citas} citas, '
             '${r.servicios} servicios, ${r.promociones} promociones, '
             '${r.premios} premios y ${r.bloqueos} bloqueos, además de tu '
             'jornada laboral. También el nombre del negocio volverá a '
-            '"nailsCheck" y los colores a los originales.',
+            '"Agenda Check" y los colores a los originales.',
           ),
           const SizedBox(height: 12),
           const Text('Antes se guardará una copia automática en la tablet.'),

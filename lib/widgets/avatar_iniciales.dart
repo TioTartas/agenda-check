@@ -7,7 +7,7 @@ import '../logica/texto.dart';
 /// Fondo por defecto: primaryContainer; texto: onPrimaryContainer. No lleva
 /// Hero; si hace falta, envuélvelo: `Hero(tag: ..., child: AvatarIniciales(...))`.
 ///
-/// Ejemplo: `AvatarIniciales(nombre: clienta.nombre, tamano: 48)`
+/// Ejemplo: `AvatarIniciales(nombre: cliente.nombre, tamano: 48)`
 class AvatarIniciales extends StatelessWidget {
   const AvatarIniciales({
     super.key,

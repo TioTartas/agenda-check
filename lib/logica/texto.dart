@@ -12,8 +12,8 @@ String normalizar(String texto) {
   return b.toString();
 }
 
-// Indica si una clienta coincide con la búsqueda (por nombre o teléfono).
-bool coincideClienta({
+// Indica si un cliente coincide con la búsqueda (por nombre o teléfono).
+bool coincideCliente({
   required String nombre,
   String? telefono,
   required String busqueda,

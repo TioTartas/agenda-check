@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nails_check/datos/ajustes_respaldo.dart';
-import 'package:nails_check/logica/recordatorio.dart';
+import 'package:agenda_check/datos/ajustes_respaldo.dart';
+import 'package:agenda_check/logica/recordatorio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

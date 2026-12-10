@@ -36,7 +36,7 @@ const _servicioCorto = 4;
 
 // (nombre, teléfono, cumpleaños mes/día o null, notas, promoción: índice en la
 // lista de promociones o null = ninguna)
-const _clientas = <(String, String, (int, int)?, String?, int?)>[
+const _clientes = <(String, String, (int, int)?, String?, int?)>[
   ('Valeria Hernández', '5512345678', (3, 14), 'Prefiere tonos nude.', 0),
   ('Ximena García', '3312345670', (7, 22), 'Alérgica al acrílico líquido.', 1),
   ('Fernanda López', '8112345671', null, null, 1),
@@ -155,14 +155,14 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
     );
     idsPromo.addAll([idPromo10, idPromo5, idPromo8, idPromo15]);
 
-    final idsClienta = <int>[];
-    for (final c in _clientas) {
+    final idsCliente = <int>[];
+    for (final c in _clientes) {
       final promo = c.$5 == null ? null : idsPromo[c.$5!];
-      idsClienta.add(
+      idsCliente.add(
         await bd
-            .into(bd.clientas)
+            .into(bd.clientes)
             .insert(
-              ClientasCompanion.insert(
+              ClientesCompanion.insert(
                 nombre: c.$1,
                 telefono: Value(c.$2),
                 cumpleanos: Value(
@@ -249,8 +249,8 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       }
     }
 
-    // ---- Clienta de cada cita pasada. Las completadas siguen cupos para que
-    // haya premio pendiente (0), premio reclamado (1) y clientas a medio camino.
+    // ---- Cliente de cada cita pasada. Las completadas siguen cupos para que
+    // haya premio pendiente (0), premio reclamado (1) y clientes a medio camino.
     final secuencia = <int>[
       for (var i = 0; i < 12; i++) 0, // premio pendiente (10 visitas)
       for (var i = 0; i < 7; i++) 1, // premio reclamado (5 visitas)
@@ -270,20 +270,20 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
         for (var i = 0; i < 2 + azar.nextInt(3); i++) c,
     ]..shuffle(azar);
     var siguiente = 0;
-    // Las que sobran van a clientas sin promoción.
-    int clientaCompletada() => siguiente < secuencia.length
+    // Los que sobran van a clientes sin promoción.
+    int clienteCompletada() => siguiente < secuencia.length
         ? secuencia[siguiente++]
         : 20 + azar.nextInt(4);
 
     for (var i = 0; i < pasados.length; i++) {
       final h = pasados[i];
-      final clienta = estados[i] == EstadoCita.completada
-          ? clientaCompletada()
-          : azar.nextInt(_clientas.length);
+      final cliente = estados[i] == EstadoCita.completada
+          ? clienteCompletada()
+          : azar.nextInt(_clientes.length);
       await _insertarCita(
         bd,
         h,
-        idsClienta[clienta],
+        idsCliente[cliente],
         idsServicio[h.servicio],
         estados[i],
         notas: azar.nextInt(8) == 0 ? 'Quiere cambiar el diseño.' : null,
@@ -293,7 +293,7 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       await _insertarCita(
         bd,
         h,
-        idsClienta[azar.nextInt(_clientas.length)],
+        idsCliente[azar.nextInt(_clientes.length)],
         idsServicio[h.servicio],
         EstadoCita.programada,
       );
@@ -316,12 +316,12 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
     }
 
     // ---- Premios con las reglas reales de la app.
-    for (var i = 0; i < idsClienta.length; i++) {
-      final premios = await otorgarPremiosPendientes(bd, idsClienta[i]);
+    for (var i = 0; i < idsCliente.length; i++) {
+      final premios = await otorgarPremiosPendientes(bd, idsCliente[i]);
       if ((i == 1 || i == 13) && premios.isNotEmpty) {
         // Reclama el primero en la última cita completada (posterior a la que
         // lo ganó); esa cita deja de contar como visita.
-        final libres = await citasParaReclamar(bd, idsClienta[i]);
+        final libres = await citasParaReclamar(bd, idsCliente[i]);
         final posteriores = [
           for (final c in libres)
             if (c.inicio.isAfter(premios.first.ganadoEl)) c,
@@ -337,7 +337,7 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
 Future<int> _insertarCita(
   BaseDeDatos bd,
   _Hueco h,
-  int clientaId,
+  int clienteId,
   int servicioId,
   EstadoCita estado, {
   String? notas,
@@ -347,7 +347,7 @@ Future<int> _insertarCita(
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clientaId: clientaId,
+          clienteId: clienteId,
           servicioId: servicioId,
           inicio: DateTime(h.dia.year, h.dia.month, h.dia.day, 0, h.inicioMin),
           fin: DateTime(

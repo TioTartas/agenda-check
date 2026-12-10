@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nails_check/datos/ajustes_repo.dart';
-import 'package:nails_check/datos/base_de_datos.dart';
-import 'package:nails_check/main.dart';
+import 'package:agenda_check/datos/ajustes_repo.dart';
+import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
@@ -31,9 +31,9 @@ void main() {
         () async => BaseDeDatos(NativeDatabase.memory()),
       ))!;
 
-      await tester.pumpWidget(NailsCheckApp(bd: bd));
+      await tester.pumpWidget(AgendaCheckApp(bd: bd));
       await _esperar(tester);
-      expect(find.textContaining('nailsCheck'), findsWidgets);
+      expect(find.textContaining('Agenda Check'), findsWidgets);
 
       await tester.tap(find.byIcon(Icons.settings));
       await tester.pump(const Duration(seconds: 1));
@@ -64,7 +64,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(bd: bd));
     await _esperar(tester);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pump(const Duration(seconds: 1));
@@ -96,7 +96,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(bd: bd));
     await _esperar(tester);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pump(const Duration(seconds: 1));
@@ -132,7 +132,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(bd: bd));
     await _esperar(tester);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pump(const Duration(seconds: 1));
@@ -167,14 +167,14 @@ void main() {
       return b;
     }))!;
 
-    await tester.pumpWidget(NailsCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(bd: bd));
     await _esperar(tester);
     await tester.pump(const Duration(seconds: 1));
 
     for (final icono in [
       Icons.event_note,
       Icons.loyalty,
-      Icons.spa,
+      Icons.design_services,
       Icons.people,
       Icons.event_available,
       Icons.schedule,

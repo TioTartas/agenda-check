@@ -79,7 +79,7 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
               return EstadoVacio(
                 icono: Icons.loyalty,
                 titulo: 'Todavía no hay promociones',
-                texto: 'Crea una promoción para premiar a tus clientas frecuentes.',
+                texto: 'Crea una promoción para premiar a tus clientes frecuentes.',
                 accion: 'Crear la primera',
                 onAccion: _abrirFormulario,
               );
@@ -202,7 +202,7 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
       builder: (context) => AlertDialog(
         title: const Text('¿Quitar la promoción?'),
         content: const Text(
-          'Ya no se ofrecerá a nuevas clientas. Las clientas que ya la tienen la conservan.',
+          'Ya no se ofrecerá a nuevos clientes. Los clientes que ya la tienen la conservan.',
         ),
         actions: [
           TextButton(
@@ -258,7 +258,7 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Si cambias este número, aplica a todas las clientas con esta promoción.',
+                'Si cambias este número, aplica a todos los clientes con esta promoción.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),

@@ -69,7 +69,7 @@ class CitaDetallePagina extends StatelessWidget {
     final completada = estado == EstadoCita.completada;
     var pendientes = 0;
     if (completada) {
-      final resumen = await verFidelidad(bd, d.clienta.id).first;
+      final resumen = await verFidelidad(bd, d.cliente.id).first;
       pendientes = resumen.premiosPendientes;
       if (!context.mounted) return;
     }
@@ -81,14 +81,14 @@ class CitaDetallePagina extends StatelessWidget {
           title: Text(
             completada
                 ? '¿Marcar la cita como completada?'
-                : '¿Marcar que la clienta no asistió?',
+                : '¿Marcar que el cliente no asistió?',
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${d.clienta.nombre} · ${d.servicio.nombre} · ${hora(d.cita.inicio)}',
+                '${d.cliente.nombre} · ${d.servicio.nombre} · ${hora(d.cita.inicio)}',
               ),
               if (pendientes > 0)
                 CheckboxListTile(
@@ -126,7 +126,7 @@ class CitaDetallePagina extends StatelessWidget {
         // Se reclama el pendiente más antiguo (el último de la lista).
         final pend = (await verPremios(
           bd,
-          d.clienta.id,
+          d.cliente.id,
         ).first).where((p) => p.reclamadoEl == null).toList();
         if (pend.isNotEmpty) {
           final promos = await verPromociones(bd, soloActivas: false).first;
@@ -152,7 +152,7 @@ class CitaDetallePagina extends StatelessWidget {
         if (!context.mounted) return;
         await mostrarCelebracion(
           context,
-          titulo: '¡${d.clienta.nombre} ganó un premio!',
+          titulo: '¡${d.cliente.nombre} ganó un premio!',
           detalle: promo == null
               ? 'Queda guardado como premio pendiente.'
               : '${descripcionPremio(promo)}\nQueda guardado como premio pendiente.',
@@ -169,11 +169,11 @@ class CitaDetallePagina extends StatelessWidget {
             children: [
               const Center(child: PalomitaAnimada(tamano: 56)),
               const SizedBox(height: 12),
-              Text('${d.clienta.nombre} · ${d.servicio.nombre}'),
+              Text('${d.cliente.nombre} · ${d.servicio.nombre}'),
               const SizedBox(height: 16),
               _ResumenFidelidadCita(
                 bd: bd,
-                clientaId: d.clienta.id,
+                clienteId: d.cliente.id,
                 premioUsado: usado,
               ),
             ],
@@ -209,7 +209,7 @@ class CitaDetallePagina extends StatelessWidget {
           tag: 'cita-${c.id}',
           child: Material(
             type: MaterialType.transparency,
-            child: AvatarIniciales(nombre: d.clienta.nombre, tamano: 60),
+            child: AvatarIniciales(nombre: d.cliente.nombre, tamano: 60),
           ),
         ),
         const SizedBox(width: 16),
@@ -217,7 +217,7 @@ class CitaDetallePagina extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(d.clienta.nombre, style: tema.textTheme.titleLarge),
+              Text(d.cliente.nombre, style: tema.textTheme.titleLarge),
               Text(
                 '${hora(c.inicio)} – ${hora(c.fin)} · ${d.servicio.nombre}',
                 style: tema.textTheme.bodyMedium?.copyWith(
@@ -259,13 +259,13 @@ class CitaDetallePagina extends StatelessWidget {
                   const SizedBox(height: 8),
                   _fila(
                     Icons.person,
-                    'Clienta',
-                    d.clienta.telefono == null
-                        ? d.clienta.nombre
-                        : '${d.clienta.nombre} · ${d.clienta.telefono}',
+                    'Cliente',
+                    d.cliente.telefono == null
+                        ? d.cliente.nombre
+                        : '${d.cliente.nombre} · ${d.cliente.telefono}',
                   ),
                   _fila(
-                    Icons.spa,
+                    Icons.design_services,
                     'Servicio',
                     precio == null
                         ? d.servicio.nombre
@@ -353,12 +353,12 @@ class CitaDetallePagina extends StatelessWidget {
 class _ResumenFidelidadCita extends StatelessWidget {
   const _ResumenFidelidadCita({
     required this.bd,
-    required this.clientaId,
+    required this.clienteId,
     this.premioUsado,
   });
 
   final BaseDeDatos bd;
-  final int clientaId;
+  final int clienteId;
   final Promocion? premioUsado;
 
   @override
@@ -373,7 +373,7 @@ class _ResumenFidelidadCita extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         FutureBuilder<ResumenFidelidad>(
-          future: verFidelidad(bd, clientaId).first,
+          future: verFidelidad(bd, clienteId).first,
           builder: (context, snapshot) {
             final r = snapshot.data;
             if (r == null) return const Text('...');

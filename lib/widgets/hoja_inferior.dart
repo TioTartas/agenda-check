@@ -12,8 +12,8 @@ import 'package:material_ui/material_ui.dart';
 /// Ejemplo:
 ///   final ok = await abrirHoja(
 ///     context,
-///     titulo: 'Nueva clienta',
-///     contenido: (ctx) => FormularioClienta(alGuardar: () => Navigator.pop(ctx, true)),
+///     titulo: 'Nuevo cliente',
+///     contenido: (ctx) => FormularioCliente(alGuardar: () => Navigator.pop(ctx, true)),
 ///   );
 ///   if (ok == true && context.mounted) mostrarMensaje(context, 'Guardada.');
 Future<T?> abrirHoja<T>(

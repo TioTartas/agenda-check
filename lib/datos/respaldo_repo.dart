@@ -4,7 +4,9 @@ import 'package:drift/drift.dart';
 
 import 'base_de_datos.dart';
 
-const _appId = 'nailsCheck';
+const _appId = 'AgendaCheck';
+// Respaldos anteriores al cambio de nombre.
+const _appIdAnterior = 'nailsCheck';
 const _formatoActual = 1;
 
 // Fechas como texto ISO 8601 (no milisegundos); los enums ya salen por nombre.
@@ -17,7 +19,7 @@ class ResumenRespaldo {
   final DateTime? creadoEl;
   final String versionApp;
   final int versionBaseDeDatos;
-  final int clientas;
+  final int clientes;
   final int citas;
   final int servicios;
   final int promociones;
@@ -28,7 +30,7 @@ class ResumenRespaldo {
     required this.creadoEl,
     required this.versionApp,
     required this.versionBaseDeDatos,
-    required this.clientas,
+    required this.clientes,
     required this.citas,
     required this.servicios,
     required this.promociones,
@@ -58,7 +60,7 @@ Future<Map<String, dynamic>> exportarRespaldo(
       'horariosBase': filas(await bd.select(bd.horariosBase).get()),
       'bloqueos': filas(await bd.select(bd.bloqueos).get()),
       'promociones': filas(await bd.select(bd.promociones).get()),
-      'clientas': filas(await bd.select(bd.clientas).get()),
+      'clientes': filas(await bd.select(bd.clientes).get()),
       'citas': filas(await bd.select(bd.citas).get()),
       'premios': filas(await bd.select(bd.premios).get()),
       'ajustes': filas(await bd.select(bd.ajustes).get()),
@@ -71,7 +73,7 @@ String respaldoATexto(Map<String, dynamic> respaldo) =>
     const JsonEncoder.withIndent(' ').convert(respaldo);
 
 ArgumentError _noEsRespaldo() =>
-    ArgumentError('El archivo no es un respaldo de nailsCheck.');
+    ArgumentError('El archivo no es un respaldo de Agenda Check.');
 
 // Valida el texto y devuelve su resumen. [versionBaseDeDatosActual] es el
 // schemaVersion de la app que importa.
@@ -79,6 +81,33 @@ ResumenRespaldo leerResumen(
   String texto, {
   required int versionBaseDeDatosActual,
 }) => _leer(texto, versionBaseDeDatosActual).$1;
+
+// Compatibilidad: los respaldos anteriores a la versión 7 usan la clave
+// 'clientas' y el campo 'clientaId'; se pasan a 'clientes' y 'clienteId'.
+Map<String, dynamic> _normalizarTablas(Map<String, dynamic> original) {
+  final tablas = Map<String, dynamic>.of(original);
+  if (tablas['clientes'] == null && tablas['clientas'] != null) {
+    tablas['clientes'] = tablas['clientas'];
+  }
+  tablas.remove('clientas');
+  for (final nombre in const ['citas', 'premios']) {
+    final t = tablas[nombre];
+    if (t is! List) continue;
+    tablas[nombre] = [
+      for (final f in t)
+        if (f is Map<String, dynamic> &&
+            f.containsKey('clientaId') &&
+            !f.containsKey('clienteId'))
+          {
+            for (final e in f.entries)
+              (e.key == 'clientaId' ? 'clienteId' : e.key): e.value,
+          }
+        else
+          f,
+    ];
+  }
+  return tablas;
+}
 
 (ResumenRespaldo, Map<String, dynamic>) _leer(String texto, int versionActual) {
   final Object? json;
@@ -88,7 +117,7 @@ ResumenRespaldo leerResumen(
     throw _noEsRespaldo();
   }
   if (json is! Map<String, dynamic> ||
-      json['app'] != _appId ||
+      (json['app'] != _appId && json['app'] != _appIdAnterior) ||
       json['tablas'] is! Map<String, dynamic>) {
     throw _noEsRespaldo();
   }
@@ -101,7 +130,7 @@ ResumenRespaldo leerResumen(
       'Actualiza la app antes de importarlo.',
     );
   }
-  final tablas = json['tablas'] as Map<String, dynamic>;
+  final tablas = _normalizarTablas(json['tablas'] as Map<String, dynamic>);
   int cuenta(String n) {
     final t = tablas[n];
     if (t == null) return 0;
@@ -113,7 +142,7 @@ ResumenRespaldo leerResumen(
     creadoEl: DateTime.tryParse('${json['creadoEl']}'),
     versionApp: '${json['versionApp'] ?? ''}',
     versionBaseDeDatos: versionBd,
-    clientas: cuenta('clientas'),
+    clientes: cuenta('clientes'),
     citas: cuenta('citas'),
     servicios: cuenta('servicios'),
     promociones: cuenta('promociones'),
@@ -127,7 +156,7 @@ ResumenRespaldo leerResumen(
 Future<void> _borrarTablas(BaseDeDatos bd) async {
   await bd.delete(bd.premios).go();
   await bd.delete(bd.citas).go();
-  await bd.delete(bd.clientas).go();
+  await bd.delete(bd.clientes).go();
   await bd.delete(bd.promociones).go();
   await bd.delete(bd.bloqueos).go();
   await bd.delete(bd.horariosBase).go();
@@ -179,7 +208,7 @@ Future<void> importarRespaldo(BaseDeDatos bd, String texto) async {
       await insertar(bd.horariosBase, 'horariosBase', HorarioDia.fromJson);
       await insertar(bd.bloqueos, 'bloqueos', Bloqueo.fromJson);
       await insertar(bd.promociones, 'promociones', Promocion.fromJson);
-      await insertar(bd.clientas, 'clientas', Clienta.fromJson);
+      await insertar(bd.clientes, 'clientes', Cliente.fromJson);
       await insertar(bd.citas, 'citas', Cita.fromJson);
       await insertar(bd.premios, 'premios', Premio.fromJson);
       // Respaldos viejos no traen ajustes: se conservan los actuales.

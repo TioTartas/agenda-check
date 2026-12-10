@@ -12,19 +12,19 @@ import '../widgets/fila_animada.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
-import 'clienta_detalle_pagina.dart';
+import 'cliente_detalle_pagina.dart';
 
-// Lista de clientas ordenada por nombre, con buscador.
-class ClientasPagina extends StatefulWidget {
-  const ClientasPagina({super.key, required this.bd});
+// Lista de clientes ordenada por nombre, con buscador.
+class ClientesPagina extends StatefulWidget {
+  const ClientesPagina({super.key, required this.bd});
 
   final BaseDeDatos bd;
 
   @override
-  State<ClientasPagina> createState() => _ClientasPaginaState();
+  State<ClientesPagina> createState() => _ClientesPaginaState();
 }
 
-class _ClientasPaginaState extends State<ClientasPagina> {
+class _ClientesPaginaState extends State<ClientesPagina> {
   final _controlador = TextEditingController();
   String _busqueda = '';
   final _vistos = IdsVistos();
@@ -38,25 +38,25 @@ class _ClientasPaginaState extends State<ClientasPagina> {
 
   void _nueva() => Navigator.push(
     context,
-    MaterialPageRoute(builder: (_) => ClientaDetallePagina(bd: widget.bd)),
+    MaterialPageRoute(builder: (_) => ClienteDetallePagina(bd: widget.bd)),
   );
 
   @override
   Widget build(BuildContext context) {
     final bd = widget.bd;
-    final consulta = bd.select(bd.clientas)
+    final consulta = bd.select(bd.clientes)
       ..orderBy([(t) => OrderingTerm(expression: t.nombre)]);
 
     return ConBarraLateral(
       bd: widget.bd,
-      seccion: Seccion.clientas,
+      seccion: Seccion.clientes,
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: !usaBarraLateral(context),
           title: const Row(
             children: [
               Hero(
-                tag: 'seccion-clientas',
+                tag: 'seccion-clientes',
                 child: IconoRedondeado(
                   icono: Icons.people,
                   tamano: 36,
@@ -64,34 +64,34 @@ class _ClientasPaginaState extends State<ClientasPagina> {
                 ),
               ),
               SizedBox(width: 12),
-              Text('Clientas'),
+              Text('Clientes'),
             ],
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: _nueva,
           icon: const Icon(Icons.add),
-          label: const Text('Nueva clienta'),
+          label: const Text('Nuevo cliente'),
         ),
-        body: StreamBuilder<List<Clienta>>(
+        body: StreamBuilder<List<Cliente>>(
           stream: consulta.watch(),
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
-            final clientas = snapshot.data ?? [];
+            final clientes = snapshot.data ?? [];
             // Idempotente: lo ya marcado como nuevo se conserva entre builds.
-            _animar.addAll(_vistos.registrar(clientas.map((c) => c.id)));
-            if (clientas.isEmpty) {
+            _animar.addAll(_vistos.registrar(clientes.map((c) => c.id)));
+            if (clientes.isEmpty) {
               return EstadoVacio(
                 icono: Icons.people_outline,
-                titulo: 'Aún no tienes clientas',
-                texto: 'Registra a tus clientas para agendar sus citas y llevar su fidelidad.',
-                accion: 'Agregar la primera',
+                titulo: 'Aún no tienes clientes',
+                texto: 'Registra a tus clientes para agendar sus citas y llevar su fidelidad.',
+                accion: 'Agregar el primero',
                 onAccion: _nueva,
               );
             }
-            final filtradas = clientas
+            final filtrados = clientes
                 .where(
-                  (c) => coincideClienta(
+                  (c) => coincideCliente(
                     nombre: c.nombre,
                     telefono: c.telefono,
                     busqueda: _busqueda,
@@ -109,13 +109,13 @@ class _ClientasPaginaState extends State<ClientasPagina> {
                   ),
                 ),
                 Expanded(
-                  child: filtradas.isEmpty
+                  child: filtrados.isEmpty
                       ? EstadoVacio(
                           icono: Icons.search_off,
                           titulo:
-                              'No hay clientas que coincidan con "${_busqueda.trim()}".',
+                              'No hay clientes que coincidan con "${_busqueda.trim()}".',
                         )
-                      : _lista(filtradas),
+                      : _lista(filtrados),
                 ),
               ],
             );
@@ -125,10 +125,10 @@ class _ClientasPaginaState extends State<ClientasPagina> {
     );
   }
 
-  Widget _lista(List<Clienta> clientas) {
+  Widget _lista(List<Cliente> clientes) {
     final bd = widget.bd;
     return StreamBuilder<Map<int, ({int visitas, int? meta})>>(
-      stream: verVisitasPorClienta(bd),
+      stream: verVisitasPorCliente(bd),
       builder: (context, snapVisitas) {
         final cargandoVisitas = cargando(snapVisitas);
         final visitas =
@@ -136,10 +136,10 @@ class _ClientasPaginaState extends State<ClientasPagina> {
         final apagado = Theme.of(context).colorScheme.onSurfaceVariant;
         return ListView.separated(
           padding: rellenoLista(),
-          itemCount: clientas.length,
+          itemCount: clientes.length,
           separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
           itemBuilder: (context, i) {
-            final c = clientas[i];
+            final c = clientes[i];
             final n = visitas[c.id]?.visitas ?? 0;
             final meta = visitas[c.id]?.meta;
             return FilaAnimada(
@@ -170,7 +170,7 @@ class _ClientasPaginaState extends State<ClientasPagina> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ClientaDetallePagina(bd: bd, clienta: c),
+                    builder: (_) => ClienteDetallePagina(bd: bd, cliente: c),
                   ),
                 ),
               ),
