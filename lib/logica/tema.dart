@@ -274,21 +274,6 @@ ThemeData temaDe(AjustesNegocio a) {
       iconColor: e.onSurface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      // Selector tipo maqueta: opción elegida en píldora clara con texto en
-      // negrita, la otra transparente; sin bordes (la pista la pone quien lo usa).
-      style: SegmentedButton.styleFrom(
-        shape: forma,
-        side: BorderSide.none,
-        backgroundColor: Colors.transparent,
-        foregroundColor: e.onSurfaceVariant,
-        selectedBackgroundColor: a.oscuro
-            ? Color.lerp(Color(a.colorFondo), Colors.white, 0.16)
-            : Colors.white,
-        selectedForegroundColor: e.onSurface,
-        textStyle: texto.labelLarge?.copyWith(fontWeight: FontWeight.w800),
-      ),
-    ),
     popupMenuTheme: PopupMenuThemeData(
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

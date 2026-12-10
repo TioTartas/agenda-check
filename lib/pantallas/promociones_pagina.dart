@@ -11,6 +11,7 @@ import '../widgets/hoja_inferior.dart';
 import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
+import '../widgets/selector_capsula.dart';
 
 // Lista de promociones activas del catálogo.
 class PromocionesPagina extends StatefulWidget {
@@ -264,13 +265,13 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
           const SizedBox(height: 16),
           const Text('Premio'),
           const SizedBox(height: 8),
-          SegmentedButton<TipoPremio>(
-            segments: [
-              for (final t in TipoPremio.values)
-                ButtonSegment(value: t, label: Text(t.etiqueta)),
-            ],
-            selected: {_tipo},
-            onSelectionChanged: (s) => setState(() => _tipo = s.first),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SelectorCapsula<TipoPremio>(
+              opciones: [for (final t in TipoPremio.values) (t, t.etiqueta)],
+              valor: _tipo,
+              onChanged: (t) => setState(() => _tipo = t),
+            ),
           ),
           if (_tipo == TipoPremio.descuento) ...[
             const SizedBox(height: 16),

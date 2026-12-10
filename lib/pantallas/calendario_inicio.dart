@@ -68,6 +68,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
   late DateTime _ahora;
   late DateTime _fecha;
   Timer? _timer;
+  int _senalHoy = 0; // cambia al tocar "Hoy" (reposiciona el scroll)
   int _dir = 1; // sentido de la última navegación (para la animación)
 
   DateTime _reloj() => (widget.reloj ?? DateTime.now)();
@@ -269,6 +270,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
             cargando: carga,
             animarCheck: _animarCheck,
             ahora: _ahora,
+            senalHoy: _senalHoy,
             siguienteId: siguiente,
             onCita: _abrirCita,
             onHueco: _tocarHueco,
@@ -355,6 +357,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
               final hoy = _soloFecha(_ahora);
               _dir = hoy.isBefore(_fecha) ? -1 : 1;
               _fecha = hoy;
+              _senalHoy++;
             }),
             child: const Text('Hoy'),
           ),
@@ -424,6 +427,7 @@ class _VistaDia extends StatefulWidget {
     required this.cargando,
     required this.animarCheck,
     required this.ahora,
+    required this.senalHoy,
     required this.siguienteId,
     required this.onCita,
     required this.onHueco,
@@ -436,6 +440,7 @@ class _VistaDia extends StatefulWidget {
   final bool cargando;
   final Set<int> animarCheck;
   final DateTime ahora;
+  final int senalHoy;
   final int? siguienteId;
   final void Function(CitaDetalle) onCita;
   final void Function(DateTime) onHueco;
@@ -447,6 +452,45 @@ class _VistaDia extends StatefulWidget {
 class _VistaDiaState extends State<_VistaDia> {
   static const _alturaHora = 64.0;
   static const _anchoEje = 52.0;
+  static const _margenSuperior = 10.0;
+
+  final _scroll = ScrollController();
+  bool _posicionado = false;
+  // Offset al que debe quedar el scroll: la hora actual con 1 h de margen
+  // arriba si se muestra hoy; 0 en otro día. Se recalcula en cada build.
+  double _objetivo = 0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(_VistaDia old) {
+    super.didUpdateWidget(old);
+    // "Hoy" tocado estando ya en hoy: volver a la hora actual con animación.
+    if (old.senalHoy != widget.senalHoy) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        _scroll.animateTo(
+          _objetivo.clamp(0.0, _scroll.position.maxScrollExtent),
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      });
+    }
+  }
+
+  // Primer posicionamiento (sin animación) cuando ya llegaron los datos.
+  void _posicionar() {
+    if (_posicionado || widget.cargando) return;
+    _posicionado = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(_objetivo.clamp(0.0, _scroll.position.maxScrollExtent));
+    });
+  }
 
   // Toque en el área vacía: abre una cita nueva a esa hora (redondeada hacia
   // abajo a 15 min) si cae dentro de la jornada y no sobre un bloqueo.
@@ -498,6 +542,10 @@ class _VistaDiaState extends State<_VistaDia> {
     final alto = horas * _alturaHora;
     final ahora = widget.ahora;
     final esHoy = _soloFecha(ahora) == dia;
+    final desdeIni =
+        (ahora.hour * 60.0 + ahora.minute - 60 - ini) / 60 * _alturaHora;
+    _objetivo = esHoy && desdeIni > 0 ? _margenSuperior + desdeIni : 0;
+    _posicionar();
 
     return LayoutBuilder(
       builder: (context, c) {
@@ -662,8 +710,12 @@ class _VistaDiaState extends State<_VistaDia> {
               ),
             Expanded(
               child: SingleChildScrollView(
+                controller: _scroll,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.only(
+                    top: _margenSuperior,
+                    bottom: 10,
+                  ),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (d) =>

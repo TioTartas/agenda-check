@@ -8,6 +8,7 @@ class SelectorCapsula<T> extends StatelessWidget {
     required this.opciones,
     required this.valor,
     required this.onChanged,
+    this.iconos,
   });
 
   /// Pares (valor, etiqueta).
@@ -15,20 +16,26 @@ class SelectorCapsula<T> extends StatelessWidget {
   final T valor;
   final ValueChanged<T> onChanged;
 
+  /// Ícono opcional por opción (misma longitud y orden que [opciones]).
+  final List<IconData>? iconos;
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final e = tema.colorScheme;
     final oscuro = e.brightness == Brightness.dark;
+    // La pista se oscurece respecto a la tarjeta donde esté (10% del texto) y la
+    // píldora elegida queda más clara que la pista, con sombra.
+    final pista = Color.lerp(e.surfaceContainerLow, e.onSurface, 0.10)!;
     final fondoElegida = oscuro
-        ? Color.lerp(e.surface, Colors.white, 0.16)!
-        : e.surfaceContainerLow;
+        ? Color.lerp(pista, Colors.white, 0.16)!
+        : Color.lerp(e.surfaceContainerLow, Colors.white, 0.7)!;
     final indice = opciones.indexWhere((o) => o.$1 == valor);
     final n = opciones.length;
 
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: e.surfaceContainerHighest,
+        color: pista,
         shape: const StadiumBorder(),
       ),
       child: Padding(
@@ -85,18 +92,34 @@ class SelectorCapsula<T> extends StatelessWidget {
                                 horizontal: 18,
                               ),
                               child: Center(
-                                child: Text(
-                                  o.$2,
-                                  maxLines: 1,
-                                  style: tema.textTheme.labelLarge?.copyWith(
-                                    fontSize: 14,
-                                    fontWeight: o.$1 == valor
-                                        ? FontWeight.w800
-                                        : FontWeight.w700,
-                                    color: o.$1 == valor
-                                        ? e.onSurface
-                                        : e.onSurfaceVariant,
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (iconos != null) ...[
+                                      Icon(
+                                        iconos![opciones.indexOf(o)],
+                                        size: 18,
+                                        color: o.$1 == valor
+                                            ? e.onSurface
+                                            : e.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    Text(
+                                      o.$2,
+                                      maxLines: 1,
+                                      style: tema.textTheme.labelLarge
+                                          ?.copyWith(
+                                            fontSize: 14,
+                                            fontWeight: o.$1 == valor
+                                                ? FontWeight.w800
+                                                : FontWeight.w700,
+                                            color: o.$1 == valor
+                                                ? e.onSurface
+                                                : e.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),

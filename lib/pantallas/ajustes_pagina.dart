@@ -4,6 +4,7 @@ import '../datos/ajustes_repo.dart';
 import '../datos/base_de_datos.dart';
 import '../logica/tema.dart';
 import '../widgets/mensajes.dart';
+import '../widgets/selector_capsula.dart';
 
 class AjustesPagina extends StatefulWidget {
   const AjustesPagina({super.key, required this.bd});
@@ -179,23 +180,18 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                             children: [
                               const Text('Modo'),
                               const SizedBox(width: 16),
-                              SegmentedButton<bool>(
-                                segments: const [
-                                  ButtonSegment(
-                                    value: false,
-                                    label: Text('Claro'),
-                                    icon: Icon(Icons.light_mode),
-                                  ),
-                                  ButtonSegment(
-                                    value: true,
-                                    label: Text('Oscuro'),
-                                    icon: Icon(Icons.dark_mode),
-                                  ),
+                              SelectorCapsula<bool>(
+                                opciones: const [
+                                  (false, 'Claro'),
+                                  (true, 'Oscuro'),
                                 ],
-                                selected: {a.oscuro},
-                                showSelectedIcon: false,
-                                onSelectionChanged: (s) =>
-                                    guardarModoOscuro(widget.bd, s.first),
+                                iconos: const [
+                                  Icons.light_mode,
+                                  Icons.dark_mode,
+                                ],
+                                valor: a.oscuro,
+                                onChanged: (v) =>
+                                    guardarModoOscuro(widget.bd, v),
                               ),
                             ],
                           ),
