@@ -10,6 +10,7 @@ import '../logica/formato.dart';
 import '../logica/tema.dart';
 import '../logica/texto.dart';
 import '../widgets/icono_redondeado.dart';
+import '../widgets/presionable.dart';
 import 'agenda_pagina.dart';
 import 'ajustes_pagina.dart';
 import 'bloqueos_pagina.dart';
@@ -141,6 +142,7 @@ class _InicioPaginaState extends State<InicioPagina>
 
     final citas = _Tarjeta(
       icono: Icons.event_note,
+      heroTag: 'seccion-citas',
       titulo: 'Citas',
       subtitulo: sub((r) => '${r.citasHoy} hoy · ${r.citasSemana} esta semana'),
       principal: true,
@@ -148,6 +150,7 @@ class _InicioPaginaState extends State<InicioPagina>
     );
     final fidelidad = _Tarjeta(
       icono: Icons.loyalty,
+      heroTag: 'seccion-fidelidad',
       titulo: 'Fidelidad',
       subtitulo: sub(
         (r) => r.premiosPendientes == 0
@@ -163,6 +166,7 @@ class _InicioPaginaState extends State<InicioPagina>
     );
     final servicios = _Tarjeta(
       icono: Icons.spa,
+      heroTag: 'seccion-servicios',
       titulo: 'Servicios',
       subtitulo: sub((r) => plural(r.serviciosActivos, 'activo', 'activos')),
       principal: true,
@@ -170,6 +174,7 @@ class _InicioPaginaState extends State<InicioPagina>
     );
     final clientas = _Tarjeta(
       icono: Icons.people,
+      heroTag: 'seccion-clientas',
       titulo: 'Clientas',
       subtitulo: sub((r) => plural(r.clientas, 'registrada', 'registradas')),
       principal: true,
@@ -177,6 +182,7 @@ class _InicioPaginaState extends State<InicioPagina>
     );
     final disponibilidad = _Tarjeta(
       icono: Icons.event_available,
+      heroTag: 'seccion-disponibilidad',
       titulo: 'Disponibilidad',
       subtitulo: sub(
         (r) => r.huecosHoy == 0
@@ -189,6 +195,7 @@ class _InicioPaginaState extends State<InicioPagina>
     );
     final jornada = _Tarjeta(
       icono: Icons.schedule,
+      heroTag: 'seccion-jornada',
       titulo: 'Jornada laboral',
       subtitulo: sub((r) {
         final j = r.jornadaHoy;
@@ -199,6 +206,7 @@ class _InicioPaginaState extends State<InicioPagina>
     );
     final bloqueos = _Tarjeta(
       icono: Icons.block,
+      heroTag: 'seccion-bloqueos',
       titulo: 'Bloqueos',
       subtitulo: sub((r) {
         final b = r.proximoBloqueo;
@@ -210,6 +218,7 @@ class _InicioPaginaState extends State<InicioPagina>
     );
     final respaldo = _Tarjeta(
       icono: Icons.backup,
+      heroTag: 'seccion-respaldo',
       titulo: 'Respaldo',
       subtitulo: _subRespaldo(),
       alerta: toca,
@@ -243,8 +252,10 @@ class _InicioPaginaState extends State<InicioPagina>
                 ahora: ahora,
                 resumen: r,
                 ancho: ancho,
-                onCita: (d) =>
-                    _abrir((_) => CitaDetallePagina(bd: bd, citaId: d.cita.id)),
+                onCita: (d) => _abrir(
+                  (_) =>
+                      CitaDetallePagina(bd: bd, citaId: d.cita.id, inicial: d),
+                ),
                 onPremios: () => _abrir((_) => PremiosPendientesPagina(bd: bd)),
                 onAjustes: () => _abrir((_) => AjustesPagina(bd: bd)),
               ),
@@ -372,6 +383,7 @@ class _Flotante extends StatelessWidget {
         child: InkWell(borderRadius: forma, onTap: onTap, child: child),
       ),
     );
+    w = Presionable(child: w);
     if (tooltip != null) w = Tooltip(message: tooltip!, child: w);
     return w;
   }
@@ -593,6 +605,7 @@ class _Tarjeta extends StatelessWidget {
     required this.titulo,
     required this.subtitulo,
     required this.onTap,
+    required this.heroTag,
     this.principal = false,
     this.alerta = false,
     this.tooltip,
@@ -600,6 +613,7 @@ class _Tarjeta extends StatelessWidget {
 
   // true: tarjeta principal (tono tenue y cuadro de ícono blanco).
   final bool principal;
+  final String heroTag;
   final IconData icono;
   final String titulo;
   final String subtitulo;
@@ -621,11 +635,14 @@ class _Tarjeta extends StatelessWidget {
             // Celdas estrechas: ícono arriba y texto centrado debajo.
             final vertical = c.maxWidth < 200;
             final grande = principal && !vertical;
-            final icon = IconoRedondeado(
-              icono: icono,
-              tamano: grande ? 52 : 44,
-              blanco: principal,
-              suave: !principal,
+            final icon = Hero(
+              tag: heroTag,
+              child: IconoRedondeado(
+                icono: icono,
+                tamano: grande ? 52 : 44,
+                blanco: principal,
+                suave: !principal,
+              ),
             );
             final colorSub = alerta ? e.error : e.onSurfaceVariant;
             final alineacion = vertical
@@ -687,6 +704,7 @@ class _Tarjeta extends StatelessWidget {
         ),
       ),
     );
+    tarjeta = Presionable(child: tarjeta);
     if (tooltip != null) tarjeta = Tooltip(message: tooltip!, child: tarjeta);
     return tarjeta;
   }

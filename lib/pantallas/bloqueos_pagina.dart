@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/bloqueos_repo.dart';
 import '../logica/formato.dart';
+import '../widgets/esqueleto.dart';
+import '../widgets/fila_animada.dart';
+import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
 const _letrasDias = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -35,12 +38,29 @@ String textoHorasBloqueo(Bloqueo b) {
 }
 
 // Lista de bloqueos desde hoy en adelante.
-class BloqueosPagina extends StatelessWidget {
+class BloqueosPagina extends StatefulWidget {
   const BloqueosPagina({super.key, required this.bd});
 
   final BaseDeDatos bd;
 
-  Future<void> _borrar(BuildContext context, Bloqueo b) async {
+  @override
+  State<BloqueosPagina> createState() => _BloqueosPaginaState();
+}
+
+class _BloqueosPaginaState extends State<BloqueosPagina> {
+  final _vistos = IdsVistos();
+  final _animar = <Object>{};
+  final _claves = <int, GlobalKey<FilaAnimadaState>>{};
+  List<Bloqueo> _actuales = const [];
+
+  // Anima la salida de las filas con los [ids] dados.
+  Future<void> _salir(Iterable<int> ids) => Future.wait([
+    for (final id in ids)
+      if (_claves[id]?.currentState case final fila?) fila.salir(),
+  ]);
+
+  Future<void> _borrar(Bloqueo b) async {
+    final bd = widget.bd;
     if (b.serieId == null) {
       final confirmar = await showDialog<bool>(
         context: context,
@@ -59,7 +79,9 @@ class BloqueosPagina extends StatelessWidget {
           ],
         ),
       );
-      if (confirmar == true) await borrarBloqueo(bd, b.id);
+      if (confirmar != true || !mounted) return;
+      await _salir([b.id]);
+      await borrarBloqueo(bd, b.id);
       return;
     }
 
@@ -84,18 +106,40 @@ class BloqueosPagina extends StatelessWidget {
         ],
       ),
     );
+    if (!mounted) return;
     if (opcion == 'uno') {
+      await _salir([b.id]);
       await borrarBloqueo(bd, b.id);
     } else if (opcion == 'serie') {
+      await _salir([
+        for (final x in _actuales)
+          if (x.serieId == b.serieId && !x.inicio.isBefore(b.inicio)) x.id,
+      ]);
       await borrarSerieDesde(bd, b.serieId!, b.inicio);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final bd = widget.bd;
     final hoy = _soloFecha(DateTime.now());
     return Scaffold(
-      appBar: AppBar(title: const Text('Bloqueos')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Hero(
+              tag: 'seccion-bloqueos',
+              child: IconoRedondeado(
+                icono: Icons.block,
+                tamano: 36,
+                suave: true,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text('Bloqueos'),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
@@ -107,7 +151,12 @@ class BloqueosPagina extends StatelessWidget {
       body: StreamBuilder<List<Bloqueo>>(
         stream: verBloqueosDesde(bd, hoy),
         builder: (context, snapshot) {
+          if (cargando(snapshot)) return const EsqueletoLista();
           final bloqueos = snapshot.data ?? [];
+          _actuales = bloqueos;
+          _animar.addAll(_vistos.registrar(bloqueos.map((b) => b.id)));
+          final ids = {for (final b in bloqueos) b.id};
+          _claves.removeWhere((id, _) => !ids.contains(id));
           if (bloqueos.isEmpty) {
             return const Center(
               child: Text('No hay bloqueos. Agrega uno con el botón de abajo.'),
@@ -118,16 +167,20 @@ class BloqueosPagina extends StatelessWidget {
             itemCount: bloqueos.length,
             itemBuilder: (context, i) {
               final b = bloqueos[i];
-              return ListTile(
-                leading: Icon(b.serieId != null ? Icons.repeat : Icons.block),
-                title: Text(
-                  '${textoFechaBloqueo(b)}  ·  ${textoHorasBloqueo(b)}',
-                ),
-                subtitle: b.motivo == null ? null : Text(b.motivo!),
-                trailing: IconButton(
-                  tooltip: 'Borrar',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _borrar(context, b),
+              return FilaAnimada(
+                key: _claves.putIfAbsent(b.id, GlobalKey<FilaAnimadaState>.new),
+                animarEntrada: _animar.contains(b.id),
+                child: ListTile(
+                  leading: Icon(b.serieId != null ? Icons.repeat : Icons.block),
+                  title: Text(
+                    '${textoFechaBloqueo(b)}  ·  ${textoHorasBloqueo(b)}',
+                  ),
+                  subtitle: b.motivo == null ? null : Text(b.motivo!),
+                  trailing: IconButton(
+                    tooltip: 'Borrar',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _borrar(b),
+                  ),
                 ),
               );
             },

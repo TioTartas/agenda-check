@@ -2,6 +2,9 @@ import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/base_de_datos.dart';
+import '../widgets/esqueleto.dart';
+import '../widgets/fila_animada.dart';
+import '../widgets/icono_redondeado.dart';
 
 // Lee un precio escrito con punto o coma decimal ("150", "150.5", "150,50").
 // Devuelve null si no es un número válido y no negativo.
@@ -12,19 +15,39 @@ double? leerPrecio(String texto) {
 }
 
 // Lista de servicios activos.
-class ServiciosPagina extends StatelessWidget {
+class ServiciosPagina extends StatefulWidget {
   const ServiciosPagina({super.key, required this.bd});
 
   final BaseDeDatos bd;
 
   @override
+  State<ServiciosPagina> createState() => _ServiciosPaginaState();
+}
+
+class _ServiciosPaginaState extends State<ServiciosPagina> {
+  final _vistos = IdsVistos();
+  final _animar = <Object>{};
+
+  @override
   Widget build(BuildContext context) {
+    final bd = widget.bd;
     final consulta = bd.select(bd.servicios)
       ..where((t) => t.activo.equals(true))
       ..orderBy([(t) => OrderingTerm(expression: t.nombre)]);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Servicios')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Hero(
+              tag: 'seccion-servicios',
+              child: IconoRedondeado(icono: Icons.spa, tamano: 36, suave: true),
+            ),
+            SizedBox(width: 12),
+            Text('Servicios'),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
@@ -36,7 +59,9 @@ class ServiciosPagina extends StatelessWidget {
       body: StreamBuilder<List<Servicio>>(
         stream: consulta.watch(),
         builder: (context, snapshot) {
+          if (cargando(snapshot)) return const EsqueletoLista();
           final servicios = snapshot.data ?? [];
+          _animar.addAll(_vistos.registrar(servicios.map((s) => s.id)));
           if (servicios.isEmpty) {
             return const Center(
               child: Text(
@@ -51,15 +76,19 @@ class ServiciosPagina extends StatelessWidget {
               final precio = s.precio == null
                   ? 'Sin precio'
                   : '\$${s.precio!.toStringAsFixed(2)}';
-              return ListTile(
-                title: Text(s.nombre),
-                subtitle: Text('${s.duracionMinutos} min · $precio'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        ServicioFormularioPagina(bd: bd, servicio: s),
+              return FilaAnimada(
+                key: ValueKey(s.id),
+                animarEntrada: _animar.contains(s.id),
+                child: ListTile(
+                  title: Text(s.nombre),
+                  subtitle: Text('${s.duracionMinutos} min · $precio'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ServicioFormularioPagina(bd: bd, servicio: s),
+                    ),
                   ),
                 ),
               );

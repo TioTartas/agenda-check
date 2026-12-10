@@ -13,7 +13,10 @@ import '../logica/disponibilidad.dart' show minutosDeGracia;
 import '../logica/formato.dart';
 import '../logica/tema.dart';
 import '../logica/texto.dart';
+import '../widgets/esqueleto.dart';
 import '../widgets/mensajes.dart';
+import '../widgets/palomita_animada.dart';
+import '../widgets/presionable.dart';
 import '../widgets/selector_capsula.dart';
 import 'cita_detalle_pagina.dart';
 import 'cita_formulario_pagina.dart';
@@ -213,18 +216,40 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
   Stream<_Datos> _obtenerFlujo() {
     final clave = _vista == _Vista.dia ? _fecha : _lunesDe(_fecha);
     if (_stream == null || _streamVista != _vista || _streamFecha != clave) {
-      _stream = _flujo();
+      _stream = _flujo().map((d) {
+        _registrar(d);
+        return d;
+      });
       _streamVista = _vista;
       _streamFecha = clave;
     }
     return _stream!;
   }
 
+  // Último estado visto de cada cita y las que pasaron a completada mientras
+  // la pantalla estaba visible (solo esas animan la palomita).
+  final Map<int, EstadoCita> _estados = {};
+  final Set<int> _animarCheck = {};
+
+  void _registrar(_Datos d) {
+    for (final c in d.citas) {
+      final id = c.cita.id;
+      final antes = _estados[id];
+      if (c.cita.estado == EstadoCita.completada &&
+          antes != null &&
+          antes != EstadoCita.completada) {
+        _animarCheck.add(id);
+      }
+      _estados[id] = c.cita.estado;
+    }
+  }
+
   void _abrirCita(CitaDetalle d) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => CitaDetallePagina(bd: widget.bd, citaId: d.cita.id),
+        builder: (_) =>
+            CitaDetallePagina(bd: widget.bd, citaId: d.cita.id, inicial: d),
       ),
     );
   }
@@ -233,6 +258,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
     return StreamBuilder<_Datos>(
       stream: _obtenerFlujo(),
       builder: (context, snap) {
+        final carga = cargando(snap);
         final datos = snap.data ?? const _Datos([], [], []);
         final siguiente = _siguienteDe(datos.citas, _ahora)?.cita.id;
         if (_vista == _Vista.dia) {
@@ -240,6 +266,8 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
             bd: widget.bd,
             fecha: _fecha,
             datos: datos,
+            cargando: carga,
+            animarCheck: _animarCheck,
             ahora: _ahora,
             siguienteId: siguiente,
             onCita: _abrirCita,
@@ -249,6 +277,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
         return _VistaSemana(
           lunes: _lunesDe(_fecha),
           datos: datos,
+          animarCheck: _animarCheck,
           ahora: _ahora,
           siguienteId: siguiente,
           onCita: _abrirCita,
@@ -392,6 +421,8 @@ class _VistaDia extends StatefulWidget {
     required this.bd,
     required this.fecha,
     required this.datos,
+    required this.cargando,
+    required this.animarCheck,
     required this.ahora,
     required this.siguienteId,
     required this.onCita,
@@ -401,6 +432,9 @@ class _VistaDia extends StatefulWidget {
   final BaseDeDatos bd;
   final DateTime fecha;
   final _Datos datos;
+  // true mientras no llegan los datos del periodo (sin textos de "vacío").
+  final bool cargando;
+  final Set<int> animarCheck;
   final DateTime ahora;
   final int? siguienteId;
   final void Function(CitaDetalle) onCita;
@@ -544,6 +578,7 @@ class _VistaDiaState extends State<_VistaDia> {
                     detalle: d,
                     alto: alto - 2,
                     siguiente: d.cita.id == widget.siguienteId,
+                    animarCheck: widget.animarCheck.contains(d.cita.id),
                     onTap: () => widget.onCita(d),
                   ),
                 ),
@@ -577,7 +612,31 @@ class _VistaDiaState extends State<_VistaDia> {
                 ),
               );
             }(),
-          if (citas.isEmpty)
+          if (widget.cargando)
+            Positioned(
+              left: _anchoEje + 2,
+              top: 0,
+              width: anchoBloques,
+              height: alto,
+              child: IgnorePointer(
+                child: EsqueletoLatido(
+                  child: Stack(
+                    children: [
+                      for (final (t, a) in [(0.6, 0.9), (2.3, 1.2), (4.2, 0.9)])
+                        if ((t + a) * _alturaHora <= alto)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: t * _alturaHora,
+                            height: a * _alturaHora - 4,
+                            child: const Esqueleto(radio: 18),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else if (citas.isEmpty)
             Positioned.fill(
               child: IgnorePointer(
                 child: Center(
@@ -592,7 +651,7 @@ class _VistaDiaState extends State<_VistaDia> {
 
         return Column(
           children: [
-            if (sinJornada)
+            if (sinJornada && !widget.cargando)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
@@ -670,6 +729,7 @@ class _BloqueCita extends StatefulWidget {
     required this.detalle,
     required this.alto,
     required this.siguiente,
+    required this.animarCheck,
     required this.onTap,
   });
 
@@ -677,6 +737,7 @@ class _BloqueCita extends StatefulWidget {
   final CitaDetalle detalle;
   final double alto;
   final bool siguiente;
+  final bool animarCheck;
   final VoidCallback onTap;
 
   @override
@@ -745,22 +806,28 @@ class _BloqueCitaState extends State<_BloqueCita> {
     final circulo = tam >= 24
         ? Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: Container(
-              width: tam,
-              height: tam,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: neutra
-                    ? c.surfaceContainerHighest
-                    : c.surfaceContainerLow,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                iniciales(d.clienta.nombre),
-                style: TextStyle(
-                  color: texto,
-                  fontSize: compacto ? 12 : 13,
-                  fontWeight: FontWeight.w800,
+            child: Hero(
+              tag: 'cita-${d.cita.id}',
+              child: Material(
+                type: MaterialType.transparency,
+                child: Container(
+                  width: tam,
+                  height: tam,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: neutra
+                        ? c.surfaceContainerHighest
+                        : c.surfaceContainerLow,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    iniciales(d.clienta.nombre),
+                    style: TextStyle(
+                      color: texto,
+                      fontSize: compacto ? 12 : 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -790,7 +857,11 @@ class _BloqueCitaState extends State<_BloqueCita> {
       etiqueta = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.check_circle, size: 16, color: _verde(c)),
+          PalomitaAnimada(
+            tamano: 16,
+            color: _verde(c),
+            animar: widget.animarCheck,
+          ),
           const SizedBox(width: 4),
           Text(
             'Completada',
@@ -866,20 +937,22 @@ class _BloqueCitaState extends State<_BloqueCita> {
       );
     }
 
-    return Material(
-      color: _colorFondo(c, est),
-      borderRadius: BorderRadius.circular(sig ? 20 : 18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              circulo,
-              Expanded(child: centro),
-              if (etiqueta != null) ...[const SizedBox(width: 8), etiqueta],
-            ],
+    return Presionable(
+      child: Material(
+        color: _colorFondo(c, est),
+        borderRadius: BorderRadius.circular(sig ? 20 : 18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                circulo,
+                Expanded(child: centro),
+                if (etiqueta != null) ...[const SizedBox(width: 8), etiqueta],
+              ],
+            ),
           ),
         ),
       ),
@@ -891,6 +964,7 @@ class _VistaSemana extends StatelessWidget {
   const _VistaSemana({
     required this.lunes,
     required this.datos,
+    required this.animarCheck,
     required this.ahora,
     required this.siguienteId,
     required this.onCita,
@@ -900,6 +974,7 @@ class _VistaSemana extends StatelessWidget {
 
   final DateTime lunes;
   final _Datos datos;
+  final Set<int> animarCheck;
   final DateTime ahora;
   final int? siguienteId;
   final void Function(CitaDetalle) onCita;
@@ -950,10 +1025,10 @@ class _VistaSemana extends StatelessWidget {
                 if (est == EstadoCita.completada)
                   Padding(
                     padding: const EdgeInsets.only(right: 3),
-                    child: Icon(
-                      Icons.check_circle,
-                      size: 12,
+                    child: PalomitaAnimada(
+                      tamano: 12,
                       color: _verde(colores),
+                      animar: animarCheck.contains(d.cita.id),
                     ),
                   ),
                 Expanded(

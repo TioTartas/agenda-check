@@ -4,6 +4,9 @@ import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
+import '../widgets/esqueleto.dart';
+import '../widgets/fila_animada.dart';
+import '../widgets/icono_redondeado.dart';
 import 'cita_detalle_pagina.dart';
 import 'cita_formulario_pagina.dart';
 
@@ -21,6 +24,9 @@ class AgendaPagina extends StatefulWidget {
 
 class _AgendaPaginaState extends State<AgendaPagina> {
   late DateTime _dia = _soloFecha(DateTime.now());
+  final _vistos = IdsVistos();
+  final _animar = <Object>{};
+  DateTime? _diaVisto;
 
   void _mover(int dias) =>
       setState(() => _dia = DateTime(_dia.year, _dia.month, _dia.day + dias));
@@ -84,7 +90,15 @@ class _AgendaPaginaState extends State<AgendaPagina> {
     return StreamBuilder<List<CitaDetalle>>(
       stream: verCitasEntre(widget.bd, _dia, fin),
       builder: (context, snapshot) {
+        if (cargando(snapshot)) return const EsqueletoLista();
         final citas = snapshot.data ?? [];
+        // Al cambiar de día, el primer lote de ese día no se anima.
+        if (_diaVisto != _dia) {
+          _diaVisto = _dia;
+          _vistos.reiniciar();
+          _animar.clear();
+        }
+        _animar.addAll(_vistos.registrar(citas.map((d) => d.cita.id)));
         if (citas.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(24),
@@ -102,16 +116,20 @@ class _AgendaPaginaState extends State<AgendaPagina> {
                     decoration: TextDecoration.lineThrough,
                   )
                 : null;
-            return ListTile(
-              title: Text(
-                '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.clienta.nombre}',
-                style: estilo,
+            return FilaAnimada(
+              key: ValueKey(d.cita.id),
+              animarEntrada: _animar.contains(d.cita.id),
+              child: ListTile(
+                title: Text(
+                  '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.clienta.nombre}',
+                  style: estilo,
+                ),
+                subtitle: Text(
+                  '${d.servicio.nombre} · ${d.cita.estado.etiqueta}',
+                  style: estilo,
+                ),
+                onTap: () => _verCita(d),
               ),
-              subtitle: Text(
-                '${d.servicio.nombre} · ${d.cita.estado.etiqueta}',
-                style: estilo,
-              ),
-              onTap: () => _verCita(d),
             );
           },
         );
@@ -125,6 +143,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
     return StreamBuilder<List<CitaDetalle>>(
       stream: verCitasEntre(widget.bd, hoy, hasta),
       builder: (context, snapshot) {
+        final esperando = cargando(snapshot);
         final citas = (snapshot.data ?? [])
             .where((d) => d.cita.estado == EstadoCita.programada)
             .toList();
@@ -139,8 +158,11 @@ class _AgendaPaginaState extends State<AgendaPagina> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-            for (var i = 0; i < 7; i++)
-              _diaResumen(DateTime(hoy.year, hoy.month, hoy.day + i), citas),
+            if (esperando)
+              const EsqueletoLista(filas: 7, avatar: false)
+            else
+              for (var i = 0; i < 7; i++)
+                _diaResumen(DateTime(hoy.year, hoy.month, hoy.day + i), citas),
           ],
         );
       },
@@ -160,7 +182,22 @@ class _AgendaPaginaState extends State<AgendaPagina> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Citas')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Hero(
+              tag: 'seccion-citas',
+              child: IconoRedondeado(
+                icono: Icons.event_note,
+                tamano: 36,
+                suave: true,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text('Citas'),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           final hoy = _soloFecha(DateTime.now());

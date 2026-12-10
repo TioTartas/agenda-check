@@ -6,15 +6,27 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
+import '../logica/texto.dart';
+import '../widgets/celebracion.dart';
+import '../widgets/esqueleto.dart';
 import '../widgets/mensajes.dart';
+import '../widgets/palomita_animada.dart';
+import '../widgets/presionable.dart';
 import 'cita_formulario_pagina.dart';
 
 // Detalle de una cita con acciones (reprogramar, cancelar, marcar estado).
 class CitaDetallePagina extends StatelessWidget {
-  const CitaDetallePagina({super.key, required this.bd, required this.citaId});
+  const CitaDetallePagina({
+    super.key,
+    required this.bd,
+    required this.citaId,
+    this.inicial,
+  });
 
   final BaseDeDatos bd;
   final int citaId;
+  // Detalle ya cargado (viene del calendario) para pintar el primer frame.
+  final CitaDetalle? inicial;
 
   Future<void> _accion(BuildContext context, Future<void> Function() f) async {
     try {
@@ -128,6 +140,25 @@ class CitaDetallePagina extends StatelessWidget {
     });
     if (!ok || !context.mounted) return;
     if (completada) {
+      vibrarSuave();
+      final premio = ganado;
+      if (premio != null) {
+        // Premio ganado: solo la celebración (sin segundo diálogo).
+        Promocion? promo;
+        final promos = await verPromociones(bd, soloActivas: false).first;
+        for (final pr in promos) {
+          if (pr.id == premio.promocionId) promo = pr;
+        }
+        if (!context.mounted) return;
+        await mostrarCelebracion(
+          context,
+          titulo: '¡${d.clienta.nombre} ganó un premio!',
+          detalle: promo == null
+              ? 'Queda guardado como premio pendiente.'
+              : '${descripcionPremio(promo)}\nQueda guardado como premio pendiente.',
+        );
+        return;
+      }
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -136,12 +167,13 @@ class CitaDetallePagina extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Center(child: PalomitaAnimada(tamano: 56)),
+              const SizedBox(height: 12),
               Text('${d.clienta.nombre} · ${d.servicio.nombre}'),
               const SizedBox(height: 16),
               _ResumenFidelidadCita(
                 bd: bd,
                 clientaId: d.clienta.id,
-                premioGanado: ganado,
                 premioUsado: usado,
               ),
             ],
@@ -167,16 +199,64 @@ class CitaDetallePagina extends StatelessWidget {
     );
   }
 
+  Widget _encabezado(BuildContext context, CitaDetalle d) {
+    final tema = Theme.of(context);
+    final e = tema.colorScheme;
+    final c = d.cita;
+    return Row(
+      children: [
+        Hero(
+          tag: 'cita-${c.id}',
+          child: Material(
+            type: MaterialType.transparency,
+            child: Container(
+              width: 60,
+              height: 60,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: e.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                iniciales(d.clienta.nombre),
+                style: TextStyle(
+                  color: e.onPrimaryContainer,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(d.clienta.nombre, style: tema.textTheme.titleLarge),
+              Text(
+                '${hora(c.inicio)} – ${hora(c.fin)} · ${d.servicio.nombre}',
+                style: tema.textTheme.bodyMedium?.copyWith(
+                  color: e.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Cita')),
       body: StreamBuilder<CitaDetalle?>(
         stream: verCita(bd, citaId),
+        initialData: inicial,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const SizedBox.shrink();
+          if (cargando(snapshot)) {
+            return const EsqueletoLista(filas: 4);
           }
           final d = snapshot.data;
           if (d == null) {
@@ -191,6 +271,8 @@ class CitaDetallePagina extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
+                  _encabezado(context, d),
+                  const SizedBox(height: 8),
                   _fila(
                     Icons.person,
                     'Clienta',
@@ -288,13 +370,11 @@ class _ResumenFidelidadCita extends StatelessWidget {
   const _ResumenFidelidadCita({
     required this.bd,
     required this.clientaId,
-    this.premioGanado,
     this.premioUsado,
   });
 
   final BaseDeDatos bd;
   final int clientaId;
-  final Premio? premioGanado;
   final Promocion? premioUsado;
 
   @override
@@ -319,28 +399,6 @@ class _ResumenFidelidadCita extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (premioGanado != null)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          promo == null
-                              ? '¡Completó la promoción!'
-                              : '¡Completó la promoción! Ganó: ${descripcionPremio(promo)}',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const Text('Queda guardado como premio pendiente.'),
-                      ],
-                    ),
-                  ),
                 if (premioUsado != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),

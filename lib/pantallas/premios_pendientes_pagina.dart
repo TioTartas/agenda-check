@@ -4,11 +4,13 @@ import '../datos/base_de_datos.dart';
 import '../datos/promociones_repo.dart';
 import '../logica/formato.dart';
 import '../logica/texto.dart';
+import '../widgets/esqueleto.dart';
+import '../widgets/fila_animada.dart';
 import '../widgets/icono_redondeado.dart';
 import 'clienta_detalle_pagina.dart';
 
 // Clientas con premios por entregar, las que más esperan primero.
-class PremiosPendientesPagina extends StatelessWidget {
+class PremiosPendientesPagina extends StatefulWidget {
   const PremiosPendientesPagina({super.key, required this.bd, this.reloj});
 
   final BaseDeDatos bd;
@@ -16,28 +18,45 @@ class PremiosPendientesPagina extends StatelessWidget {
   final DateTime Function()? reloj;
 
   @override
+  State<PremiosPendientesPagina> createState() =>
+      _PremiosPendientesPaginaState();
+}
+
+class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
+  final _vistos = IdsVistos();
+  final _animar = <Object>{};
+
+  @override
   Widget build(BuildContext context) {
+    final bd = widget.bd;
+    final reloj = widget.reloj;
     return Scaffold(
       appBar: AppBar(title: const Text('Premios por entregar')),
       body: StreamBuilder<List<PremiosDeClienta>>(
         stream: verPremiosPendientes(bd),
         builder: (context, snap) {
+          if (cargando(snap)) return const EsqueletoLista();
           final lista = snap.data;
           if (lista == null) return const SizedBox.shrink();
+          _animar.addAll(_vistos.registrar(lista.map((p) => p.clienta.id)));
           if (lista.isEmpty) return const _Vacio();
           final ahora = (reloj ?? DateTime.now)();
           return ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: lista.length,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, i) => _Fila(
-              datos: lista[i],
-              ahora: ahora,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      ClientaDetallePagina(bd: bd, clienta: lista[i].clienta),
+            itemBuilder: (context, i) => FilaAnimada(
+              key: ValueKey(lista[i].clienta.id),
+              animarEntrada: _animar.contains(lista[i].clienta.id),
+              child: _Fila(
+                datos: lista[i],
+                ahora: ahora,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ClientaDetallePagina(bd: bd, clienta: lista[i].clienta),
+                  ),
                 ),
               ),
             ),

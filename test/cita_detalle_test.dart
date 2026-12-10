@@ -39,6 +39,9 @@ void main() {
   testWidgets('Completar pide confirmación y muestra el resumen', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final bd = BaseDeDatos(NativeDatabase.memory());
     final citaId = (await tester.runAsync(() => _preparar(bd)))!;
 

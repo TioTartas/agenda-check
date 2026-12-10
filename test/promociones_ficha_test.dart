@@ -159,6 +159,7 @@ void main() {
   testWidgets('Cita: completar hasta la meta muestra el premio ganado', (
     tester,
   ) async {
+    _pantallaGrande(tester);
     final bd = BaseDeDatos(NativeDatabase.memory());
     final citaId = (await tester.runAsync(() async {
       final cid = await _clienta(bd);
@@ -194,14 +195,16 @@ void main() {
     await _esperar(tester);
     await _esperar(tester);
 
-    expect(find.textContaining('¡Completó la promoción!'), findsOneWidget);
+    // Al ganar premio se muestra la celebración (ya no el diálogo simple).
+    expect(find.textContaining('ganó un premio'), findsOneWidget);
 
-    await tester.tap(find.text('Listo'));
+    await tester.tap(find.text('¡Listo!'));
     await tester.pump(const Duration(seconds: 1));
     await _cerrar(tester, bd);
   });
 
   testWidgets('Cita: usar un premio pendiente', (tester) async {
+    _pantallaGrande(tester);
     final bd = BaseDeDatos(NativeDatabase.memory());
     final citaId = (await tester.runAsync(() async {
       final cid = await _clienta(bd);

@@ -4,6 +4,8 @@ import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/horarios_repo.dart';
 import '../logica/formato.dart';
+import '../widgets/esqueleto.dart';
+import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
 const _nombresDias = [
@@ -133,13 +135,29 @@ class HorarioPagina extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Jornada laboral')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Hero(
+              tag: 'seccion-jornada',
+              child: IconoRedondeado(
+                icono: Icons.schedule,
+                tamano: 36,
+                suave: true,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text('Jornada laboral'),
+          ],
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
           child: StreamBuilder<List<HorarioDia>>(
             stream: verHorarios(bd),
             builder: (context, snapshot) {
+              if (cargando(snapshot)) return const EsqueletoLista(filas: 7);
               final porDia = {
                 for (final h in snapshot.data ?? <HorarioDia>[]) h.diaSemana: h,
               };

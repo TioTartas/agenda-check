@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/disponibilidad_repo.dart';
 import '../logica/formato.dart';
+import '../widgets/esqueleto.dart';
+import '../widgets/icono_redondeado.dart';
 
 // Consulta de horas libres según servicio y fecha (solo lectura por ahora).
 class DisponibilidadPagina extends StatefulWidget {
@@ -58,6 +60,7 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
       key: ValueKey('${servicio.id}-$_fecha'),
       future: _calcular(servicio),
       builder: (context, snapshot) {
+        if (cargando(snapshot)) return const EsqueletoTarjeta(alto: 56);
         if (!snapshot.hasData) return const SizedBox.shrink();
         final (:abierto, :horas) = snapshot.data!;
         if (!abierto) {
@@ -80,13 +83,31 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Horas disponibles')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Hero(
+              tag: 'seccion-disponibilidad',
+              child: IconoRedondeado(
+                icono: Icons.event_available,
+                tamano: 36,
+                suave: true,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text('Horas disponibles'),
+          ],
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
           child: FutureBuilder<List<Servicio>>(
             future: _servicios,
             builder: (context, snapshot) {
+              if (cargando(snapshot)) {
+                return const EsqueletoLista(filas: 3, avatar: false);
+              }
               if (!snapshot.hasData) return const SizedBox.shrink();
               final servicios = snapshot.data!;
               if (servicios.isEmpty) {

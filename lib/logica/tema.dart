@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/ajustes_repo.dart';
+import '../widgets/transicion_suave.dart';
 
 // Relación de contraste WCAG entre dos colores (1 a 21).
 double contraste(Color a, Color b) {
@@ -64,6 +65,22 @@ Color tintaPrincipal(AjustesNegocio a) {
     tinta = Color.lerp(tinta, a.oscuro ? Colors.white : Colors.black, 0.15)!;
   }
   return tinta;
+}
+
+// Color del principal para TEXTO y trazos sobre tarjeta o fondo (TextButton,
+// OutlinedButton, borde de foco, casillas). Parte del principal y lo aclara
+// hacia blanco (oscuro) u oscurece hacia negro (claro) en pasos pequeños hasta
+// tener contraste >= [contrasteMinimo] con la tarjeta Y con el fondo. No
+// sustituye a `primary` (que usan FilledButton y FAB con onPrimary).
+Color colorTextoPrincipal(AjustesNegocio a) {
+  final fondos = [colorTarjeta(a), Color(a.colorFondo)];
+  var color = Color(a.colorPrincipal);
+  final destino = a.oscuro ? Colors.white : Colors.black;
+  for (var i = 0; i < 40; i++) {
+    if (fondos.every((f) => contraste(color, f) >= contrasteMinimo)) break;
+    color = Color.lerp(color, destino, 0.06)!;
+  }
+  return color;
 }
 
 // Línea divisoria tenue (~#EFE8EA en claro): la tarjeta con un 8% del texto.
@@ -142,6 +159,7 @@ ThemeData temaDe(AjustesNegocio a) {
     fontFamily: 'Nunito',
   );
   final texto = _textoDe(base.textTheme, e);
+  final textoPrincipal = colorTextoPrincipal(a);
 
   // Botones: píldora, altura cómoda y texto en negrita.
   const forma = StadiumBorder();
@@ -152,6 +170,23 @@ ThemeData temaDe(AjustesNegocio a) {
   return base.copyWith(
     textTheme: texto,
     iconTheme: IconThemeData(color: e.onSurface),
+    // Transición suave (fundido + deslizamiento corto) en todas las plataformas.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: TransicionSuave(),
+        TargetPlatform.iOS: TransicionSuave(),
+        TargetPlatform.windows: TransicionSuave(),
+        TargetPlatform.linux: TransicionSuave(),
+        TargetPlatform.macOS: TransicionSuave(),
+        TargetPlatform.fuchsia: TransicionSuave(),
+      },
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? textoPrincipal : null,
+      ),
+      checkColor: WidgetStatePropertyAll(colorSobre(textoPrincipal)),
+    ),
     // Tarjetas: esquinas 24, sin borde, sombra suave (casi nula en oscuro).
     cardTheme: CardThemeData(
       color: e.surfaceContainerLow,
@@ -176,6 +211,7 @@ ThemeData temaDe(AjustesNegocio a) {
         padding: relleno,
         minimumSize: minimo,
         textStyle: estiloTexto,
+        foregroundColor: textoPrincipal,
         side: BorderSide(color: e.outlineVariant),
       ),
     ),
@@ -185,6 +221,7 @@ ThemeData temaDe(AjustesNegocio a) {
         padding: relleno,
         minimumSize: minimo,
         textStyle: estiloTexto,
+        foregroundColor: textoPrincipal,
       ),
     ),
     // Botón flotante con esquinas muy redondeadas.
@@ -209,7 +246,7 @@ ThemeData temaDe(AjustesNegocio a) {
       border: _bordeCampo(BorderSide.none),
       enabledBorder: _bordeCampo(BorderSide.none),
       disabledBorder: _bordeCampo(BorderSide.none),
-      focusedBorder: _bordeCampo(BorderSide(color: e.primary, width: 2)),
+      focusedBorder: _bordeCampo(BorderSide(color: textoPrincipal, width: 2)),
       errorBorder: _bordeCampo(BorderSide(color: e.error)),
       focusedErrorBorder: _bordeCampo(BorderSide(color: e.error, width: 2)),
     ),

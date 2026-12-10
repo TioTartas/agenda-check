@@ -10,6 +10,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
+import '../widgets/esqueleto.dart';
+import '../widgets/icono_redondeado.dart';
 import '../datos/datos_ejemplo.dart';
 import '../datos/respaldo_repo.dart';
 import '../logica/formato.dart';
@@ -594,9 +596,27 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
   Widget build(BuildContext context) {
     final ajustes = _ajustes;
     return Scaffold(
-      appBar: AppBar(title: const Text('Respaldo')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Hero(
+              tag: 'seccion-respaldo',
+              child: IconoRedondeado(
+                icono: Icons.backup,
+                tamano: 36,
+                suave: true,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text('Respaldo'),
+          ],
+        ),
+      ),
       body: ajustes == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: EsqueletoTarjeta(alto: 160),
+            )
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 700),

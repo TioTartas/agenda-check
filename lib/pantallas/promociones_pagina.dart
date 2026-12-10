@@ -3,18 +3,45 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show TipoPremio, TipoPremioEtiqueta;
+import '../widgets/esqueleto.dart';
+import '../widgets/fila_animada.dart';
+import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
 // Lista de promociones activas del catálogo.
-class PromocionesPagina extends StatelessWidget {
+class PromocionesPagina extends StatefulWidget {
   const PromocionesPagina({super.key, required this.bd});
 
   final BaseDeDatos bd;
 
   @override
+  State<PromocionesPagina> createState() => _PromocionesPaginaState();
+}
+
+class _PromocionesPaginaState extends State<PromocionesPagina> {
+  final _vistos = IdsVistos();
+  final _animar = <Object>{};
+
+  @override
   Widget build(BuildContext context) {
+    final bd = widget.bd;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fidelidad')),
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Hero(
+              tag: 'seccion-fidelidad',
+              child: IconoRedondeado(
+                icono: Icons.loyalty,
+                tamano: 36,
+                suave: true,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text('Fidelidad'),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
@@ -26,7 +53,9 @@ class PromocionesPagina extends StatelessWidget {
       body: StreamBuilder<List<Promocion>>(
         stream: verPromociones(bd),
         builder: (context, snapshot) {
+          if (cargando(snapshot)) return const EsqueletoLista();
           final promociones = snapshot.data ?? [];
+          _animar.addAll(_vistos.registrar(promociones.map((p) => p.id)));
           if (promociones.isEmpty) {
             return const Center(
               child: Text(
@@ -38,17 +67,21 @@ class PromocionesPagina extends StatelessWidget {
             itemCount: promociones.length,
             itemBuilder: (context, i) {
               final p = promociones[i];
-              return ListTile(
-                title: Text(p.nombre),
-                subtitle: Text(
-                  'Después de ${p.visitasNecesarias} visitas: ${descripcionPremio(p)}',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        PromocionFormularioPagina(bd: bd, promocion: p),
+              return FilaAnimada(
+                key: ValueKey(p.id),
+                animarEntrada: _animar.contains(p.id),
+                child: ListTile(
+                  title: Text(p.nombre),
+                  subtitle: Text(
+                    'Después de ${p.visitasNecesarias} visitas: ${descripcionPremio(p)}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          PromocionFormularioPagina(bd: bd, promocion: p),
+                    ),
                   ),
                 ),
               );

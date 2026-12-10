@@ -7,6 +7,7 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show EstadoCita, EstadoCitaEtiqueta;
 import '../logica/formato.dart';
+import '../widgets/esqueleto.dart';
 import '../widgets/mensajes.dart';
 import 'cita_detalle_pagina.dart';
 
@@ -167,6 +168,9 @@ class _ClientaDetallePaginaState extends State<ClientaDetallePagina> {
               StreamBuilder<List<CitaDetalle>>(
                 stream: verCitasDeClienta(widget.bd, clienta.id),
                 builder: (context, snapshot) {
+                  if (cargando(snapshot)) {
+                    return const EsqueletoLista(filas: 3, avatar: false);
+                  }
                   final todas = snapshot.data ?? [];
                   final ahora = DateTime.now();
                   final proximas =
@@ -469,7 +473,7 @@ class _TarjetaFidelidad extends StatelessWidget {
           stream: verFidelidad(bd, clientaId),
           builder: (context, snapshot) {
             final r = snapshot.data;
-            if (r == null) return const SizedBox(height: 80);
+            if (r == null) return const EsqueletoTarjeta(alto: 80);
             return _contenido(context, r);
           },
         ),
@@ -568,6 +572,9 @@ class _TarjetaPremios extends StatelessWidget {
             return StreamBuilder<List<Premio>>(
               stream: verPremios(bd, clientaId),
               builder: (context, snap) {
+                if (cargando(snap) || cargando(snapPromos)) {
+                  return const EsqueletoTarjeta(alto: 80);
+                }
                 final premios = snap.data ?? [];
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
