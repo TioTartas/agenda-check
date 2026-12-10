@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nails_check/logica/disponibilidad.dart';
 
 void main() {
+  pruebasHuecos();
   final fecha = DateTime(2030, 5, 10);
   final antes = DateTime(2030, 5, 1);
   const jornada = JornadaDia(
@@ -128,5 +129,49 @@ void main() {
       ),
       throwsArgumentError,
     );
+  });
+}
+
+void pruebasHuecos() {
+  final dia = DateTime(2026, 12, 9);
+  Intervalo oc(int h1, int h2) => Intervalo(
+    inicio: DateTime(2026, 12, 9, h1),
+    fin: DateTime(2026, 12, 9, h2),
+  );
+  const jornada = JornadaDia(
+    abierto: true,
+    inicioMinutos: 540,
+    finMinutos: 1080,
+  );
+  int huecos(
+    List<Intervalo> o, {
+    int desde = 540,
+    int minimo = 60,
+    JornadaDia? j = jornada,
+  }) => contarHuecos(
+    fecha: dia,
+    jornada: j,
+    ocupados: o,
+    desdeMinutos: desde,
+    minimoMinutos: minimo,
+  );
+
+  test('contarHuecos', () {
+    expect(huecos([]), 1);
+    expect(huecos([oc(12, 13)]), 2);
+    expect(huecos([oc(9, 17), oc(10, 12)], minimo: 60), 1); // solapados
+    expect(huecos([oc(9, 17), oc(16, 20)]), 0); // se sale de la jornada
+    expect(huecos([oc(9, 17)], minimo: 90), 0); // tramo corto
+    expect(huecos([oc(9, 17)], minimo: 60), 1);
+    expect(huecos([], desde: 1100), 0); // ya pasó
+    expect(
+      huecos(
+        [],
+        j: const JornadaDia(abierto: false, inicioMinutos: 0, finMinutos: 0),
+      ),
+      0,
+    );
+    expect(huecos([], j: null), 0);
+    expect(huecos([oc(12, 13)], desde: 12 * 60), 1);
   });
 }

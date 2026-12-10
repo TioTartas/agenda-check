@@ -247,6 +247,64 @@ Stream<List<Premio>> verPremios(BaseDeDatos bd, int clientaId) {
   return q.watch();
 }
 
+// Una clienta con premios por entregar.
+class PremiosDeClienta {
+  const PremiosDeClienta({
+    required this.clienta,
+    required this.pendientes,
+    required this.descripcion,
+    required this.ganadoDesde,
+  });
+
+  final Clienta clienta;
+  final int pendientes;
+  // Descripciones distintas de sus premios, del más antiguo al más reciente,
+  // separadas por " · ".
+  final String descripcion;
+  // Fecha del premio pendiente más antiguo.
+  final DateTime ganadoDesde;
+}
+
+// Clientas con premios pendientes (reclamadoEl nulo), las que llevan más
+// tiempo esperando primero.
+Stream<List<PremiosDeClienta>> verPremiosPendientes(BaseDeDatos bd) {
+  final q =
+      bd.select(bd.premios).join([
+          innerJoin(
+            bd.clientas,
+            bd.clientas.id.equalsExp(bd.premios.clientaId),
+          ),
+          innerJoin(
+            bd.promociones,
+            bd.promociones.id.equalsExp(bd.premios.promocionId),
+          ),
+        ])
+        ..where(bd.premios.reclamadoEl.isNull())
+        ..orderBy([
+          OrderingTerm.asc(bd.premios.ganadoEl),
+          OrderingTerm.asc(bd.premios.id),
+        ]);
+  return q.watch().map((filas) {
+    // Los grupos quedan en orden de su premio más antiguo (orden de inserción).
+    final porClienta = <int, List<TypedResult>>{};
+    for (final f in filas) {
+      porClienta.putIfAbsent(f.readTable(bd.clientas).id, () => []).add(f);
+    }
+    return [
+      for (final grupo in porClienta.values)
+        PremiosDeClienta(
+          clienta: grupo.first.readTable(bd.clientas),
+          pendientes: grupo.length,
+          descripcion: {
+            for (final f in grupo)
+              descripcionPremio(f.readTable(bd.promociones)),
+          }.join(' · '),
+          ganadoDesde: grupo.first.readTable(bd.premios).ganadoEl,
+        ),
+    ];
+  });
+}
+
 Expression<bool> _citaLibre(BaseDeDatos bd) {
   final reclamo = bd.selectOnly(bd.premios)
     ..addColumns([bd.premios.citaReclamoId])

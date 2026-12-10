@@ -6,10 +6,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
+import '../datos/fidelidad_repo.dart';
 import '../datos/tablas.dart';
+import '../datos/tablero_repo.dart' show textoFidelidad;
+import '../logica/disponibilidad.dart' show minutosDeGracia;
 import '../logica/formato.dart';
 import '../logica/tema.dart';
+import '../logica/texto.dart';
+import '../widgets/mensajes.dart';
+import '../widgets/selector_capsula.dart';
 import 'cita_detalle_pagina.dart';
+import 'cita_formulario_pagina.dart';
 
 enum _Vista { dia, semana }
 
@@ -43,9 +50,11 @@ class _Datos {
 
 // Calendario de citas del menú principal: vista día y vista semana.
 class CalendarioInicio extends StatefulWidget {
-  const CalendarioInicio({super.key, required this.bd});
+  const CalendarioInicio({super.key, required this.bd, this.reloj});
 
   final BaseDeDatos bd;
+  // Reloj para pruebas; por defecto la hora real.
+  final DateTime Function()? reloj;
 
   @override
   State<CalendarioInicio> createState() => _CalendarioInicioState();
@@ -53,13 +62,69 @@ class CalendarioInicio extends StatefulWidget {
 
 class _CalendarioInicioState extends State<CalendarioInicio> {
   _Vista _vista = _Vista.dia;
-  DateTime _fecha = _soloFecha(DateTime.now());
+  late DateTime _ahora;
+  late DateTime _fecha;
+  Timer? _timer;
+  int _dir = 1; // sentido de la última navegación (para la animación)
+
+  DateTime _reloj() => (widget.reloj ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    _ahora = _reloj();
+    _fecha = _soloFecha(_ahora);
+    // Cada minuto avanza la línea de la hora y se recalcula "Siguiente".
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() => _ahora = _reloj());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   void _mover(int sentido) {
     final dias = _vista == _Vista.dia ? sentido : 7 * sentido;
-    setState(
-      () => _fecha = DateTime(_fecha.year, _fecha.month, _fecha.day + dias),
+    setState(() {
+      _dir = sentido;
+      _fecha = DateTime(_fecha.year, _fecha.month, _fecha.day + dias);
+    });
+  }
+
+  void _deslizar(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 300) return;
+    _mover(v < 0 ? 1 : -1);
+  }
+
+  void _nuevaCita(DateTime dia, [DateTime? hora]) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CitaFormularioPagina(
+          bd: widget.bd,
+          fechaInicial: dia,
+          horaInicial: hora,
+        ),
+      ),
     );
+  }
+
+  void _tocarHueco(DateTime t) {
+    final limite = _ahora.subtract(const Duration(minutes: minutosDeGracia));
+    if (t.isBefore(limite)) {
+      mostrarMensaje(context, 'Esa hora ya pasó');
+      return;
+    }
+    _nuevaCita(_soloFecha(t), t);
+  }
+
+  void _tocarDiaSemana(DateTime dia) {
+    if (dia.isBefore(_soloFecha(_ahora))) return;
+    _nuevaCita(dia);
   }
 
   String _titulo() {
@@ -164,6 +229,39 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
     );
   }
 
+  Widget _cuerpo() {
+    return StreamBuilder<_Datos>(
+      stream: _obtenerFlujo(),
+      builder: (context, snap) {
+        final datos = snap.data ?? const _Datos([], [], []);
+        final siguiente = _siguienteDe(datos.citas, _ahora)?.cita.id;
+        if (_vista == _Vista.dia) {
+          return _VistaDia(
+            bd: widget.bd,
+            fecha: _fecha,
+            datos: datos,
+            ahora: _ahora,
+            siguienteId: siguiente,
+            onCita: _abrirCita,
+            onHueco: _tocarHueco,
+          );
+        }
+        return _VistaSemana(
+          lunes: _lunesDe(_fecha),
+          datos: datos,
+          ahora: _ahora,
+          siguienteId: siguiente,
+          onCita: _abrirCita,
+          onHueco: _tocarDiaSemana,
+          onDia: (d) => setState(() {
+            _fecha = d;
+            _vista = _Vista.dia;
+          }),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -174,27 +272,30 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
           _encabezado(),
           const Divider(height: 1),
           Expanded(
-            child: StreamBuilder<_Datos>(
-              stream: _obtenerFlujo(),
-              builder: (context, snap) {
-                final datos = snap.data ?? const _Datos([], [], []);
-                if (_vista == _Vista.dia) {
-                  return _VistaDia(
-                    fecha: _fecha,
-                    datos: datos,
-                    onCita: _abrirCita,
-                  );
-                }
-                return _VistaSemana(
-                  lunes: _lunesDe(_fecha),
-                  datos: datos,
-                  onCita: _abrirCita,
-                  onDia: (d) => setState(() {
-                    _fecha = d;
-                    _vista = _Vista.dia;
-                  }),
-                );
-              },
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragEnd: _deslizar,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                layoutBuilder: (actual, anteriores) => Stack(
+                  fit: StackFit.expand,
+                  children: [...anteriores, ?actual],
+                ),
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: Offset(0.06 * _dir, 0),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey('${_vista.name}-$_fecha'),
+                  child: _cuerpo(),
+                ),
+              ),
             ),
           ),
         ],
@@ -220,8 +321,12 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
             onPressed: () => _mover(1),
           ),
           TextButton(
-            onPressed: () =>
-                setState(() => _fecha = _soloFecha(DateTime.now())),
+            onPressed: () => setState(() {
+              _ahora = _reloj();
+              final hoy = _soloFecha(_ahora);
+              _dir = hoy.isBefore(_fecha) ? -1 : 1;
+              _fecha = hoy;
+            }),
             child: const Text('Hoy'),
           ),
           Expanded(
@@ -232,25 +337,10 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          // Pista gris rosado redondeada; las opciones van sin bordes (tema).
-          DecoratedBox(
-            decoration: ShapeDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              shape: const StadiumBorder(),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(3),
-              child: SegmentedButton<_Vista>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: const [
-                  ButtonSegment(value: _Vista.dia, label: Text('Día')),
-                  ButtonSegment(value: _Vista.semana, label: Text('Semana')),
-                ],
-                selected: {_vista},
-                onSelectionChanged: (s) => setState(() => _vista = s.first),
-              ),
-            ),
+          SelectorCapsula<_Vista>(
+            opciones: const [(_Vista.dia, 'Día'), (_Vista.semana, 'Semana')],
+            valor: _vista,
+            onChanged: (v) => setState(() => _vista = v),
           ),
           const SizedBox(width: 4),
         ],
@@ -259,17 +349,33 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
   }
 }
 
-Color _colorFondo(ColorScheme c, EstadoCita e) => switch (e) {
-  EstadoCita.programada => c.primaryContainer,
-  EstadoCita.completada => c.tertiaryContainer,
-  _ => c.surfaceContainerHighest,
-};
+// Verde de "Completada": contrasta ≥3 con el gris rosado en claro y oscuro.
+Color _verde(ColorScheme c) => c.brightness == Brightness.dark
+    ? const Color(0xFF7BD69B)
+    : const Color(0xFF2E7D4F);
 
-Color _colorTexto(ColorScheme c, EstadoCita e) => switch (e) {
-  EstadoCita.programada => c.onPrimaryContainer,
-  EstadoCita.completada => c.onTertiaryContainer,
-  _ => c.onSurfaceVariant,
-};
+bool _esNeutra(EstadoCita e) =>
+    e == EstadoCita.completada || e == EstadoCita.noAsistio;
+
+Color _colorFondo(ColorScheme c, EstadoCita e) =>
+    _esNeutra(e) ? c.surfaceContainer : c.primaryContainer;
+
+Color _colorTexto(ColorScheme c, EstadoCita e) =>
+    _esNeutra(e) ? c.onSurfaceVariant : c.onPrimaryContainer;
+
+// Primera cita programada de hoy cuyo fin es posterior a [ahora]
+// (las citas vienen ordenadas por inicio).
+CitaDetalle? _siguienteDe(List<CitaDetalle> citas, DateTime ahora) {
+  final hoy = _soloFecha(ahora);
+  for (final d in citas) {
+    if (d.cita.estado == EstadoCita.programada &&
+        _soloFecha(d.cita.inicio) == hoy &&
+        d.cita.fin.isAfter(ahora)) {
+      return d;
+    }
+  }
+  return null;
+}
 
 HorarioDia? _horarioDe(List<HorarioDia> hs, DateTime dia) {
   for (final h in hs) {
@@ -283,14 +389,22 @@ double _minutosDelDia(DateTime t, DateTime dia) =>
 
 class _VistaDia extends StatefulWidget {
   const _VistaDia({
+    required this.bd,
     required this.fecha,
     required this.datos,
+    required this.ahora,
+    required this.siguienteId,
     required this.onCita,
+    required this.onHueco,
   });
 
+  final BaseDeDatos bd;
   final DateTime fecha;
   final _Datos datos;
+  final DateTime ahora;
+  final int? siguienteId;
   final void Function(CitaDetalle) onCita;
+  final void Function(DateTime) onHueco;
 
   @override
   State<_VistaDia> createState() => _VistaDiaState();
@@ -299,6 +413,22 @@ class _VistaDia extends StatefulWidget {
 class _VistaDiaState extends State<_VistaDia> {
   static const _alturaHora = 64.0;
   static const _anchoEje = 52.0;
+
+  // Toque en el área vacía: abre una cita nueva a esa hora (redondeada hacia
+  // abajo a 15 min) si cae dentro de la jornada y no sobre un bloqueo.
+  void _tocar(double dy, int ini, HorarioDia? h, bool sinJornada) {
+    if (sinJornada || h == null) return;
+    final dia = widget.fecha;
+    final bruto = ini + dy / _alturaHora * 60;
+    final m = (bruto / 15).floor() * 15;
+    if (m < h.horaInicioMinutos || m >= h.horaFinMinutos) return;
+    final t = DateTime(dia.year, dia.month, dia.day, 0, m);
+    final tBruto = DateTime(dia.year, dia.month, dia.day, 0, bruto.floor());
+    for (final b in widget.datos.bloqueos) {
+      if (!tBruto.isBefore(b.inicio) && tBruto.isBefore(b.fin)) return;
+    }
+    widget.onHueco(t);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -332,7 +462,7 @@ class _VistaDiaState extends State<_VistaDia> {
     if (ini < 0) ini = 0;
     final horas = (fin - ini) ~/ 60;
     final alto = horas * _alturaHora;
-    final ahora = DateTime.now();
+    final ahora = widget.ahora;
     final esHoy = _soloFecha(ahora) == dia;
 
     return LayoutBuilder(
@@ -393,40 +523,68 @@ class _VistaDiaState extends State<_VistaDia> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              rayado: true,
             ),
           for (final d in citas)
-            _bloque(
-              y: y(_minutosDelDia(d.cita.inicio, dia)),
-              yFin: y(_minutosDelDia(d.cita.fin, dia)),
-              ancho: anchoBloques,
-              color: _colorFondo(colores, d.cita.estado),
-              onTap: () => widget.onCita(d),
-              child: Text(
-                '${hora(d.cita.inicio)} · ${d.clienta.nombre}\n${d.servicio.nombre}',
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: _colorTexto(colores, d.cita.estado)),
-              ),
-            ),
+            () {
+              final yi = y(_minutosDelDia(d.cita.inicio, dia));
+              final alto = (y(_minutosDelDia(d.cita.fin, dia)) - yi).clamp(
+                18.0,
+                double.infinity,
+              );
+              return Positioned(
+                left: _anchoEje + 2,
+                top: yi,
+                width: anchoBloques,
+                height: alto,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: _BloqueCita(
+                    key: ValueKey(d.cita.id),
+                    bd: widget.bd,
+                    detalle: d,
+                    alto: alto - 2,
+                    siguiente: d.cita.id == widget.siguienteId,
+                    onTap: () => widget.onCita(d),
+                  ),
+                ),
+              );
+            }(),
           if (esHoy)
             () {
               final m = ahora.hour * 60.0 + ahora.minute;
               if (m < ini || m > fin) return const SizedBox.shrink();
               return Positioned(
-                left: _anchoEje - 4,
+                left: _anchoEje - 5,
                 right: 0,
-                top: y(m),
-                child: Container(height: 2, color: colores.error),
+                top: y(m) - 5,
+                height: 10,
+                child: IgnorePointer(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: colores.error,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      Expanded(
+                        child: Container(height: 2, color: colores.error),
+                      ),
+                    ],
+                  ),
+                ),
               );
             }(),
           if (citas.isEmpty)
             Positioned.fill(
-              child: Center(
-                child: Text(
-                  'Sin citas',
-                  style: TextStyle(color: colores.outline),
+              child: IgnorePointer(
+                child: Center(
+                  child: Text(
+                    'Sin citas',
+                    style: TextStyle(color: colores.outline),
+                  ),
                 ),
               ),
             ),
@@ -447,10 +605,15 @@ class _VistaDiaState extends State<_VistaDia> {
               child: SingleChildScrollView(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 10, bottom: 10),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: alto,
-                    child: Stack(clipBehavior: Clip.none, children: hijos),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (d) =>
+                        _tocar(d.localPosition.dy, ini, h, sinJornada),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: alto,
+                      child: Stack(clipBehavior: Clip.none, children: hijos),
+                    ),
                   ),
                 ),
               ),
@@ -461,14 +624,13 @@ class _VistaDiaState extends State<_VistaDia> {
     );
   }
 
+  // Bloque de bloqueo: gris con barra izquierda.
   Widget _bloque({
     required double y,
     required double yFin,
     required double ancho,
     required Color color,
     required Widget child,
-    VoidCallback? onTap,
-    bool rayado = false,
   }) {
     final alto = (yFin - y).clamp(18.0, double.infinity);
     return Positioned(
@@ -482,22 +644,242 @@ class _VistaDiaState extends State<_VistaDia> {
           color: color,
           borderRadius: BorderRadius.circular(10),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: rayado
-                  ? BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          color: Theme.of(context).colorScheme.outline,
-                          width: 3,
-                        ),
-                      ),
-                    )
-                  : null,
-              child: child,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: Theme.of(context).colorScheme.outline,
+                  width: 3,
+                ),
+              ),
             ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Bloque de una cita en la vista Día (diseño de la maqueta).
+class _BloqueCita extends StatefulWidget {
+  const _BloqueCita({
+    super.key,
+    required this.bd,
+    required this.detalle,
+    required this.alto,
+    required this.siguiente,
+    required this.onTap,
+  });
+
+  final BaseDeDatos bd;
+  final CitaDetalle detalle;
+  final double alto;
+  final bool siguiente;
+  final VoidCallback onTap;
+
+  @override
+  State<_BloqueCita> createState() => _BloqueCitaState();
+}
+
+class _BloqueCitaState extends State<_BloqueCita> {
+  static const _altoFidelidad = 110.0;
+  Stream<ResumenFidelidad>? _fidelidad;
+  int? _clientaFid;
+
+  bool get _quiereFidelidad =>
+      widget.siguiente && widget.alto >= _altoFidelidad;
+
+  // Una sola suscripción, solo para la siguiente cita.
+  void _preparar() {
+    if (!_quiereFidelidad) {
+      _fidelidad = null;
+      _clientaFid = null;
+      return;
+    }
+    final id = widget.detalle.clienta.id;
+    if (_fidelidad == null || _clientaFid != id) {
+      _fidelidad = verFidelidad(widget.bd, id);
+      _clientaFid = id;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _preparar();
+  }
+
+  @override
+  void didUpdateWidget(_BloqueCita old) {
+    super.didUpdateWidget(old);
+    _preparar();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    final base = Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+    final d = widget.detalle;
+    final est = d.cita.estado;
+    final neutra = _esNeutra(est);
+    final sig = widget.siguiente;
+    final compacto = widget.alto < 56;
+    final texto = _colorTexto(c, est);
+    final detalle =
+        '${hora(d.cita.inicio)} – ${hora(d.cita.fin)} · ${d.servicio.nombre}';
+    final estiloNombre = base.copyWith(
+      color: texto,
+      fontSize: sig ? 17 : 15,
+      fontWeight: FontWeight.w700,
+    );
+    final estiloDetalle = base.copyWith(
+      color: texto,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+    );
+
+    var tam = sig ? 40.0 : (compacto ? 32.0 : 36.0);
+    if (tam > widget.alto - 8) tam = widget.alto - 8;
+    final circulo = tam >= 24
+        ? Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Container(
+              width: tam,
+              height: tam,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: neutra
+                    ? c.surfaceContainerHighest
+                    : c.surfaceContainerLow,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                iniciales(d.clienta.nombre),
+                style: TextStyle(
+                  color: texto,
+                  fontSize: compacto ? 12 : 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          )
+        : const SizedBox.shrink();
+
+    Widget? etiqueta;
+    if (sig) {
+      etiqueta = DecoratedBox(
+        decoration: ShapeDecoration(
+          color: c.surfaceContainerLow,
+          shape: const StadiumBorder(),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Text(
+            'Siguiente',
+            style: TextStyle(
+              color: c.onPrimaryContainer,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      );
+    } else if (est == EstadoCita.completada) {
+      etiqueta = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_circle, size: 16, color: _verde(c)),
+          const SizedBox(width: 4),
+          Text(
+            'Completada',
+            style: TextStyle(
+              color: _verde(c),
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      );
+    } else if (est == EstadoCita.noAsistio) {
+      etiqueta = Text(
+        'No asistió',
+        style: TextStyle(
+          color: c.onSurfaceVariant,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+      );
+    }
+
+    final Widget centro;
+    if (compacto) {
+      centro = Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: d.clienta.nombre, style: estiloNombre),
+            TextSpan(text: ' · $detalle', style: estiloDetalle),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    } else {
+      centro = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            d.clienta.nombre,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: estiloNombre,
+          ),
+          Text(
+            detalle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: estiloDetalle,
+          ),
+          if (_fidelidad != null)
+            StreamBuilder<ResumenFidelidad>(
+              stream: _fidelidad,
+              builder: (context, snap) {
+                final r = snap.data;
+                if (r == null) return const SizedBox.shrink();
+                final nombre = r.promocion?.nombre;
+                return Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    nombre == null || nombre.isEmpty
+                        ? textoFidelidad(r)
+                        : '${textoFidelidad(r)} · $nombre',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: estiloDetalle,
+                  ),
+                );
+              },
+            ),
+        ],
+      );
+    }
+
+    return Material(
+      color: _colorFondo(c, est),
+      borderRadius: BorderRadius.circular(sig ? 20 : 18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              circulo,
+              Expanded(child: centro),
+              if (etiqueta != null) ...[const SizedBox(width: 8), etiqueta],
+            ],
           ),
         ),
       ),
@@ -509,19 +891,25 @@ class _VistaSemana extends StatelessWidget {
   const _VistaSemana({
     required this.lunes,
     required this.datos,
+    required this.ahora,
+    required this.siguienteId,
     required this.onCita,
     required this.onDia,
+    required this.onHueco,
   });
 
   final DateTime lunes;
   final _Datos datos;
+  final DateTime ahora;
+  final int? siguienteId;
   final void Function(CitaDetalle) onCita;
   final void Function(DateTime) onDia;
+  final void Function(DateTime) onHueco;
 
   @override
   Widget build(BuildContext context) {
     final colores = Theme.of(context).colorScheme;
-    final hoy = _soloFecha(DateTime.now());
+    final hoy = _soloFecha(ahora);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -535,6 +923,55 @@ class _VistaSemana extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _chip(BuildContext context, ColorScheme colores, CitaDetalle d) {
+    final est = d.cita.estado;
+    final sig = d.cita.id == siguienteId;
+    final color = _colorTexto(colores, est);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Material(
+        color: _colorFondo(colores, est),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: sig
+              ? BorderSide(color: colores.onPrimaryContainer, width: 1.5)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onCita(d),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: [
+                if (est == EstadoCita.completada)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 3),
+                    child: Icon(
+                      Icons.check_circle,
+                      size: 12,
+                      color: _verde(colores),
+                    ),
+                  ),
+                Expanded(
+                  child: Text(
+                    '${hora(d.cita.inicio)} ${d.clienta.nombre}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: color,
+                      fontWeight: sig ? FontWeight.w800 : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -578,34 +1015,14 @@ class _VistaSemana extends StatelessWidget {
           ),
           const Divider(height: 1),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(3),
-              children: [
-                for (final d in citas)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Material(
-                      color: _colorFondo(colores, d.cita.estado),
-                      borderRadius: BorderRadius.circular(10),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => onCita(d),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Text(
-                            '${hora(d.cita.inicio)} ${d.clienta.nombre}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: _colorTexto(colores, d.cita.estado),
-                                ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            // Tocar el espacio vacío de la columna abre una cita nueva ese día.
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onHueco(dia),
+              child: ListView(
+                padding: const EdgeInsets.all(3),
+                children: [for (final d in citas) _chip(context, colores, d)],
+              ),
             ),
           ),
         ],

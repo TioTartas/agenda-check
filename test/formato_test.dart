@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nails_check/logica/formato.dart';
 
 void main() {
+  pruebasTablero();
   final d = DateTime(2026, 12, 7, 9, 5); // lunes
 
   test('fechaCorta', () => expect(fechaCorta(d), '07/12/2026'));
@@ -30,5 +31,35 @@ void main() {
   test('fechaLarga', () {
     expect(fechaLarga(d), 'lunes 7 de diciembre de 2026');
     expect(fechaLarga(DateTime(2026, 3, 1)), 'domingo 1 de marzo de 2026');
+  });
+}
+
+void pruebasTablero() {
+  final ahora = DateTime(2026, 12, 9, 12); // miércoles
+  test('haceDias', () {
+    expect(haceDias(null, ahora), 'Nunca');
+    expect(haceDias(DateTime(2026, 12, 9, 1), ahora), 'Hoy');
+    expect(haceDias(DateTime(2026, 12, 8, 23), ahora), 'Ayer');
+    expect(haceDias(DateTime(2026, 12, 4), ahora), 'Hace 5 días');
+  });
+  test('diaRelativo', () {
+    expect(diaRelativo(DateTime(2026, 12, 9, 18), ahora), 'hoy');
+    expect(diaRelativo(DateTime(2026, 12, 10), ahora), 'mañana');
+    expect(diaRelativo(DateTime(2026, 12, 11), ahora), 'viernes');
+    expect(diaRelativo(DateTime(2026, 12, 15), ahora), 'martes');
+    expect(diaRelativo(DateTime(2026, 12, 16), ahora), '16/12');
+  });
+  test('saludo', () {
+    expect(saludo(DateTime(2026, 1, 1, 4, 59)), 'Buenas noches');
+    expect(saludo(DateTime(2026, 1, 1, 5)), 'Buenos días');
+    expect(saludo(DateTime(2026, 1, 1, 11, 59)), 'Buenos días');
+    expect(saludo(DateTime(2026, 1, 1, 12)), 'Buenas tardes');
+    expect(saludo(DateTime(2026, 1, 1, 18, 59)), 'Buenas tardes');
+    expect(saludo(DateTime(2026, 1, 1, 19)), 'Buenas noches');
+  });
+  test('soloFecha y lunesDe', () {
+    expect(soloFecha(ahora), DateTime(2026, 12, 9));
+    expect(lunesDe(ahora), DateTime(2026, 12, 7));
+    expect(lunesDe(DateTime(2026, 12, 13, 8)), DateTime(2026, 12, 7));
   });
 }

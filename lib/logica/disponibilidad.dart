@@ -73,3 +73,39 @@ List<DateTime> calcularHorasDisponibles({
   }
   return resultado;
 }
+
+/// Cuenta los tramos libres de [fecha] desde [desdeMinutos] hasta el cierre
+/// donde cabe al menos [minimoMinutos]. Un tramo libre continuo cuenta como 1.
+/// Los ocupados pueden solaparse o salirse de la jornada.
+int contarHuecos({
+  required DateTime fecha,
+  required JornadaDia? jornada,
+  required List<Intervalo> ocupados,
+  required int desdeMinutos,
+  required int minimoMinutos,
+}) {
+  if (jornada == null || !jornada.abierto || minimoMinutos <= 0) return 0;
+  final medianoche = DateTime(fecha.year, fecha.month, fecha.day);
+  final fin = jornada.finMinutos;
+  final inicio = desdeMinutos > jornada.inicioMinutos
+      ? desdeMinutos
+      : jornada.inicioMinutos;
+  // Ocupados en minutos del día, ordenados por inicio.
+  final tramos = [
+    for (final o in ocupados)
+      (
+        o.inicio.difference(medianoche).inMinutes,
+        o.fin.difference(medianoche).inMinutes,
+      ),
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  var cursor = inicio;
+  var huecos = 0;
+  for (final t in tramos) {
+    if (t.$2 <= cursor) continue;
+    if (t.$1 >= fin) break;
+    if (t.$1 - cursor >= minimoMinutos) huecos++;
+    cursor = t.$2;
+  }
+  if (fin - cursor >= minimoMinutos) huecos++;
+  return huecos;
+}

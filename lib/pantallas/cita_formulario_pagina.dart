@@ -15,11 +15,16 @@ class CitaFormularioPagina extends StatefulWidget {
     required this.bd,
     this.fechaInicial,
     this.reprogramar,
+    this.horaInicial,
   });
 
   final BaseDeDatos bd;
   final DateTime? fechaInicial;
   final CitaDetalle? reprogramar;
+  // Hora sugerida (solo se usan hora y minuto; el día es [fechaInicial]).
+  // Al cargar las horas libres del servicio elegido se marca sola si cabe;
+  // si no cabe se avisa. Se ignora al reprogramar.
+  final DateTime? horaInicial;
 
   @override
   State<CitaFormularioPagina> createState() => _CitaFormularioPaginaState();
@@ -43,6 +48,9 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   DateTime? _horaElegida;
   Future<({bool abierto, List<DateTime> horas})>? _horas;
   bool _guardando = false;
+  bool _eligioAMano = false;
+  String? _aviso;
+  int _generacion = 0;
 
   bool get _reprogramando => widget.reprogramar != null;
 
@@ -75,6 +83,8 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
 
   void _recalcular() {
     _horaElegida = null;
+    _aviso = null;
+    final gen = ++_generacion;
     final dur = _duracion;
     if (dur == null) {
       _horas = null;
@@ -90,8 +100,28 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
         duracionMinutos: dur,
         excluirCitaId: widget.reprogramar?.cita.id,
       );
+      _aplicarHoraInicial(gen, horas);
       return (abierto: horario?.abierto ?? false, horas: horas);
     }();
+  }
+
+  // Marca la hora sugerida si está libre; si no, deja un aviso.
+  void _aplicarHoraInicial(int gen, List<DateTime> horas) {
+    final sugerida = widget.horaInicial;
+    if (_reprogramando || sugerida == null || _eligioAMano) return;
+    if (gen != _generacion || !mounted) return;
+    DateTime? coincide;
+    for (final h in horas) {
+      if (h.hour == sugerida.hour && h.minute == sugerida.minute) coincide = h;
+    }
+    setState(() {
+      if (coincide != null) {
+        _horaElegida = coincide;
+      } else {
+        _aviso =
+            'A las ${hora(sugerida)} no cabe este servicio. Elige otra hora.';
+      }
+    });
   }
 
   Future<void> _elegirFecha() async {
@@ -165,6 +195,14 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_aviso != null && _horaElegida == null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _aviso!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -173,7 +211,10 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
                   ChoiceChip(
                     label: Text(hora(h)),
                     selected: _horaElegida == h,
-                    onSelected: (_) => setState(() => _horaElegida = h),
+                    onSelected: (_) => setState(() {
+                      _horaElegida = h;
+                      _eligioAMano = true;
+                    }),
                   ),
               ],
             ),

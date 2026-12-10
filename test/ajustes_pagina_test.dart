@@ -33,7 +33,7 @@ void main() {
 
       await tester.pumpWidget(NailsCheckApp(bd: bd));
       await _esperar(tester);
-      expect(find.text('nailsCheck'), findsWidgets);
+      expect(find.textContaining('nailsCheck'), findsWidgets);
 
       await tester.tap(find.byIcon(Icons.settings));
       await tester.pump(const Duration(seconds: 1));
@@ -49,7 +49,7 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pump(const Duration(seconds: 1));
       await _esperar(tester);
-      expect(find.text('Salón Luna'), findsOneWidget);
+      expect(find.textContaining('Salón Luna'), findsOneWidget);
 
       await _cerrar(tester, bd);
     },

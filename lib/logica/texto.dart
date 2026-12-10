@@ -24,3 +24,13 @@ bool coincideClienta({
   final digitos = texto.replaceAll(RegExp(r'\s+'), '');
   return digitos.isNotEmpty && (telefono ?? '').contains(digitos);
 }
+
+// Iniciales de un nombre: primera letra del primer nombre y de la última
+// palabra, en mayúscula ("Ángela Núñez" -> "ÁN", "Ana" -> "A").
+String iniciales(String nombre) {
+  final partes = nombre.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+  if (partes.isEmpty) return '';
+  final primera = partes.first.substring(0, 1).toUpperCase();
+  if (partes.length == 1) return primera;
+  return primera + partes.last.substring(0, 1).toUpperCase();
+}

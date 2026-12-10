@@ -53,3 +53,43 @@ String fechaConDia(DateTime d) =>
 /// "lunes 7 de diciembre de 2026"
 String fechaLarga(DateTime d) =>
     '${diaSemanaNombre(d.weekday)} ${d.day} de ${_meses[d.month - 1]} de ${d.year}';
+
+/// Medianoche del día de [d].
+DateTime soloFecha(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// Lunes de la semana de [d] (a medianoche).
+DateTime lunesDe(DateTime d) =>
+    DateTime(d.year, d.month, d.day - (d.weekday - 1));
+
+// Días de calendario de [a] a [b] (b posterior = positivo).
+int _diasEntre(DateTime a, DateTime b) => DateTime.utc(
+  b.year,
+  b.month,
+  b.day,
+).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
+/// "Hoy", "Ayer", "Hace N días" o "Nunca" si [fecha] es null.
+String haceDias(DateTime? fecha, DateTime ahora) {
+  if (fecha == null) return 'Nunca';
+  final n = _diasEntre(fecha, ahora);
+  if (n <= 0) return 'Hoy';
+  if (n == 1) return 'Ayer';
+  return 'Hace $n días';
+}
+
+/// "hoy", "mañana", el día de la semana (próximos 6 días) o "dd/mm".
+String diaRelativo(DateTime fecha, DateTime ahora) {
+  final n = _diasEntre(ahora, fecha);
+  if (n == 0) return 'hoy';
+  if (n == 1) return 'mañana';
+  if (n >= 2 && n <= 6) return diaSemanaNombre(fecha.weekday);
+  return diaMes(fecha);
+}
+
+/// Saludo según la hora: 5-11 días, 12-18 tardes, el resto noches.
+String saludo(DateTime ahora) {
+  final h = ahora.hour;
+  if (h >= 5 && h < 12) return 'Buenos días';
+  if (h >= 12 && h < 19) return 'Buenas tardes';
+  return 'Buenas noches';
+}

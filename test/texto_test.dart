@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nails_check/logica/texto.dart';
 
 void main() {
+  pruebasIniciales();
   test('normalizar quita acentos y mayúsculas', () {
     expect(normalizar('Ána LÓPEZ Ñu'), 'ana lopez nu');
   });
@@ -34,5 +35,15 @@ void main() {
     test('sin coincidencia', () {
       expect(coincideClienta(nombre: 'Bea', busqueda: 'zoe'), isFalse);
     });
+  });
+}
+
+void pruebasIniciales() {
+  test('iniciales', () {
+    expect(iniciales('Ana'), 'A');
+    expect(iniciales('  ana   lópez  '), 'AL');
+    expect(iniciales('Ángela Núñez'), 'ÁN');
+    expect(iniciales('María José Pérez Gómez'), 'MG');
+    expect(iniciales('  '), '');
   });
 }
