@@ -4,7 +4,10 @@ import '../datos/base_de_datos.dart';
 import '../datos/bloqueos_repo.dart';
 import '../logica/formato.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
+import '../widgets/fila_tarjeta.dart';
+import '../widgets/hoja_inferior.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
@@ -119,6 +122,21 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
     }
   }
 
+  Future<void> _nuevo() async {
+    final mensaje = await abrirHoja<String>(
+      context,
+      titulo: 'Nuevo bloqueo',
+      alta: true,
+      contenido: (ctx) => BloqueoFormulario(
+        bd: widget.bd,
+        alTerminar: (m) => Navigator.pop(ctx, m ?? ''),
+      ),
+    );
+    if (mensaje != null && mensaje.isNotEmpty && mounted) {
+      mostrarMensaje(context, mensaje);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bd = widget.bd;
@@ -141,10 +159,7 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => BloqueoFormularioPagina(bd: bd)),
-        ),
+        onPressed: _nuevo,
         icon: const Icon(Icons.add),
         label: const Text('Nuevo bloqueo'),
       ),
@@ -158,25 +173,32 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
           final ids = {for (final b in bloqueos) b.id};
           _claves.removeWhere((id, _) => !ids.contains(id));
           if (bloqueos.isEmpty) {
-            return const Center(
-              child: Text('No hay bloqueos. Agrega uno con el botón de abajo.'),
+            return EstadoVacio(
+              icono: Icons.event_busy,
+              titulo: 'No hay bloqueos',
+              texto: 'Bloquea horas de comida, días libres o vacaciones para que no se agenden citas.',
+              accion: 'Agregar bloqueo',
+              onAccion: _nuevo,
             );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 88),
+          return ListView.separated(
+            padding: rellenoLista(),
+            separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
             itemCount: bloqueos.length,
             itemBuilder: (context, i) {
               final b = bloqueos[i];
               return FilaAnimada(
                 key: _claves.putIfAbsent(b.id, GlobalKey<FilaAnimadaState>.new),
                 animarEntrada: _animar.contains(b.id),
-                child: ListTile(
-                  leading: Icon(b.serieId != null ? Icons.repeat : Icons.block),
-                  title: Text(
-                    '${textoFechaBloqueo(b)}  ·  ${textoHorasBloqueo(b)}',
+                child: FilaTarjeta(
+                  inicio: IconoRedondeado(
+                    icono: b.serieId != null ? Icons.repeat : Icons.block,
+                    tamano: 40,
+                    suave: true,
                   ),
-                  subtitle: b.motivo == null ? null : Text(b.motivo!),
-                  trailing: IconButton(
+                  titulo: '${textoFechaBloqueo(b)}  ·  ${textoHorasBloqueo(b)}',
+                  subtitulo: b.motivo,
+                  fin: IconButton(
                     tooltip: 'Borrar',
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () => _borrar(b),
@@ -191,18 +213,23 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
   }
 }
 
-// Formulario para crear un bloqueo suelto o una serie repetida.
-class BloqueoFormularioPagina extends StatefulWidget {
-  const BloqueoFormularioPagina({super.key, required this.bd});
+// Formulario (contenido de una hoja) para crear un bloqueo suelto o una serie
+// repetida. [alTerminar] cierra la hoja, con un mensaje opcional.
+class BloqueoFormulario extends StatefulWidget {
+  const BloqueoFormulario({
+    super.key,
+    required this.bd,
+    required this.alTerminar,
+  });
 
   final BaseDeDatos bd;
+  final void Function(String? mensaje) alTerminar;
 
   @override
-  State<BloqueoFormularioPagina> createState() =>
-      _BloqueoFormularioPaginaState();
+  State<BloqueoFormulario> createState() => _BloqueoFormularioState();
 }
 
-class _BloqueoFormularioPaginaState extends State<BloqueoFormularioPagina> {
+class _BloqueoFormularioState extends State<BloqueoFormulario> {
   static const _motivosRapidos = ['Vacaciones', 'Comida', 'Cita personal'];
 
   final _motivo = TextEditingController();
@@ -332,10 +359,10 @@ class _BloqueoFormularioPaginaState extends State<BloqueoFormularioPagina> {
         );
         return;
       }
-      mostrarMensaje(
-        context,
+      widget.alTerminar(
         n == 1 ? 'Se creó 1 bloqueo' : 'Se crearon $n bloqueos',
       );
+      return;
     } else {
       final d = _fechaInicio;
       await crearBloqueo(
@@ -357,158 +384,144 @@ class _BloqueoFormularioPaginaState extends State<BloqueoFormularioPagina> {
       );
       if (!mounted) return;
     }
-    Navigator.pop(context);
+    widget.alTerminar(null);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo bloqueo')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          leading: const Icon(Icons.event),
+          title: const Text('Fecha'),
+          subtitle: Text(fechaConDia(_fechaInicio)),
+          onTap: _cambiarFechaInicio,
+        ),
+        CheckboxListTile(
+          title: const Text('Todo el día'),
+          value: _todoElDia,
+          onChanged: (v) => setState(() {
+            _todoElDia = v ?? false;
+            if (_todoElDia) _repetir = false;
+          }),
+        ),
+        if (_todoElDia)
+          ListTile(
+            leading: const Icon(Icons.event_available),
+            title: const Text('Hasta el día (opcional, para varios días)'),
+            subtitle: Text(
+              _fechaFin == null ? 'Solo ese día' : fechaConDia(_fechaFin!),
+            ),
+            trailing: _fechaFin == null
+                ? null
+                : IconButton(
+                    tooltip: 'Quitar',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => _fechaFin = null),
+                  ),
+            onTap: _cambiarFechaFin,
+          )
+        else
+          Row(
             children: [
-              ListTile(
-                leading: const Icon(Icons.event),
-                title: const Text('Fecha'),
-                subtitle: Text(fechaConDia(_fechaInicio)),
-                onTap: _cambiarFechaInicio,
-              ),
-              CheckboxListTile(
-                title: const Text('Todo el día'),
-                value: _todoElDia,
-                onChanged: (v) => setState(() {
-                  _todoElDia = v ?? false;
-                  if (_todoElDia) _repetir = false;
-                }),
-              ),
-              if (_todoElDia)
-                ListTile(
-                  leading: const Icon(Icons.event_available),
-                  title: const Text(
-                    'Hasta el día (opcional, para varios días)',
-                  ),
-                  subtitle: Text(
-                    _fechaFin == null
-                        ? 'Solo ese día'
-                        : fechaConDia(_fechaFin!),
-                  ),
-                  trailing: _fechaFin == null
-                      ? null
-                      : IconButton(
-                          tooltip: 'Quitar',
-                          icon: const Icon(Icons.close),
-                          onPressed: () => setState(() => _fechaFin = null),
-                        ),
-                  onTap: _cambiarFechaFin,
-                )
-              else
-                Row(
-                  children: [
-                    Expanded(
-                      child: ListTile(
-                        leading: const Icon(Icons.schedule),
-                        title: const Text('Hora de inicio'),
-                        subtitle: Text(horaMinutos(_minutos(_horaInicio))),
-                        onTap: () async {
-                          final t = await _elegirHora(_horaInicio);
-                          if (t != null) setState(() => _horaInicio = t);
-                        },
-                      ),
-                    ),
-                    Expanded(
-                      child: ListTile(
-                        leading: const Icon(Icons.schedule),
-                        title: const Text('Hora de fin'),
-                        subtitle: Text(horaMinutos(_minutos(_horaFin))),
-                        onTap: () async {
-                          final t = await _elegirHora(_horaFin);
-                          if (t != null) setState(() => _horaFin = t);
-                        },
-                      ),
-                    ),
-                  ],
+              Expanded(
+                child: ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: const Text('Hora de inicio'),
+                  subtitle: Text(horaMinutos(_minutos(_horaInicio))),
+                  onTap: () async {
+                    final t = await _elegirHora(_horaInicio);
+                    if (t != null) setState(() => _horaInicio = t);
+                  },
                 ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final m in _motivosRapidos)
-                    ChoiceChip(
-                      label: Text(m),
-                      selected: _motivo.text == m,
-                      onSelected: (_) => setState(() => _motivo.text = m),
-                    ),
-                ],
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _motivo,
-                decoration: const InputDecoration(
-                  labelText: 'Motivo (opcional)',
+              Expanded(
+                child: ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: const Text('Hora de fin'),
+                  subtitle: Text(horaMinutos(_minutos(_horaFin))),
+                  onTap: () async {
+                    final t = await _elegirHora(_horaFin);
+                    if (t != null) setState(() => _horaFin = t);
+                  },
                 ),
-                onChanged: (_) => setState(() {}),
               ),
-              const SizedBox(height: 8),
-              CheckboxListTile(
-                title: const Text('Repetir'),
-                subtitle: _todoElDia
-                    ? const Text('No disponible con "Todo el día"')
-                    : null,
-                value: _repetir,
-                onChanged: _todoElDia
-                    ? null
-                    : (v) => setState(() {
-                        _repetir = v ?? false;
-                        if (_repetir && _dias.isEmpty) {
-                          _dias.add(_fechaInicio.weekday);
-                        }
-                      }),
-              ),
-              if (_repetir) ...[
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (var i = 0; i < 7; i++)
-                      FilterChip(
-                        label: Text(_letrasDias[i]),
-                        selected: _dias.contains(i + 1),
-                        onSelected: (s) => setState(() {
-                          if (s) {
-                            _dias.add(i + 1);
-                          } else {
-                            _dias.remove(i + 1);
-                          }
-                        }),
-                      ),
-                  ],
-                ),
-                ListTile(
-                  leading: const Icon(Icons.event_repeat),
-                  title: const Text('Repetir hasta (máximo 1 año)'),
-                  subtitle: Text(
-                    _repetirHasta == null
-                        ? 'Elige una fecha'
-                        : fechaConDia(_repetirHasta!),
-                  ),
-                  onTap: _cambiarRepetirHasta,
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(onPressed: _guardar, child: const Text('Guardar')),
             ],
           ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final m in _motivosRapidos)
+              ChoiceChip(
+                label: Text(m),
+                selected: _motivo.text == m,
+                onSelected: (_) => setState(() => _motivo.text = m),
+              ),
+          ],
         ),
-      ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _motivo,
+          decoration: const InputDecoration(labelText: 'Motivo (opcional)'),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 8),
+        CheckboxListTile(
+          title: const Text('Repetir'),
+          subtitle: _todoElDia
+              ? const Text('No disponible con "Todo el día"')
+              : null,
+          value: _repetir,
+          onChanged: _todoElDia
+              ? null
+              : (v) => setState(() {
+                  _repetir = v ?? false;
+                  if (_repetir && _dias.isEmpty) {
+                    _dias.add(_fechaInicio.weekday);
+                  }
+                }),
+        ),
+        if (_repetir) ...[
+          Wrap(
+            spacing: 8,
+            children: [
+              for (var i = 0; i < 7; i++)
+                FilterChip(
+                  label: Text(_letrasDias[i]),
+                  selected: _dias.contains(i + 1),
+                  onSelected: (s) => setState(() {
+                    if (s) {
+                      _dias.add(i + 1);
+                    } else {
+                      _dias.remove(i + 1);
+                    }
+                  }),
+                ),
+            ],
+          ),
+          ListTile(
+            leading: const Icon(Icons.event_repeat),
+            title: const Text('Repetir hasta (máximo 1 año)'),
+            subtitle: Text(
+              _repetirHasta == null
+                  ? 'Elige una fecha'
+                  : fechaConDia(_repetirHasta!),
+            ),
+            onTap: _cambiarRepetirHasta,
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+        const SizedBox(height: 24),
+        FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+      ],
     );
   }
 }

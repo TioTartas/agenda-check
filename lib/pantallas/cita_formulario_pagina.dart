@@ -5,10 +5,20 @@ import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/disponibilidad_repo.dart';
 import '../logica/formato.dart';
+import '../logica/texto.dart';
+import '../widgets/avatar_iniciales.dart';
+import '../widgets/buscador_pildora.dart';
+import '../widgets/esqueleto.dart';
+import '../widgets/estado_vacio.dart';
+import '../widgets/fila_tarjeta.dart';
+import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
-import 'elegir_clienta_dialogo.dart';
+import 'clienta_detalle_pagina.dart';
 
-// Formulario para crear una cita o reprogramar una existente.
+enum _Paso { clienta, servicio, dia, hora }
+
+// Formulario por pasos para crear una cita (clienta, servicio, día, hora) o
+// reprogramar una existente (día, hora).
 class CitaFormularioPagina extends StatefulWidget {
   const CitaFormularioPagina({
     super.key,
@@ -16,6 +26,7 @@ class CitaFormularioPagina extends StatefulWidget {
     this.fechaInicial,
     this.reprogramar,
     this.horaInicial,
+    this.clientaInicial,
   });
 
   final BaseDeDatos bd;
@@ -25,6 +36,9 @@ class CitaFormularioPagina extends StatefulWidget {
   // Al cargar las horas libres del servicio elegido se marca sola si cabe;
   // si no cabe se avisa. Se ignora al reprogramar.
   final DateTime? horaInicial;
+  // Clienta ya elegida: se empieza en el paso de servicio. Se ignora al
+  // reprogramar.
+  final Clienta? clientaInicial;
 
   @override
   State<CitaFormularioPagina> createState() => _CitaFormularioPaginaState();
@@ -36,13 +50,16 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             ..where((t) => t.activo.equals(true))
             ..orderBy([(t) => OrderingTerm(expression: t.nombre)]))
           .get();
+  late Future<List<Clienta>> _clientas = _cargarClientas();
   final _notas = TextEditingController();
+  final _busqueda = TextEditingController();
   late final DateTime _hoy = DateTime(
     DateTime.now().year,
     DateTime.now().month,
     DateTime.now().day,
   );
   late DateTime _fecha;
+  late bool _diaElegido;
   Clienta? _clienta;
   Servicio? _servicio;
   DateTime? _horaElegida;
@@ -51,8 +68,21 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   bool _eligioAMano = false;
   String? _aviso;
   int _generacion = 0;
+  int _paso = 0;
+  int _direccion = 1;
 
   bool get _reprogramando => widget.reprogramar != null;
+
+  List<_Paso> get _pasos => _reprogramando
+      ? const [_Paso.dia, _Paso.hora]
+      : const [_Paso.clienta, _Paso.servicio, _Paso.dia, _Paso.hora];
+
+  static const _nombres = {
+    _Paso.clienta: 'Clienta',
+    _Paso.servicio: 'Servicio',
+    _Paso.dia: 'Día',
+    _Paso.hora: 'Hora',
+  };
 
   @override
   void initState() {
@@ -62,6 +92,11 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     var f = DateTime(base.year, base.month, base.day);
     if (f.isBefore(_hoy)) f = _hoy;
     _fecha = f;
+    _diaElegido = r != null || widget.fechaInicial != null;
+    if (r == null && widget.clientaInicial != null) {
+      _clienta = widget.clientaInicial;
+      _paso = 1;
+    }
     if (r != null) {
       _clienta = r.clienta;
       _servicio = r.servicio;
@@ -72,7 +107,14 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   @override
   void dispose() {
     _notas.dispose();
+    _busqueda.dispose();
     super.dispose();
+  }
+
+  Future<List<Clienta>> _cargarClientas() {
+    return (widget.bd.select(
+      widget.bd.clientas,
+    )..orderBy([(t) => OrderingTerm(expression: t.nombre)])).get();
   }
 
   int? get _duracion => _reprogramando
@@ -80,6 +122,29 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             .difference(widget.reprogramar!.cita.inicio)
             .inMinutes
       : _servicio?.duracionMinutos;
+
+  bool _completo(_Paso p) => switch (p) {
+    _Paso.clienta => _clienta != null,
+    _Paso.servicio => _servicio != null,
+    _Paso.dia => _diaElegido,
+    _Paso.hora => _horaElegida != null,
+  };
+
+  // Se puede ir al paso [j] si todos los anteriores están completos.
+  bool _puedeIr(int j) {
+    for (var i = 0; i < j; i++) {
+      if (!_completo(_pasos[i])) return false;
+    }
+    return true;
+  }
+
+  void _irA(int j) {
+    if (j == _paso || j < 0 || j >= _pasos.length || !_puedeIr(j)) return;
+    setState(() {
+      _direccion = j > _paso ? 1 : -1;
+      _paso = j;
+    });
+  }
 
   void _recalcular() {
     _horaElegida = null;
@@ -124,6 +189,14 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     });
   }
 
+  void _ponerFecha(DateTime f) {
+    setState(() {
+      _fecha = f;
+      _diaElegido = true;
+      _recalcular();
+    });
+  }
+
   Future<void> _elegirFecha() async {
     final f = await showDatePicker(
       context: context,
@@ -131,21 +204,34 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       firstDate: _hoy,
       lastDate: DateTime(_hoy.year + 1, _hoy.month, _hoy.day),
     );
-    if (f != null) {
-      setState(() {
-        _fecha = f;
-        _recalcular();
-      });
-    }
+    if (f != null) _ponerFecha(f);
   }
 
-  Future<void> _elegirClienta() async {
-    final c = await elegirClienta(context, widget.bd);
-    if (c != null && mounted) setState(() => _clienta = c);
+  void _elegirClienta(Clienta c) {
+    setState(() => _clienta = c);
+    _irA(_pasos.indexOf(_Paso.servicio));
   }
 
-  void _mensaje(String texto) {
-    mostrarMensaje(context, texto);
+  Future<void> _crearClienta() async {
+    final id = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(builder: (_) => ClientaDetallePagina(bd: widget.bd)),
+    );
+    if (id == null || !mounted) return;
+    final c = await (widget.bd.select(
+      widget.bd.clientas,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (!mounted) return;
+    setState(() => _clientas = _cargarClientas());
+    if (c != null) _elegirClienta(c);
+  }
+
+  void _elegirServicio(Servicio s) {
+    setState(() {
+      _servicio = s;
+      _recalcular();
+    });
+    _irA(_pasos.indexOf(_Paso.dia));
   }
 
   Future<void> _guardar() async {
@@ -168,12 +254,268 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       Navigator.pop(context, true);
     } on ArgumentError catch (e) {
       if (!mounted) return;
-      _mensaje('${e.message}');
+      mostrarMensaje(context, '${e.message}');
       setState(() {
         _guardando = false;
         _recalcular();
       });
     }
+  }
+
+  // ---------- Encabezado ----------
+
+  Widget _pastilla({
+    required String texto,
+    Widget? avatar,
+    IconData? icono,
+    VoidCallback? onTap,
+  }) {
+    return ActionChip(
+      avatar: avatar ?? (icono == null ? null : Icon(icono, size: 18)),
+      label: Text(texto),
+      onPressed: onTap,
+    );
+  }
+
+  Widget _encabezado() {
+    final tema = Theme.of(context);
+    final pasos = _pasos;
+    final r = widget.reprogramar;
+    final chips = <Widget>[];
+    if (_reprogramando) {
+      chips.add(
+        _pastilla(
+          texto: _clienta!.nombre,
+          avatar: AvatarIniciales(nombre: _clienta!.nombre, tamano: 22),
+        ),
+      );
+      chips.add(
+        _pastilla(
+          texto: '${_servicio!.nombre} · $_duracion min',
+          icono: Icons.spa,
+        ),
+      );
+    }
+    for (var i = 0; i < pasos.length; i++) {
+      final p = pasos[i];
+      if (!_completo(p)) continue;
+      VoidCallback? ir() => _puedeIr(i) ? () => _irA(i) : null;
+      switch (p) {
+        case _Paso.clienta:
+          chips.add(
+            _pastilla(
+              texto: _clienta!.nombre,
+              avatar: AvatarIniciales(nombre: _clienta!.nombre, tamano: 22),
+              onTap: ir(),
+            ),
+          );
+        case _Paso.servicio:
+          chips.add(
+            _pastilla(texto: _servicio!.nombre, icono: Icons.spa, onTap: ir()),
+          );
+        case _Paso.dia:
+          chips.add(
+            _pastilla(
+              texto: fechaConDia(_fecha),
+              icono: Icons.event,
+              onTap: ir(),
+            ),
+          );
+        case _Paso.hora:
+          chips.add(
+            _pastilla(
+              texto: hora(_horaElegida!),
+              icono: Icons.schedule,
+              onTap: ir(),
+            ),
+          );
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              for (var i = 0; i < pasos.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: i <= _paso ? 1 : 0,
+                      minHeight: 6,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Paso ${_paso + 1} de ${pasos.length} · ${_nombres[pasos[_paso]]}',
+            style: tema.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (r != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Ahora: ${fechaConDia(r.cita.inicio)} ${hora(r.cita.inicio)}',
+              style: tema.textTheme.bodyMedium?.copyWith(
+                color: tema.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (chips.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 0, children: chips),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------- Pasos ----------
+
+  // Esqueleto sin desbordar en pantallas bajas.
+  Widget _esqueleto({bool avatar = true}) => SingleChildScrollView(
+    physics: const NeverScrollableScrollPhysics(),
+    child: EsqueletoLista(avatar: avatar),
+  );
+
+  Widget _pasoClienta() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: BuscadorPildora(
+            controlador: _busqueda,
+            ayuda: 'Buscar por nombre o teléfono',
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<Clienta>>(
+            future: _clientas,
+            builder: (context, snapshot) {
+              if (cargando(snapshot)) return _esqueleto();
+              final filtradas = (snapshot.data ?? [])
+                  .where(
+                    (c) => coincideClienta(
+                      nombre: c.nombre,
+                      telefono: c.telefono,
+                      busqueda: _busqueda.text,
+                    ),
+                  )
+                  .toList();
+              return ListView.separated(
+                padding: rellenoLista(conBotonFlotante: false),
+                itemCount: filtradas.length + 1,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: separacionFilas),
+                itemBuilder: (context, i) {
+                  if (i == 0) {
+                    return FilaTarjeta(
+                      inicio: const IconoRedondeado(
+                        icono: Icons.person_add,
+                        suave: true,
+                      ),
+                      titulo: 'Crear nueva clienta',
+                      onTap: _crearClienta,
+                    );
+                  }
+                  final c = filtradas[i - 1];
+                  return FilaTarjeta(
+                    inicio: AvatarIniciales(nombre: c.nombre),
+                    titulo: c.nombre,
+                    subtitulo: c.telefono,
+                    onTap: () => _elegirClienta(c),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pasoServicio() {
+    return FutureBuilder<List<Servicio>>(
+      future: _servicios,
+      builder: (context, snapshot) {
+        if (cargando(snapshot)) return _esqueleto(avatar: false);
+        final servicios = snapshot.data ?? [];
+        if (servicios.isEmpty) {
+          return const EstadoVacio(
+            icono: Icons.spa,
+            titulo: 'Primero registra un servicio en Servicios.',
+          );
+        }
+        return ListView.separated(
+          padding: rellenoLista(conBotonFlotante: false),
+          itemCount: servicios.length,
+          separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
+          itemBuilder: (context, i) {
+            final s = servicios[i];
+            final precio = s.precio == null
+                ? 'Sin precio'
+                : '\$${s.precio!.toStringAsFixed(2)}';
+            return FilaTarjeta(
+              inicio: const IconoRedondeado(icono: Icons.spa, suave: true),
+              titulo: s.nombre,
+              subtitulo: '${s.duracionMinutos} min · $precio',
+              onTap: () => _elegirServicio(s),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _pasoDia() {
+    final tema = Theme.of(context);
+    // Suma de días por calendario (evita errores por cambio de horario).
+    DateTime dia(int n) => DateTime(_hoy.year, _hoy.month, _hoy.day + n);
+    final proximos = [for (var i = 2; i <= 6; i++) dia(i)];
+    Widget chip(String texto, DateTime d) => ChoiceChip(
+      label: Text(texto),
+      selected: _diaElegido && _fecha == d,
+      onSelected: (_) => _ponerFecha(d),
+    );
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(
+          _diaElegido ? fechaLarga(_fecha) : 'Elige un día',
+          style: tema.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _elegirFecha,
+            icon: const Icon(Icons.event),
+            label: const Text('Cambiar día'),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            chip('Hoy', dia(0)),
+            chip('Mañana', dia(1)),
+            for (final d in proximos)
+              chip('${diaSemanaCorto(d.weekday)} ${d.day}', d),
+          ],
+        ),
+      ],
+    );
   }
 
   Widget _horasWidget() {
@@ -230,45 +572,77 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     );
   }
 
-  Widget _campoServicio(List<Servicio> servicios) {
-    if (_reprogramando) {
-      return ListTile(
-        leading: const Icon(Icons.spa),
-        title: const Text('Servicio'),
-        subtitle: Text('${_servicio!.nombre} · $_duracion min'),
-      );
-    }
-    if (servicios.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('Primero registra un servicio en Servicios.'),
-      );
-    }
-    return DropdownButtonFormField<int>(
-      initialValue: _servicio?.id,
-      decoration: const InputDecoration(labelText: 'Servicio'),
-      items: [
-        for (final s in servicios)
-          DropdownMenuItem(
-            value: s.id,
-            child: Text('${s.nombre} · ${s.duracionMinutos} min'),
+  Widget _pasoHora() {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        _horasWidget(),
+        if (!_reprogramando) ...[
+          const SizedBox(height: 24),
+          TextField(
+            controller: _notas,
+            minLines: 2,
+            maxLines: 5,
+            decoration: const InputDecoration(labelText: 'Notas (opcional)'),
           ),
+        ],
       ],
-      onChanged: (v) => setState(() {
-        _servicio = servicios.firstWhere((s) => s.id == v);
-        _recalcular();
-      }),
+    );
+  }
+
+  Widget _contenido(_Paso p) => switch (p) {
+    _Paso.clienta => _pasoClienta(),
+    _Paso.servicio => _pasoServicio(),
+    _Paso.dia => _pasoDia(),
+    _Paso.hora => _pasoHora(),
+  };
+
+  // ---------- Estructura ----------
+
+  Widget _barraInferior() {
+    final ultimo = _paso == _pasos.length - 1;
+    final puede = _completo(_pasos[_paso]) && !_guardando;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Row(
+          children: [
+            if (_paso > 0) ...[
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _guardando ? null : () => _irA(_paso - 1),
+                  child: const Text('Atrás'),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              flex: 2,
+              child: FilledButton(
+                onPressed: !puede
+                    ? null
+                    : ultimo
+                    ? _guardar
+                    : () => _irA(_paso + 1),
+                child: Text(
+                  !ultimo
+                      ? 'Siguiente'
+                      : _reprogramando
+                      ? 'Guardar cambio'
+                      : 'Guardar cita',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.reprogramar;
-    final puedeGuardar =
-        _horaElegida != null &&
-        _clienta != null &&
-        _servicio != null &&
-        !_guardando;
+    final p = _pasos[_paso];
     return Scaffold(
       appBar: AppBar(
         title: Text(_reprogramando ? 'Reprogramar cita' : 'Nueva cita'),
@@ -276,66 +650,31 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),
-          child: FutureBuilder<List<Servicio>>(
-            future: _servicios,
-            builder: (context, snapshot) {
-              if (!snapshot.hasData) return const SizedBox.shrink();
-              return ListView(
-                padding: const EdgeInsets.all(24),
-                children: [
-                  if (r != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        'Ahora: ${fechaConDia(r.cita.inicio)} ${hora(r.cita.inicio)}',
-                      ),
-                    ),
-                  if (_reprogramando)
-                    ListTile(
-                      leading: const Icon(Icons.person),
-                      title: const Text('Clienta'),
-                      subtitle: Text(_clienta!.nombre),
-                    )
-                  else
-                    ListTile(
-                      leading: const Icon(Icons.person),
-                      title: const Text('Clienta'),
-                      subtitle: Text(_clienta?.nombre ?? 'Elegir clienta'),
-                      trailing: const Icon(Icons.arrow_drop_down),
-                      onTap: _elegirClienta,
-                    ),
-                  const SizedBox(height: 8),
-                  _campoServicio(snapshot.data!),
-                  const SizedBox(height: 8),
-                  ListTile(
-                    leading: const Icon(Icons.event),
-                    title: const Text('Fecha'),
-                    subtitle: Text(fechaConDia(_fecha)),
-                    onTap: _elegirFecha,
+          child: Column(
+            children: [
+              _encabezado(),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  layoutBuilder: (actual, anteriores) => Stack(
+                    fit: StackFit.expand,
+                    children: [...anteriores, ?actual],
                   ),
-                  const SizedBox(height: 16),
-                  _horasWidget(),
-                  if (!_reprogramando) ...[
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _notas,
-                      minLines: 2,
-                      maxLines: 5,
-                      decoration: const InputDecoration(
-                        labelText: 'Notas (opcional)',
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: puedeGuardar ? _guardar : null,
-                    child: Text(
-                      _reprogramando ? 'Guardar cambio' : 'Guardar cita',
+                  transitionBuilder: (child, animacion) => FadeTransition(
+                    opacity: animacion,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: Offset(0.08 * _direccion, 0),
+                        end: Offset.zero,
+                      ).animate(animacion),
+                      child: child,
                     ),
                   ),
-                ],
-              );
-            },
+                  child: KeyedSubtree(key: ValueKey(p), child: _contenido(p)),
+                ),
+              ),
+              _barraInferior(),
+            ],
           ),
         ),
       ),

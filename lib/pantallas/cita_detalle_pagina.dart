@@ -6,7 +6,7 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
-import '../logica/texto.dart';
+import '../widgets/avatar_iniciales.dart';
 import '../widgets/celebracion.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/mensajes.dart';
@@ -209,23 +209,7 @@ class CitaDetallePagina extends StatelessWidget {
           tag: 'cita-${c.id}',
           child: Material(
             type: MaterialType.transparency,
-            child: Container(
-              width: 60,
-              height: 60,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: e.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                iniciales(d.clienta.nombre),
-                style: TextStyle(
-                  color: e.onPrimaryContainer,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
+            child: AvatarIniciales(nombre: d.clienta.nombre, tamano: 60),
           ),
         ),
         const SizedBox(width: 16),

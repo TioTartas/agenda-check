@@ -7,9 +7,12 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show EstadoCita, EstadoCitaEtiqueta;
 import '../logica/formato.dart';
+import '../widgets/avatar_iniciales.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/fila_tarjeta.dart';
 import '../widgets/mensajes.dart';
 import 'cita_detalle_pagina.dart';
+import 'cita_formulario_pagina.dart';
 
 // Ficha de una clienta: crear (si no se pasa clienta) o editar, con su historial de citas.
 class ClientaDetallePagina extends StatefulWidget {
@@ -108,6 +111,30 @@ class _ClientaDetallePaginaState extends State<ClientaDetallePagina> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (editando) ...[
+              Row(
+                children: [
+                  AvatarIniciales(nombre: clienta.nombre, tamano: 64),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      clienta.nombre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _agendar,
+                icon: const Icon(Icons.event),
+                label: const Text('Agendar cita'),
+              ),
+              const SizedBox(height: 24),
+            ],
             Form(
               key: _formKey,
               child: Column(
@@ -188,7 +215,15 @@ class _ClientaDetallePaginaState extends State<ClientaDetallePagina> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _seccion('Próximas', proximas, 'Sin citas próximas.'),
+                      _seccion(
+                        'Próximas',
+                        proximas,
+                        'Sin citas próximas.',
+                        accion: TextButton(
+                          onPressed: _agendar,
+                          child: const Text('Agendar una'),
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       _seccion(
                         'Anteriores',
@@ -206,13 +241,41 @@ class _ClientaDetallePaginaState extends State<ClientaDetallePagina> {
     );
   }
 
-  Widget _seccion(String titulo, List<CitaDetalle> citas, String vacio) {
+  void _agendar() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            CitaFormularioPagina(bd: widget.bd, clientaInicial: widget.clienta),
+      ),
+    );
+  }
+
+  Widget _seccion(
+    String titulo,
+    List<CitaDetalle> citas,
+    String vacio, {
+    Widget? accion,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(titulo, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        if (citas.isEmpty) Text(vacio),
+        if (citas.isEmpty)
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  vacio,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              ?accion,
+            ],
+          ),
         for (final c in citas) _filaCita(c),
       ],
     );
@@ -220,20 +283,25 @@ class _ClientaDetallePaginaState extends State<ClientaDetallePagina> {
 
   Widget _filaCita(CitaDetalle c) {
     final cancelada = c.cita.estado == EstadoCita.cancelada;
-    final fila = ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        '${fechaConDia(c.cita.inicio)}  ${hora(c.cita.inicio)}–${hora(c.cita.fin)}',
-      ),
-      subtitle: Text('${c.servicio.nombre} · ${c.cita.estado.etiqueta}'),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => CitaDetallePagina(bd: widget.bd, citaId: c.cita.id),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: separacionFilas),
+      child: FilaTarjeta(
+        inicio: Icon(
+          cancelada ? Icons.event_busy : Icons.event,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        titulo:
+            '${fechaConDia(c.cita.inicio)}  ${hora(c.cita.inicio)}–${hora(c.cita.fin)}',
+        subtitulo: '${c.servicio.nombre} · ${c.cita.estado.etiqueta}',
+        atenuado: cancelada,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CitaDetallePagina(bd: widget.bd, citaId: c.cita.id),
+          ),
         ),
       ),
     );
-    return cancelada ? Opacity(opacity: 0.5, child: fila) : fila;
   }
 }
 

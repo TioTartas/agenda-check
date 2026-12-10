@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:nails_check/datos/base_de_datos.dart';
+import 'package:nails_check/pantallas/bloqueos_pagina.dart';
 import 'package:nails_check/pantallas/promociones_pagina.dart';
+import 'package:nails_check/pantallas/servicios_pagina.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
@@ -65,6 +67,67 @@ void main() {
       find.text('Después de 10 visitas: 30% de descuento'),
       findsOneWidget,
     );
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('Servicios vacío: Agregar el primero abre la hoja y guarda', (
+    tester,
+  ) async {
+    final bd = BaseDeDatos(NativeDatabase.memory());
+    await tester.pumpWidget(MaterialApp(home: ServiciosPagina(bd: bd)));
+    await _esperar(tester);
+    expect(find.text('Aún no tienes servicios'), findsOneWidget);
+
+    await tester.tap(find.text('Agregar el primero'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Nuevo servicio'), findsNWidgets(2)); // FAB + título
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Escribe un nombre'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nombre del servicio'),
+      'Manicure',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Duración (minutos)'),
+      '45',
+    );
+    await tester.tap(find.text('Guardar'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await _esperar(tester);
+
+    expect(find.text('Manicure'), findsOneWidget);
+    expect(find.textContaining('45 min'), findsOneWidget);
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('Nuevo bloqueo abre una hoja alta y valida dentro de ella', (
+    tester,
+  ) async {
+    final bd = BaseDeDatos(NativeDatabase.memory());
+    await tester.pumpWidget(MaterialApp(home: BloqueosPagina(bd: bd)));
+    await _esperar(tester);
+    expect(find.textContaining('No hay bloqueos'), findsOneWidget);
+
+    await tester.tap(find.text('Agregar bloqueo'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Nuevo bloqueo'), findsNWidgets(2)); // FAB + título
+    expect(find.byType(FractionallySizedBox), findsWidgets);
+
+    // Repetir sin fecha final: el error sale dentro de la hoja.
+    await tester.tap(find.text('Repetir'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.ensureVisible(find.text('Guardar'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Elige hasta qué fecha se repite.'), findsOneWidget);
 
     await _cerrar(tester, bd);
   });

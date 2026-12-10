@@ -4,7 +4,10 @@ import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
+import '../widgets/avatar_iniciales.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/estado_vacio.dart';
+import '../widgets/fila_tarjeta.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/icono_redondeado.dart';
 import 'cita_detalle_pagina.dart';
@@ -46,6 +49,19 @@ class _AgendaPaginaState extends State<AgendaPagina> {
       context,
       MaterialPageRoute(
         builder: (_) => CitaDetallePagina(bd: widget.bd, citaId: d.cita.id),
+      ),
+    );
+  }
+
+  void _nuevaCita() {
+    final hoy = _soloFecha(DateTime.now());
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CitaFormularioPagina(
+          bd: widget.bd,
+          fechaInicial: _dia.isBefore(hoy) ? hoy : _dia,
+        ),
       ),
     );
   }
@@ -100,34 +116,30 @@ class _AgendaPaginaState extends State<AgendaPagina> {
         }
         _animar.addAll(_vistos.registrar(citas.map((d) => d.cita.id)));
         if (citas.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('No hay citas este día.')),
+          return EstadoVacio(
+            icono: Icons.event_available,
+            titulo: 'No hay citas este día.',
+            accion: 'Nueva cita',
+            onAccion: _nuevaCita,
           );
         }
-        return ListView.builder(
+        return ListView.separated(
+          padding: rellenoLista(),
           itemCount: citas.length,
+          separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
           itemBuilder: (context, i) {
             final d = citas[i];
             final cancelada = d.cita.estado == EstadoCita.cancelada;
-            final estilo = cancelada
-                ? TextStyle(
-                    color: Theme.of(context).disabledColor,
-                    decoration: TextDecoration.lineThrough,
-                  )
-                : null;
             return FilaAnimada(
               key: ValueKey(d.cita.id),
               animarEntrada: _animar.contains(d.cita.id),
-              child: ListTile(
-                title: Text(
-                  '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.clienta.nombre}',
-                  style: estilo,
-                ),
-                subtitle: Text(
-                  '${d.servicio.nombre} · ${d.cita.estado.etiqueta}',
-                  style: estilo,
-                ),
+              child: FilaTarjeta(
+                inicio: AvatarIniciales(nombre: d.clienta.nombre, tamano: 40),
+                titulo:
+                    '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.clienta.nombre}',
+                subtitulo: '${d.servicio.nombre} · ${d.cita.estado.etiqueta}',
+                tachado: cancelada,
+                atenuado: cancelada,
                 onTap: () => _verCita(d),
               ),
             );
@@ -199,18 +211,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          final hoy = _soloFecha(DateTime.now());
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => CitaFormularioPagina(
-                bd: widget.bd,
-                fechaInicial: _dia.isBefore(hoy) ? hoy : _dia,
-              ),
-            ),
-          );
-        },
+        onPressed: _nuevaCita,
         icon: const Icon(Icons.add),
         label: const Text('Nueva cita'),
       ),

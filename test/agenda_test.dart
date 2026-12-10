@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:nails_check/datos/base_de_datos.dart';
 import 'package:nails_check/pantallas/agenda_pagina.dart';
-import 'package:nails_check/pantallas/elegir_clienta_dialogo.dart';
+import 'package:nails_check/pantallas/cita_formulario_pagina.dart';
 
 Widget _app(Widget hijo) => MaterialApp(
   localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -61,7 +61,7 @@ void main() {
     await _cerrar(tester, bd);
   });
 
-  testWidgets('elegirClienta ofrece crear y filtra', (tester) async {
+  testWidgets('El paso de clienta ofrece crear y filtra', (tester) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
     await tester.runAsync(() async {
       await bd
@@ -72,23 +72,11 @@ void main() {
           .insert(ClientasCompanion.insert(nombre: 'Beatriz'));
     });
 
-    await tester.pumpWidget(
-      _app(
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () => elegirClienta(context, bd),
-            child: const Text('abrir'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('abrir'));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(_app(CitaFormularioPagina(bd: bd)));
     await _esperar(tester);
 
-    expect(find.text('Elegir clienta'), findsOneWidget);
-    final tiles = tester.widgetList<ListTile>(find.byType(ListTile)).toList();
-    expect((tiles.first.title as Text).data, 'Crear nueva clienta');
+    expect(find.text('Paso 1 de 4 · Clienta'), findsOneWidget);
+    expect(find.text('Crear nueva clienta'), findsOneWidget);
     expect(find.text('Ána López'), findsOneWidget);
     expect(find.text('Beatriz'), findsOneWidget);
 

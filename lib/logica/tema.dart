@@ -259,7 +259,11 @@ ThemeData temaDe(AjustesNegocio a) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
     // Hojas inferiores con esquinas superiores 28.
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: e.surfaceContainerLow,
+      showDragHandle: true,
+      dragHandleColor: e.outlineVariant,
+      modalBarrierColor: Colors.black.withValues(alpha: 0.4),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),

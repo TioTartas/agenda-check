@@ -101,7 +101,7 @@ void main() {
     expect(find.text('Ana Pérez'), findsOneWidget);
     expect(find.text('Bea Soto'), findsOneWidget);
     expect(find.text('2 premios'), findsOneWidget);
-    expect(find.text('Lo ganó hace 8 días'), findsOneWidget);
+    expect(find.textContaining('Lo ganó hace 8 días'), findsOneWidget);
 
     await tester.tap(find.text('Bea Soto'));
     await tester.pump(const Duration(seconds: 1));

@@ -4,7 +4,10 @@ import '../datos/base_de_datos.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show TipoPremio, TipoPremioEtiqueta;
 import '../widgets/esqueleto.dart';
+import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
+import '../widgets/fila_tarjeta.dart';
+import '../widgets/hoja_inferior.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
@@ -21,6 +24,19 @@ class PromocionesPagina extends StatefulWidget {
 class _PromocionesPaginaState extends State<PromocionesPagina> {
   final _vistos = IdsVistos();
   final _animar = <Object>{};
+
+  Future<void> _abrirFormulario([Promocion? promocion]) async {
+    final ok = await abrirHoja<bool>(
+      context,
+      titulo: promocion == null ? 'Nueva promoción' : 'Editar promoción',
+      contenido: (ctx) => PromocionFormulario(
+        bd: widget.bd,
+        promocion: promocion,
+        alTerminar: () => Navigator.pop(ctx, true),
+      ),
+    );
+    if (ok == true && mounted) mostrarMensaje(context, 'Promoción guardada.');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +59,7 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => PromocionFormularioPagina(bd: bd)),
-        ),
+        onPressed: _abrirFormulario,
         icon: const Icon(Icons.add),
         label: const Text('Nueva promoción'),
       ),
@@ -57,32 +70,34 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
           final promociones = snapshot.data ?? [];
           _animar.addAll(_vistos.registrar(promociones.map((p) => p.id)));
           if (promociones.isEmpty) {
-            return const Center(
-              child: Text(
-                'Todavía no hay promociones. Crea la primera con el botón Nueva promoción.',
-              ),
+            return EstadoVacio(
+              icono: Icons.loyalty,
+              titulo: 'Todavía no hay promociones',
+              texto:
+                  'Crea una promoción para premiar a tus clientas frecuentes.',
+              accion: 'Crear la primera',
+              onAccion: _abrirFormulario,
             );
           }
-          return ListView.builder(
+          return ListView.separated(
+            padding: rellenoLista(),
+            separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
             itemCount: promociones.length,
             itemBuilder: (context, i) {
               final p = promociones[i];
               return FilaAnimada(
                 key: ValueKey(p.id),
                 animarEntrada: _animar.contains(p.id),
-                child: ListTile(
-                  title: Text(p.nombre),
-                  subtitle: Text(
-                    'Después de ${p.visitasNecesarias} visitas: ${descripcionPremio(p)}',
+                child: FilaTarjeta(
+                  inicio: const IconoRedondeado(
+                    icono: Icons.loyalty,
+                    tamano: 40,
+                    suave: true,
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          PromocionFormularioPagina(bd: bd, promocion: p),
-                    ),
-                  ),
+                  titulo: p.nombre,
+                  subtitulo:
+                      'Después de ${p.visitasNecesarias} visitas: ${descripcionPremio(p)}',
+                  onTap: () => _abrirFormulario(p),
                 ),
               );
             },
@@ -93,23 +108,25 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
   }
 }
 
-// Formulario para crear una promoción (si no se pasa una) o editar una existente.
-class PromocionFormularioPagina extends StatefulWidget {
-  const PromocionFormularioPagina({
+// Formulario (contenido de una hoja) para crear una promoción o editar una
+// existente. [alTerminar] cierra la hoja al guardar o quitar.
+class PromocionFormulario extends StatefulWidget {
+  const PromocionFormulario({
     super.key,
     required this.bd,
     this.promocion,
+    required this.alTerminar,
   });
 
   final BaseDeDatos bd;
   final Promocion? promocion;
+  final VoidCallback alTerminar;
 
   @override
-  State<PromocionFormularioPagina> createState() =>
-      _PromocionFormularioPaginaState();
+  State<PromocionFormulario> createState() => _PromocionFormularioState();
 }
 
-class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
+class _PromocionFormularioState extends State<PromocionFormulario> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nombre = TextEditingController(
     text: widget.promocion?.nombre ?? '',
@@ -122,6 +139,7 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
   );
   late TipoPremio _tipo =
       widget.promocion?.tipoPremio ?? TipoPremio.servicioGratis;
+  String? _error;
 
   @override
   void dispose() {
@@ -131,9 +149,9 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
     super.dispose();
   }
 
+  // El error se muestra dentro de la hoja.
   void _avisar(Object e) {
-    final mensaje = e is ArgumentError ? '${e.message}' : '$e';
-    mostrarMensaje(context, mensaje);
+    setState(() => _error = e is ArgumentError ? '${e.message}' : '$e');
   }
 
   Future<void> _guardar() async {
@@ -168,7 +186,7 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
       if (mounted) _avisar(e);
       return;
     }
-    if (mounted) Navigator.pop(context);
+    if (mounted) widget.alTerminar();
   }
 
   Future<void> _quitar() async {
@@ -199,87 +217,90 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
       if (mounted) _avisar(e);
       return;
     }
-    if (mounted) Navigator.pop(context);
+    if (mounted) widget.alTerminar();
   }
 
   @override
   Widget build(BuildContext context) {
     final editando = widget.promocion != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(editando ? 'Editar promoción' : 'Nueva promoción'),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            TextFormField(
-              controller: _nombre,
-              decoration: const InputDecoration(labelText: 'Nombre'),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Escribe un nombre' : null,
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            controller: _nombre,
+            decoration: const InputDecoration(labelText: 'Nombre'),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'Escribe un nombre' : null,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _visitas,
+            decoration: const InputDecoration(labelText: 'Visitas necesarias'),
+            keyboardType: TextInputType.number,
+            validator: (v) {
+              final n = int.tryParse(v?.trim() ?? '');
+              if (n == null || n < 1) {
+                return 'Escribe un número entero de visitas (1 o más)';
+              }
+              return null;
+            },
+          ),
+          if (editando)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Si cambias este número, aplica a todas las clientas con esta promoción.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
+          const SizedBox(height: 16),
+          const Text('Premio'),
+          const SizedBox(height: 8),
+          SegmentedButton<TipoPremio>(
+            segments: [
+              for (final t in TipoPremio.values)
+                ButtonSegment(value: t, label: Text(t.etiqueta)),
+            ],
+            selected: {_tipo},
+            onSelectionChanged: (s) => setState(() => _tipo = s.first),
+          ),
+          if (_tipo == TipoPremio.descuento) ...[
             const SizedBox(height: 16),
             TextFormField(
-              controller: _visitas,
-              decoration: const InputDecoration(
-                labelText: 'Visitas necesarias',
-              ),
+              controller: _descuento,
+              decoration: const InputDecoration(labelText: '% de descuento'),
               keyboardType: TextInputType.number,
               validator: (v) {
                 final n = int.tryParse(v?.trim() ?? '');
-                if (n == null || n < 1) {
-                  return 'Escribe un número entero de visitas (1 o más)';
+                if (n == null || n < 1 || n > 100) {
+                  return 'Escribe un porcentaje entero entre 1 y 100';
                 }
                 return null;
               },
             ),
-            if (editando)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Si cambias este número, aplica a todas las clientas con esta promoción.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            const SizedBox(height: 16),
-            const Text('Premio'),
-            const SizedBox(height: 8),
-            SegmentedButton<TipoPremio>(
-              segments: [
-                for (final t in TipoPremio.values)
-                  ButtonSegment(value: t, label: Text(t.etiqueta)),
-              ],
-              selected: {_tipo},
-              onSelectionChanged: (s) => setState(() => _tipo = s.first),
-            ),
-            if (_tipo == TipoPremio.descuento) ...[
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _descuento,
-                decoration: const InputDecoration(labelText: '% de descuento'),
-                keyboardType: TextInputType.number,
-                validator: (v) {
-                  final n = int.tryParse(v?.trim() ?? '');
-                  if (n == null || n < 1 || n > 100) {
-                    return 'Escribe un porcentaje entero entre 1 y 100';
-                  }
-                  return null;
-                },
-              ),
-            ],
-            const SizedBox(height: 32),
-            FilledButton(onPressed: _guardar, child: const Text('Guardar')),
-            if (editando) ...[
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _quitar,
-                child: const Text('Quitar promoción'),
-              ),
-            ],
           ],
-        ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          const SizedBox(height: 24),
+          FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+          if (editando) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: _quitar,
+              child: const Text('Quitar promoción'),
+            ),
+          ],
+        ],
       ),
     );
   }

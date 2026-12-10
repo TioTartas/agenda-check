@@ -3,8 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/base_de_datos.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
+import '../widgets/fila_tarjeta.dart';
+import '../widgets/hoja_inferior.dart';
 import '../widgets/icono_redondeado.dart';
+import '../widgets/mensajes.dart';
 
 // Lee un precio escrito con punto o coma decimal ("150", "150.5", "150,50").
 // Devuelve null si no es un número válido y no negativo.
@@ -28,6 +32,19 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
   final _vistos = IdsVistos();
   final _animar = <Object>{};
 
+  Future<void> _abrirFormulario([Servicio? servicio]) async {
+    final ok = await abrirHoja<bool>(
+      context,
+      titulo: servicio == null ? 'Nuevo servicio' : 'Editar servicio',
+      contenido: (ctx) => ServicioFormulario(
+        bd: widget.bd,
+        servicio: servicio,
+        alTerminar: () => Navigator.pop(ctx, true),
+      ),
+    );
+    if (ok == true && mounted) mostrarMensaje(context, 'Servicio guardado.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final bd = widget.bd;
@@ -49,10 +66,7 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ServicioFormularioPagina(bd: bd)),
-        ),
+        onPressed: _abrirFormulario,
         icon: const Icon(Icons.add),
         label: const Text('Nuevo servicio'),
       ),
@@ -63,13 +77,18 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
           final servicios = snapshot.data ?? [];
           _animar.addAll(_vistos.registrar(servicios.map((s) => s.id)));
           if (servicios.isEmpty) {
-            return const Center(
-              child: Text(
-                'Todavía no hay servicios. Agrega el primero con el botón de abajo.',
-              ),
+            return EstadoVacio(
+              icono: Icons.spa,
+              titulo: 'Aún no tienes servicios',
+              texto:
+                  'Agrega los servicios que ofreces con su duración y precio.',
+              accion: 'Agregar el primero',
+              onAccion: _abrirFormulario,
             );
           }
-          return ListView.builder(
+          return ListView.separated(
+            padding: rellenoLista(),
+            separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
             itemCount: servicios.length,
             itemBuilder: (context, i) {
               final s = servicios[i];
@@ -79,17 +98,15 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
               return FilaAnimada(
                 key: ValueKey(s.id),
                 animarEntrada: _animar.contains(s.id),
-                child: ListTile(
-                  title: Text(s.nombre),
-                  subtitle: Text('${s.duracionMinutos} min · $precio'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          ServicioFormularioPagina(bd: bd, servicio: s),
-                    ),
+                child: FilaTarjeta(
+                  inicio: const IconoRedondeado(
+                    icono: Icons.spa,
+                    tamano: 40,
+                    suave: true,
                   ),
+                  titulo: s.nombre,
+                  subtitulo: '${s.duracionMinutos} min · $precio',
+                  onTap: () => _abrirFormulario(s),
                 ),
               );
             },
@@ -100,19 +117,25 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
   }
 }
 
-// Formulario para crear un servicio (si no se pasa uno) o editar uno existente.
-class ServicioFormularioPagina extends StatefulWidget {
-  const ServicioFormularioPagina({super.key, required this.bd, this.servicio});
+// Formulario (contenido de una hoja) para crear un servicio o editar uno
+// existente. [alTerminar] cierra la hoja al guardar o quitar.
+class ServicioFormulario extends StatefulWidget {
+  const ServicioFormulario({
+    super.key,
+    required this.bd,
+    this.servicio,
+    required this.alTerminar,
+  });
 
   final BaseDeDatos bd;
   final Servicio? servicio;
+  final VoidCallback alTerminar;
 
   @override
-  State<ServicioFormularioPagina> createState() =>
-      _ServicioFormularioPaginaState();
+  State<ServicioFormulario> createState() => _ServicioFormularioState();
 }
 
-class _ServicioFormularioPaginaState extends State<ServicioFormularioPagina> {
+class _ServicioFormularioState extends State<ServicioFormulario> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nombre = TextEditingController(
     text: widget.servicio?.nombre ?? '',
@@ -161,7 +184,7 @@ class _ServicioFormularioPaginaState extends State<ServicioFormularioPagina> {
         ),
       );
     }
-    if (mounted) Navigator.pop(context);
+    if (mounted) widget.alTerminar();
   }
 
   Future<void> _desactivar() async {
@@ -189,71 +212,63 @@ class _ServicioFormularioPaginaState extends State<ServicioFormularioPagina> {
     await (widget.bd.update(widget.bd.servicios)
           ..where((t) => t.id.equals(widget.servicio!.id)))
         .write(const ServiciosCompanion(activo: Value(false)));
-    if (mounted) Navigator.pop(context);
+    if (mounted) widget.alTerminar();
   }
 
   @override
   Widget build(BuildContext context) {
     final editando = widget.servicio != null;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(editando ? 'Editar servicio' : 'Nuevo servicio'),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            TextFormField(
-              controller: _nombre,
-              decoration: const InputDecoration(
-                labelText: 'Nombre del servicio',
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            controller: _nombre,
+            decoration: const InputDecoration(labelText: 'Nombre del servicio'),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'Escribe un nombre' : null,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _duracion,
+            decoration: const InputDecoration(labelText: 'Duración (minutos)'),
+            keyboardType: TextInputType.number,
+            validator: (v) {
+              final n = int.tryParse(v?.trim() ?? '');
+              if (n == null || n <= 0) {
+                return 'Escribe un número de minutos mayor que 0';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _precio,
+            decoration: const InputDecoration(labelText: 'Precio (opcional)'),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            validator: (v) {
+              final texto = v?.trim() ?? '';
+              if (texto.isEmpty) return null;
+              if (leerPrecio(texto) == null) {
+                return 'Escribe un precio válido';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 24),
+          FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+          if (editando) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
               ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Escribe un nombre' : null,
+              onPressed: _desactivar,
+              child: const Text('Quitar servicio'),
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _duracion,
-              decoration: const InputDecoration(
-                labelText: 'Duración (minutos)',
-              ),
-              keyboardType: TextInputType.number,
-              validator: (v) {
-                final n = int.tryParse(v?.trim() ?? '');
-                if (n == null || n <= 0) {
-                  return 'Escribe un número de minutos mayor que 0';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _precio,
-              decoration: const InputDecoration(labelText: 'Precio (opcional)'),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: (v) {
-                final texto = v?.trim() ?? '';
-                if (texto.isEmpty) return null;
-                if (leerPrecio(texto) == null) {
-                  return 'Escribe un precio válido';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 32),
-            FilledButton(onPressed: _guardar, child: const Text('Guardar')),
-            if (editando) ...[
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _desactivar,
-                child: const Text('Quitar servicio'),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }

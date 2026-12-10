@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/promociones_repo.dart';
 import '../logica/formato.dart';
-import '../logica/texto.dart';
+import '../widgets/avatar_iniciales.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/fila_animada.dart';
-import '../widgets/icono_redondeado.dart';
+import '../widgets/estado_vacio.dart';
+import '../widgets/fila_tarjeta.dart';
 import 'clienta_detalle_pagina.dart';
 
 // Clientas con premios por entregar, las que más esperan primero.
@@ -39,12 +40,18 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
           final lista = snap.data;
           if (lista == null) return const SizedBox.shrink();
           _animar.addAll(_vistos.registrar(lista.map((p) => p.clienta.id)));
-          if (lista.isEmpty) return const _Vacio();
+          if (lista.isEmpty) {
+            return const EstadoVacio(
+              icono: Icons.card_giftcard,
+              titulo: 'No hay premios por entregar',
+              texto: 'Cuando una clienta gane un premio aparecerá aquí.',
+            );
+          }
           final ahora = (reloj ?? DateTime.now)();
           return ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: rellenoLista(conBotonFlotante: false),
             itemCount: lista.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
             itemBuilder: (context, i) => FilaAnimada(
               key: ValueKey(lista[i].clienta.id),
               animarEntrada: _animar.contains(lista[i].clienta.id),
@@ -62,45 +69,6 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _Vacio extends StatelessWidget {
-  const _Vacio();
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const IconoRedondeado(
-              icono: Icons.card_giftcard,
-              tamano: 64,
-              suave: true,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No hay premios por entregar',
-              style: tema.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Cuando una clienta gane un premio aparecerá aquí.',
-              textAlign: TextAlign.center,
-              style: tema.textTheme.bodyMedium?.copyWith(
-                color: tema.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -124,74 +92,34 @@ class _Fila extends StatelessWidget {
         : gano == 'Ayer'
         ? 'Lo ganó ayer'
         : 'Lo ganó ${gano.toLowerCase()}';
-    return Card(
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: e.primaryContainer,
-                child: Text(
-                  iniciales(nombre),
-                  style: tema.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: e.onPrimaryContainer,
-                  ),
+    return FilaTarjeta(
+      inicio: AvatarIniciales(nombre: nombre, tamano: 48),
+      titulo: nombre,
+      subtitulo: '${datos.descripcion}\n$cuando',
+      fin: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (datos.pendientes > 1) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: e.primaryContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                '${datos.pendientes} premios',
+                style: tema.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: e.onPrimaryContainer,
                 ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      nombre,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tema.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(datos.descripcion, style: tema.textTheme.bodyMedium),
-                    Text(
-                      cuando,
-                      style: tema.textTheme.bodySmall?.copyWith(
-                        color: e.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (datos.pendientes > 1) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: e.primaryContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    '${datos.pendientes} premios',
-                    style: tema.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: e.onPrimaryContainer,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
-        ),
+            ),
+            const SizedBox(width: 4),
+          ],
+          Icon(Icons.chevron_right, color: e.onSurfaceVariant),
+        ],
       ),
+      onTap: onTap,
     );
   }
 }
