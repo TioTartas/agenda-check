@@ -177,4 +177,4 @@ Código bajo la [licencia MIT](LICENSE). La fuente Nunito se distribuye con su p
 
 ## Autor
 
-Hecho por Alan Zamora · [@TU_USUARIO](https://github.com/TU_USUARIO)
+Hecho por Alan Zamora · [@TioTartas](https://github.com/TioTartas)
