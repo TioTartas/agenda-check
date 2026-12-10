@@ -9,6 +9,7 @@ import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/fila_animada.dart';
+import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import 'cita_detalle_pagina.dart';
 import 'cita_formulario_pagina.dart';
@@ -193,55 +194,60 @@ class _AgendaPaginaState extends State<AgendaPagina> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Hero(
-              tag: 'seccion-citas',
-              child: IconoRedondeado(
-                icono: Icons.event_note,
-                tamano: 36,
-                suave: true,
-              ),
-            ),
-            SizedBox(width: 12),
-            Text('Citas'),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _nuevaCita,
-        icon: const Icon(Icons.add),
-        label: const Text('Nueva cita'),
-      ),
-      body: LayoutBuilder(
-        builder: (context, c) {
-          final ancho = c.maxWidth >= 800;
-          final principal = Column(
+    return ConBarraLateral(
+      bd: widget.bd,
+      seccion: Seccion.citas,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !usaBarraLateral(context),
+          title: const Row(
             children: [
-              Padding(padding: const EdgeInsets.all(8), child: _encabezado()),
-              const Divider(height: 1),
-              Expanded(child: _listaDia()),
+              Hero(
+                tag: 'seccion-citas',
+                child: IconoRedondeado(
+                  icono: Icons.event_note,
+                  tamano: 36,
+                  suave: true,
+                ),
+              ),
+              SizedBox(width: 12),
+              Text('Citas'),
             ],
-          );
-          if (ancho) {
-            return Row(
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _nuevaCita,
+          icon: const Icon(Icons.add),
+          label: const Text('Nueva cita'),
+        ),
+        body: LayoutBuilder(
+          builder: (context, c) {
+            final ancho = c.maxWidth >= 800;
+            final principal = Column(
               children: [
-                Expanded(child: principal),
-                const VerticalDivider(width: 1),
-                SizedBox(width: 340, child: _proximos()),
+                Padding(padding: const EdgeInsets.all(8), child: _encabezado()),
+                const Divider(height: 1),
+                Expanded(child: _listaDia()),
               ],
             );
-          }
-          return Column(
-            children: [
-              Expanded(flex: 3, child: principal),
-              const Divider(height: 1),
-              Expanded(flex: 2, child: _proximos()),
-            ],
-          );
-        },
+            if (ancho) {
+              return Row(
+                children: [
+                  Expanded(child: principal),
+                  const VerticalDivider(width: 1),
+                  SizedBox(width: 340, child: _proximos()),
+                ],
+              );
+            }
+            return Column(
+              children: [
+                Expanded(flex: 3, child: principal),
+                const Divider(height: 1),
+                Expanded(flex: 2, child: _proximos()),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

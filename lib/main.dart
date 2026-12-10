@@ -6,6 +6,7 @@ import 'logica/tema.dart';
 import 'datos/base_de_datos.dart';
 import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
+import 'widgets/observador_rutas.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,6 +47,7 @@ class NailsCheckApp extends StatelessWidget {
             child: child,
           ),
           theme: temaDe(a),
+          navigatorObservers: [observadorRutas],
           home: InicioPagina(bd: bd),
         );
       },

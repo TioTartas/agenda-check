@@ -8,6 +8,7 @@ import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/hoja_inferior.dart';
+import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
@@ -41,68 +42,73 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
   @override
   Widget build(BuildContext context) {
     final bd = widget.bd;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Hero(
-              tag: 'seccion-fidelidad',
-              child: IconoRedondeado(
-                icono: Icons.loyalty,
-                tamano: 36,
-                suave: true,
-              ),
-            ),
-            SizedBox(width: 12),
-            Text('Fidelidad'),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _abrirFormulario,
-        icon: const Icon(Icons.add),
-        label: const Text('Nueva promoción'),
-      ),
-      body: StreamBuilder<List<Promocion>>(
-        stream: verPromociones(bd),
-        builder: (context, snapshot) {
-          if (cargando(snapshot)) return const EsqueletoLista();
-          final promociones = snapshot.data ?? [];
-          _animar.addAll(_vistos.registrar(promociones.map((p) => p.id)));
-          if (promociones.isEmpty) {
-            return EstadoVacio(
-              icono: Icons.loyalty,
-              titulo: 'Todavía no hay promociones',
-              texto:
-                  'Crea una promoción para premiar a tus clientas frecuentes.',
-              accion: 'Crear la primera',
-              onAccion: _abrirFormulario,
-            );
-          }
-          return ListView.separated(
-            padding: rellenoLista(),
-            separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
-            itemCount: promociones.length,
-            itemBuilder: (context, i) {
-              final p = promociones[i];
-              return FilaAnimada(
-                key: ValueKey(p.id),
-                animarEntrada: _animar.contains(p.id),
-                child: FilaTarjeta(
-                  inicio: const IconoRedondeado(
-                    icono: Icons.loyalty,
-                    tamano: 40,
-                    suave: true,
-                  ),
-                  titulo: p.nombre,
-                  subtitulo:
-                      'Después de ${p.visitasNecesarias} visitas: ${descripcionPremio(p)}',
-                  onTap: () => _abrirFormulario(p),
+    return ConBarraLateral(
+      bd: widget.bd,
+      seccion: Seccion.fidelidad,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !usaBarraLateral(context),
+          title: const Row(
+            children: [
+              Hero(
+                tag: 'seccion-fidelidad',
+                child: IconoRedondeado(
+                  icono: Icons.loyalty,
+                  tamano: 36,
+                  suave: true,
                 ),
+              ),
+              SizedBox(width: 12),
+              Text('Fidelidad'),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _abrirFormulario,
+          icon: const Icon(Icons.add),
+          label: const Text('Nueva promoción'),
+        ),
+        body: StreamBuilder<List<Promocion>>(
+          stream: verPromociones(bd),
+          builder: (context, snapshot) {
+            if (cargando(snapshot)) return const EsqueletoLista();
+            final promociones = snapshot.data ?? [];
+            _animar.addAll(_vistos.registrar(promociones.map((p) => p.id)));
+            if (promociones.isEmpty) {
+              return EstadoVacio(
+                icono: Icons.loyalty,
+                titulo: 'Todavía no hay promociones',
+                texto: 'Crea una promoción para premiar a tus clientas frecuentes.',
+                accion: 'Crear la primera',
+                onAccion: _abrirFormulario,
               );
-            },
-          );
-        },
+            }
+            return ListView.separated(
+              padding: rellenoLista(),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: separacionFilas),
+              itemCount: promociones.length,
+              itemBuilder: (context, i) {
+                final p = promociones[i];
+                return FilaAnimada(
+                  key: ValueKey(p.id),
+                  animarEntrada: _animar.contains(p.id),
+                  child: FilaTarjeta(
+                    inicio: const IconoRedondeado(
+                      icono: Icons.loyalty,
+                      tamano: 40,
+                      suave: true,
+                    ),
+                    titulo: p.nombre,
+                    subtitulo:
+                        'Después de ${p.visitasNecesarias} visitas: ${descripcionPremio(p)}',
+                    onTap: () => _abrirFormulario(p),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

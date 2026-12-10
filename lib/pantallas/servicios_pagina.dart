@@ -7,6 +7,7 @@ import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/hoja_inferior.dart';
+import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
@@ -52,66 +53,75 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
       ..where((t) => t.activo.equals(true))
       ..orderBy([(t) => OrderingTerm(expression: t.nombre)]);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Hero(
-              tag: 'seccion-servicios',
-              child: IconoRedondeado(icono: Icons.spa, tamano: 36, suave: true),
-            ),
-            SizedBox(width: 12),
-            Text('Servicios'),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _abrirFormulario,
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo servicio'),
-      ),
-      body: StreamBuilder<List<Servicio>>(
-        stream: consulta.watch(),
-        builder: (context, snapshot) {
-          if (cargando(snapshot)) return const EsqueletoLista();
-          final servicios = snapshot.data ?? [];
-          _animar.addAll(_vistos.registrar(servicios.map((s) => s.id)));
-          if (servicios.isEmpty) {
-            return EstadoVacio(
-              icono: Icons.spa,
-              titulo: 'Aún no tienes servicios',
-              texto:
-                  'Agrega los servicios que ofreces con su duración y precio.',
-              accion: 'Agregar el primero',
-              onAccion: _abrirFormulario,
-            );
-          }
-          return ListView.separated(
-            padding: rellenoLista(),
-            separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
-            itemCount: servicios.length,
-            itemBuilder: (context, i) {
-              final s = servicios[i];
-              final precio = s.precio == null
-                  ? 'Sin precio'
-                  : '\$${s.precio!.toStringAsFixed(2)}';
-              return FilaAnimada(
-                key: ValueKey(s.id),
-                animarEntrada: _animar.contains(s.id),
-                child: FilaTarjeta(
-                  inicio: const IconoRedondeado(
-                    icono: Icons.spa,
-                    tamano: 40,
-                    suave: true,
-                  ),
-                  titulo: s.nombre,
-                  subtitulo: '${s.duracionMinutos} min · $precio',
-                  onTap: () => _abrirFormulario(s),
+    return ConBarraLateral(
+      bd: widget.bd,
+      seccion: Seccion.servicios,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !usaBarraLateral(context),
+          title: const Row(
+            children: [
+              Hero(
+                tag: 'seccion-servicios',
+                child: IconoRedondeado(
+                  icono: Icons.spa,
+                  tamano: 36,
+                  suave: true,
                 ),
+              ),
+              SizedBox(width: 12),
+              Text('Servicios'),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _abrirFormulario,
+          icon: const Icon(Icons.add),
+          label: const Text('Nuevo servicio'),
+        ),
+        body: StreamBuilder<List<Servicio>>(
+          stream: consulta.watch(),
+          builder: (context, snapshot) {
+            if (cargando(snapshot)) return const EsqueletoLista();
+            final servicios = snapshot.data ?? [];
+            _animar.addAll(_vistos.registrar(servicios.map((s) => s.id)));
+            if (servicios.isEmpty) {
+              return EstadoVacio(
+                icono: Icons.spa,
+                titulo: 'Aún no tienes servicios',
+                texto: 'Agrega los servicios que ofreces con su duración y precio.',
+                accion: 'Agregar el primero',
+                onAccion: _abrirFormulario,
               );
-            },
-          );
-        },
+            }
+            return ListView.separated(
+              padding: rellenoLista(),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: separacionFilas),
+              itemCount: servicios.length,
+              itemBuilder: (context, i) {
+                final s = servicios[i];
+                final precio = s.precio == null
+                    ? 'Sin precio'
+                    : '\$${s.precio!.toStringAsFixed(2)}';
+                return FilaAnimada(
+                  key: ValueKey(s.id),
+                  animarEntrada: _animar.contains(s.id),
+                  child: FilaTarjeta(
+                    inicio: const IconoRedondeado(
+                      icono: Icons.spa,
+                      tamano: 40,
+                      suave: true,
+                    ),
+                    titulo: s.nombre,
+                    subtitulo: '${s.duracionMinutos} min · $precio',
+                    onTap: () => _abrirFormulario(s),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

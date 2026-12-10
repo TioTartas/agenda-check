@@ -5,6 +5,7 @@ import '../datos/base_de_datos.dart';
 import '../datos/disponibilidad_repo.dart';
 import '../logica/formato.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 
 // Consulta de horas libres según servicio y fecha (solo lectura por ahora).
@@ -82,68 +83,77 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Hero(
-              tag: 'seccion-disponibilidad',
-              child: IconoRedondeado(
-                icono: Icons.event_available,
-                tamano: 36,
-                suave: true,
+    return ConBarraLateral(
+      bd: widget.bd,
+      seccion: Seccion.disponibilidad,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !usaBarraLateral(context),
+          title: const Row(
+            children: [
+              Hero(
+                tag: 'seccion-disponibilidad',
+                child: IconoRedondeado(
+                  icono: Icons.event_available,
+                  tamano: 36,
+                  suave: true,
+                ),
               ),
-            ),
-            SizedBox(width: 12),
-            Text('Horas disponibles'),
-          ],
+              SizedBox(width: 12),
+              Text('Horas disponibles'),
+            ],
+          ),
         ),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
-          child: FutureBuilder<List<Servicio>>(
-            future: _servicios,
-            builder: (context, snapshot) {
-              if (cargando(snapshot)) {
-                return const EsqueletoLista(filas: 3, avatar: false);
-              }
-              if (!snapshot.hasData) return const SizedBox.shrink();
-              final servicios = snapshot.data!;
-              if (servicios.isEmpty) {
-                return const Center(child: Text('Primero agrega un servicio.'));
-              }
-              final servicio = servicios.firstWhere(
-                (s) => s.id == _servicioId,
-                orElse: () => servicios.first,
-              );
-              return ListView(
-                padding: const EdgeInsets.all(24),
-                children: [
-                  DropdownButtonFormField<int>(
-                    initialValue: servicio.id,
-                    decoration: const InputDecoration(labelText: 'Servicio'),
-                    items: [
-                      for (final s in servicios)
-                        DropdownMenuItem(
-                          value: s.id,
-                          child: Text('${s.nombre} · ${s.duracionMinutos} min'),
-                        ),
-                    ],
-                    onChanged: (v) => setState(() => _servicioId = v),
-                  ),
-                  const SizedBox(height: 8),
-                  ListTile(
-                    leading: const Icon(Icons.event),
-                    title: const Text('Fecha'),
-                    subtitle: Text(fechaConDia(_fecha)),
-                    onTap: _elegirFecha,
-                  ),
-                  const SizedBox(height: 16),
-                  _resultado(servicio),
-                ],
-              );
-            },
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: FutureBuilder<List<Servicio>>(
+              future: _servicios,
+              builder: (context, snapshot) {
+                if (cargando(snapshot)) {
+                  return const EsqueletoLista(filas: 3, avatar: false);
+                }
+                if (!snapshot.hasData) return const SizedBox.shrink();
+                final servicios = snapshot.data!;
+                if (servicios.isEmpty) {
+                  return const Center(
+                    child: Text('Primero agrega un servicio.'),
+                  );
+                }
+                final servicio = servicios.firstWhere(
+                  (s) => s.id == _servicioId,
+                  orElse: () => servicios.first,
+                );
+                return ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    DropdownButtonFormField<int>(
+                      initialValue: servicio.id,
+                      decoration: const InputDecoration(labelText: 'Servicio'),
+                      items: [
+                        for (final s in servicios)
+                          DropdownMenuItem(
+                            value: s.id,
+                            child: Text(
+                              '${s.nombre} · ${s.duracionMinutos} min',
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _servicioId = v),
+                    ),
+                    const SizedBox(height: 8),
+                    ListTile(
+                      leading: const Icon(Icons.event),
+                      title: const Text('Fecha'),
+                      subtitle: Text(fechaConDia(_fecha)),
+                      onTap: _elegirFecha,
+                    ),
+                    const SizedBox(height: 16),
+                    _resultado(servicio),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

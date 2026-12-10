@@ -5,6 +5,7 @@ import '../datos/base_de_datos.dart';
 import '../datos/horarios_repo.dart';
 import '../logica/formato.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
@@ -134,55 +135,61 @@ class HorarioPagina extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Hero(
-              tag: 'seccion-jornada',
-              child: IconoRedondeado(
-                icono: Icons.schedule,
-                tamano: 36,
-                suave: true,
+    return ConBarraLateral(
+      bd: bd,
+      seccion: Seccion.jornada,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !usaBarraLateral(context),
+          title: const Row(
+            children: [
+              Hero(
+                tag: 'seccion-jornada',
+                child: IconoRedondeado(
+                  icono: Icons.schedule,
+                  tamano: 36,
+                  suave: true,
+                ),
               ),
-            ),
-            SizedBox(width: 12),
-            Text('Jornada laboral'),
-          ],
+              SizedBox(width: 12),
+              Text('Jornada laboral'),
+            ],
+          ),
         ),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
-          child: StreamBuilder<List<HorarioDia>>(
-            stream: verHorarios(bd),
-            builder: (context, snapshot) {
-              if (cargando(snapshot)) return const EsqueletoLista(filas: 7);
-              final porDia = {
-                for (final h in snapshot.data ?? <HorarioDia>[]) h.diaSemana: h,
-              };
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const Text(
-                    'Los días sin jornada se consideran cerrados. '
-                    'Para apartar tiempo (comida, vacaciones) usa Bloqueos.',
-                  ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _aplicarATodos(context),
-                      icon: const Icon(Icons.copy_all),
-                      label: const Text('Aplicar a todos los días'),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: StreamBuilder<List<HorarioDia>>(
+              stream: verHorarios(bd),
+              builder: (context, snapshot) {
+                if (cargando(snapshot)) return const EsqueletoLista(filas: 7);
+                final porDia = {
+                  for (final h in snapshot.data ?? <HorarioDia>[])
+                    h.diaSemana: h,
+                };
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    const Text(
+                      'Los días sin jornada se consideran cerrados. '
+                      'Para apartar tiempo (comida, vacaciones) usa Bloqueos.',
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (var dia = 1; dia <= 7; dia++)
-                    _fila(context, dia, porDia[dia]),
-                ],
-              );
-            },
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _aplicarATodos(context),
+                        icon: const Icon(Icons.copy_all),
+                        label: const Text('Aplicar a todos los días'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (var dia = 1; dia <= 7; dia++)
+                      _fila(context, dia, porDia[dia]),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

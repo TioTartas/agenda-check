@@ -8,6 +8,7 @@ import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/hoja_inferior.dart';
+import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 
@@ -141,73 +142,83 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
   Widget build(BuildContext context) {
     final bd = widget.bd;
     final hoy = _soloFecha(DateTime.now());
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Hero(
-              tag: 'seccion-bloqueos',
-              child: IconoRedondeado(
-                icono: Icons.block,
-                tamano: 36,
-                suave: true,
-              ),
-            ),
-            SizedBox(width: 12),
-            Text('Bloqueos'),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _nuevo,
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo bloqueo'),
-      ),
-      body: StreamBuilder<List<Bloqueo>>(
-        stream: verBloqueosDesde(bd, hoy),
-        builder: (context, snapshot) {
-          if (cargando(snapshot)) return const EsqueletoLista();
-          final bloqueos = snapshot.data ?? [];
-          _actuales = bloqueos;
-          _animar.addAll(_vistos.registrar(bloqueos.map((b) => b.id)));
-          final ids = {for (final b in bloqueos) b.id};
-          _claves.removeWhere((id, _) => !ids.contains(id));
-          if (bloqueos.isEmpty) {
-            return EstadoVacio(
-              icono: Icons.event_busy,
-              titulo: 'No hay bloqueos',
-              texto: 'Bloquea horas de comida, días libres o vacaciones para que no se agenden citas.',
-              accion: 'Agregar bloqueo',
-              onAccion: _nuevo,
-            );
-          }
-          return ListView.separated(
-            padding: rellenoLista(),
-            separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
-            itemCount: bloqueos.length,
-            itemBuilder: (context, i) {
-              final b = bloqueos[i];
-              return FilaAnimada(
-                key: _claves.putIfAbsent(b.id, GlobalKey<FilaAnimadaState>.new),
-                animarEntrada: _animar.contains(b.id),
-                child: FilaTarjeta(
-                  inicio: IconoRedondeado(
-                    icono: b.serieId != null ? Icons.repeat : Icons.block,
-                    tamano: 40,
-                    suave: true,
-                  ),
-                  titulo: '${textoFechaBloqueo(b)}  ·  ${textoHorasBloqueo(b)}',
-                  subtitulo: b.motivo,
-                  fin: IconButton(
-                    tooltip: 'Borrar',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _borrar(b),
-                  ),
+    return ConBarraLateral(
+      bd: widget.bd,
+      seccion: Seccion.bloqueos,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !usaBarraLateral(context),
+          title: const Row(
+            children: [
+              Hero(
+                tag: 'seccion-bloqueos',
+                child: IconoRedondeado(
+                  icono: Icons.block,
+                  tamano: 36,
+                  suave: true,
                 ),
+              ),
+              SizedBox(width: 12),
+              Text('Bloqueos'),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _nuevo,
+          icon: const Icon(Icons.add),
+          label: const Text('Nuevo bloqueo'),
+        ),
+        body: StreamBuilder<List<Bloqueo>>(
+          stream: verBloqueosDesde(bd, hoy),
+          builder: (context, snapshot) {
+            if (cargando(snapshot)) return const EsqueletoLista();
+            final bloqueos = snapshot.data ?? [];
+            _actuales = bloqueos;
+            _animar.addAll(_vistos.registrar(bloqueos.map((b) => b.id)));
+            final ids = {for (final b in bloqueos) b.id};
+            _claves.removeWhere((id, _) => !ids.contains(id));
+            if (bloqueos.isEmpty) {
+              return EstadoVacio(
+                icono: Icons.event_busy,
+                titulo: 'No hay bloqueos',
+                texto: 'Bloquea horas de comida, días libres o vacaciones para que no se agenden citas.',
+                accion: 'Agregar bloqueo',
+                onAccion: _nuevo,
               );
-            },
-          );
-        },
+            }
+            return ListView.separated(
+              padding: rellenoLista(),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: separacionFilas),
+              itemCount: bloqueos.length,
+              itemBuilder: (context, i) {
+                final b = bloqueos[i];
+                return FilaAnimada(
+                  key: _claves.putIfAbsent(
+                    b.id,
+                    GlobalKey<FilaAnimadaState>.new,
+                  ),
+                  animarEntrada: _animar.contains(b.id),
+                  child: FilaTarjeta(
+                    inicio: IconoRedondeado(
+                      icono: b.serieId != null ? Icons.repeat : Icons.block,
+                      tamano: 40,
+                      suave: true,
+                    ),
+                    titulo:
+                        '${textoFechaBloqueo(b)}  ·  ${textoHorasBloqueo(b)}',
+                    subtitulo: b.motivo,
+                    fin: IconButton(
+                      tooltip: 'Borrar',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _borrar(b),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

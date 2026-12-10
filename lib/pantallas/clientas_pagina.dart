@@ -10,6 +10,7 @@ import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/fila_tarjeta.dart';
+import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import 'clienta_detalle_pagina.dart';
 
@@ -46,75 +47,80 @@ class _ClientasPaginaState extends State<ClientasPagina> {
     final consulta = bd.select(bd.clientas)
       ..orderBy([(t) => OrderingTerm(expression: t.nombre)]);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Hero(
-              tag: 'seccion-clientas',
-              child: IconoRedondeado(
-                icono: Icons.people,
-                tamano: 36,
-                suave: true,
-              ),
-            ),
-            SizedBox(width: 12),
-            Text('Clientas'),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _nueva,
-        icon: const Icon(Icons.add),
-        label: const Text('Nueva clienta'),
-      ),
-      body: StreamBuilder<List<Clienta>>(
-        stream: consulta.watch(),
-        builder: (context, snapshot) {
-          if (cargando(snapshot)) return const EsqueletoLista();
-          final clientas = snapshot.data ?? [];
-          // Idempotente: lo ya marcado como nuevo se conserva entre builds.
-          _animar.addAll(_vistos.registrar(clientas.map((c) => c.id)));
-          if (clientas.isEmpty) {
-            return EstadoVacio(
-              icono: Icons.people_outline,
-              titulo: 'Aún no tienes clientas',
-              texto: 'Registra a tus clientas para agendar sus citas y llevar su fidelidad.',
-              accion: 'Agregar la primera',
-              onAccion: _nueva,
-            );
-          }
-          final filtradas = clientas
-              .where(
-                (c) => coincideClienta(
-                  nombre: c.nombre,
-                  telefono: c.telefono,
-                  busqueda: _busqueda,
-                ),
-              )
-              .toList();
-          return Column(
+    return ConBarraLateral(
+      bd: widget.bd,
+      seccion: Seccion.clientas,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !usaBarraLateral(context),
+          title: const Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: BuscadorPildora(
-                  controlador: _controlador,
-                  ayuda: 'Buscar por nombre o teléfono',
-                  onChanged: (v) => setState(() => _busqueda = v),
+              Hero(
+                tag: 'seccion-clientas',
+                child: IconoRedondeado(
+                  icono: Icons.people,
+                  tamano: 36,
+                  suave: true,
                 ),
               ),
-              Expanded(
-                child: filtradas.isEmpty
-                    ? EstadoVacio(
-                        icono: Icons.search_off,
-                        titulo:
-                            'No hay clientas que coincidan con "${_busqueda.trim()}".',
-                      )
-                    : _lista(filtradas),
-              ),
+              SizedBox(width: 12),
+              Text('Clientas'),
             ],
-          );
-        },
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _nueva,
+          icon: const Icon(Icons.add),
+          label: const Text('Nueva clienta'),
+        ),
+        body: StreamBuilder<List<Clienta>>(
+          stream: consulta.watch(),
+          builder: (context, snapshot) {
+            if (cargando(snapshot)) return const EsqueletoLista();
+            final clientas = snapshot.data ?? [];
+            // Idempotente: lo ya marcado como nuevo se conserva entre builds.
+            _animar.addAll(_vistos.registrar(clientas.map((c) => c.id)));
+            if (clientas.isEmpty) {
+              return EstadoVacio(
+                icono: Icons.people_outline,
+                titulo: 'Aún no tienes clientas',
+                texto: 'Registra a tus clientas para agendar sus citas y llevar su fidelidad.',
+                accion: 'Agregar la primera',
+                onAccion: _nueva,
+              );
+            }
+            final filtradas = clientas
+                .where(
+                  (c) => coincideClienta(
+                    nombre: c.nombre,
+                    telefono: c.telefono,
+                    busqueda: _busqueda,
+                  ),
+                )
+                .toList();
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: BuscadorPildora(
+                    controlador: _controlador,
+                    ayuda: 'Buscar por nombre o teléfono',
+                    onChanged: (v) => setState(() => _busqueda = v),
+                  ),
+                ),
+                Expanded(
+                  child: filtradas.isEmpty
+                      ? EstadoVacio(
+                          icono: Icons.search_off,
+                          titulo:
+                              'No hay clientas que coincidan con "${_busqueda.trim()}".',
+                        )
+                      : _lista(filtradas),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

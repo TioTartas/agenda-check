@@ -10,6 +10,7 @@ import '../logica/formato.dart';
 import '../logica/tema.dart';
 import '../logica/texto.dart';
 import '../widgets/icono_redondeado.dart';
+import '../widgets/observador_rutas.dart';
 import '../widgets/presionable.dart';
 import 'agenda_pagina.dart';
 import 'ajustes_pagina.dart';
@@ -57,7 +58,7 @@ class InicioPagina extends StatefulWidget {
 }
 
 class _InicioPaginaState extends State<InicioPagina>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   DateTime _hora() => (widget.reloj ?? DateTime.now)();
   late final Stream<AjustesNegocio> _ajustes = verAjustesNegocio(widget.bd);
   StreamSubscription<ResumenTablero>? _sub;
@@ -83,7 +84,20 @@ class _InicioPaginaState extends State<InicioPagina>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ruta = ModalRoute.of(context);
+    if (ruta != null) observadorRutas.subscribe(this, ruta);
+  }
+
+  // Al volver al inicio (también tras saltar entre secciones con la barra
+  // lateral, que reemplaza páginas) se relee el tablero.
+  @override
+  void didPopNext() => _refrescar();
+
+  @override
   void dispose() {
+    observadorRutas.unsubscribe(this);
     _reloj?.cancel();
     _sub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
