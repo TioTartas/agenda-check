@@ -8,6 +8,7 @@ import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
+import '../logica/tema.dart';
 import 'cita_detalle_pagina.dart';
 
 enum _Vista { dia, semana }
@@ -231,15 +232,25 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          SegmentedButton<_Vista>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [
-              ButtonSegment(value: _Vista.dia, label: Text('Día')),
-              ButtonSegment(value: _Vista.semana, label: Text('Semana')),
-            ],
-            selected: {_vista},
-            onSelectionChanged: (s) => setState(() => _vista = s.first),
+          // Pista gris rosado redondeada; las opciones van sin bordes (tema).
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              shape: const StadiumBorder(),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: SegmentedButton<_Vista>(
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: const [
+                  ButtonSegment(value: _Vista.dia, label: Text('Día')),
+                  ButtonSegment(value: _Vista.semana, label: Text('Semana')),
+                ],
+                selected: {_vista},
+                onSelectionChanged: (s) => setState(() => _vista = s.first),
+              ),
+            ),
           ),
           const SizedBox(width: 4),
         ],
@@ -352,7 +363,7 @@ class _VistaDiaState extends State<_VistaDia> {
                     ),
                   ),
                   Expanded(
-                    child: Divider(height: 1, color: colores.outlineVariant),
+                    child: Divider(height: 1, color: lineaTenue(colores)),
                   ),
                 ],
               ),
@@ -377,7 +388,8 @@ class _VistaDiaState extends State<_VistaDia> {
                 (b.motivo == null || b.motivo!.trim().isEmpty)
                     ? 'Bloqueado'
                     : b.motivo!,
-                style: TextStyle(fontSize: 12, color: colores.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colores.onSurfaceVariant),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -394,10 +406,8 @@ class _VistaDiaState extends State<_VistaDia> {
                 '${hora(d.cita.inicio)} · ${d.clienta.nombre}\n${d.servicio.nombre}',
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: _colorTexto(colores, d.cita.estado),
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: _colorTexto(colores, d.cita.estado)),
               ),
             ),
           if (esHoy)
@@ -470,7 +480,7 @@ class _VistaDiaState extends State<_VistaDia> {
         padding: const EdgeInsets.only(bottom: 1),
         child: Material(
           color: color,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(10),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -544,7 +554,7 @@ class _VistaSemana extends StatelessWidget {
     final esHoy = dia == hoy;
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(left: BorderSide(color: colores.outlineVariant)),
+        border: Border(left: BorderSide(color: lineaTenue(colores))),
       ),
       child: Column(
         children: [
@@ -576,7 +586,7 @@ class _VistaSemana extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 3),
                     child: Material(
                       color: _colorFondo(colores, d.cita.estado),
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: BorderRadius.circular(10),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: () => onCita(d),
@@ -586,10 +596,10 @@ class _VistaSemana extends StatelessWidget {
                             '${hora(d.cita.inicio)} ${d.clienta.nombre}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: _colorTexto(colores, d.cita.estado),
-                            ),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: _colorTexto(colores, d.cita.estado),
+                                ),
                           ),
                         ),
                       ),

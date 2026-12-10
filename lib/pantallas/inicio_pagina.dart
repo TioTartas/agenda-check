@@ -4,6 +4,8 @@ import '../datos/ajustes_repo.dart';
 import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
 import '../logica/recordatorio.dart';
+import '../logica/tema.dart';
+import '../widgets/icono_redondeado.dart';
 import 'agenda_pagina.dart';
 import 'ajustes_pagina.dart';
 import 'bloqueos_pagina.dart';
@@ -93,21 +95,25 @@ class _InicioPaginaState extends State<InicioPagina>
     final citas = _Tarjeta(
       icono: Icons.event_note,
       titulo: 'Citas',
+      principal: true,
       onTap: () => _abrir((_) => AgendaPagina(bd: bd)),
     );
     final fidelidad = _Tarjeta(
       icono: Icons.loyalty,
       titulo: 'Fidelidad',
+      principal: true,
       onTap: () => _abrir((_) => PromocionesPagina(bd: bd)),
     );
     final servicios = _Tarjeta(
       icono: Icons.spa,
       titulo: 'Servicios',
+      principal: true,
       onTap: () => _abrir((_) => ServiciosPagina(bd: bd)),
     );
     final clientas = _Tarjeta(
       icono: Icons.people,
       titulo: 'Clientas',
+      principal: true,
       onTap: () => _abrir((_) => ClientasPagina(bd: bd)),
     );
     final disponibilidad = _Tarjeta(
@@ -246,8 +252,11 @@ class _Tarjeta extends StatelessWidget {
     required this.icono,
     required this.titulo,
     required this.onTap,
+    this.principal = false,
   });
 
+  // true: tarjeta principal (tono tenue y cuadro de ícono blanco).
+  final bool principal;
   final IconData icono;
   final String titulo;
   final VoidCallback onTap;
@@ -256,16 +265,28 @@ class _Tarjeta extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: EdgeInsets.zero,
+      // Las principales llevan un tono muy tenue del principal; las demás, la
+      // tarjeta del tema (blanca en claro).
+      color: principal
+          ? tonoSuaveDe(Theme.of(context).colorScheme, 0.07)
+          : null,
       child: InkWell(
         onTap: onTap,
         child: LayoutBuilder(
           builder: (context, c) {
             // Celdas bajas y anchas: ícono a la izquierda del texto.
             final horizontal = c.maxWidth / c.maxHeight >= 1.9;
-            final icon = Icon(icono, size: horizontal ? 32 : 48);
+            final icon = IconoRedondeado(
+              icono: icono,
+              tamano: horizontal ? 40 : 56,
+              blanco: principal,
+              suave: !principal,
+            );
             final texto = Text(
               titulo,
-              style: TextStyle(fontSize: horizontal ? 20 : 22),
+              style: (horizontal
+                  ? Theme.of(context).textTheme.titleLarge
+                  : Theme.of(context).textTheme.headlineSmall),
             );
             return Padding(
               padding: const EdgeInsets.all(8),

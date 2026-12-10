@@ -5,6 +5,7 @@ import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/disponibilidad_repo.dart';
 import '../logica/formato.dart';
+import '../widgets/mensajes.dart';
 import 'elegir_clienta_dialogo.dart';
 
 // Formulario para crear una cita o reprogramar una existente.
@@ -114,7 +115,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   }
 
   void _mensaje(String texto) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+    mostrarMensaje(context, texto);
   }
 
   Future<void> _guardar() async {

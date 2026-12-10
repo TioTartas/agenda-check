@@ -4,6 +4,7 @@ import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/horarios_repo.dart';
 import '../logica/formato.dart';
+import '../widgets/mensajes.dart';
 
 const _nombresDias = [
   'Lunes',
@@ -24,7 +25,7 @@ class HorarioPagina extends StatelessWidget {
   final BaseDeDatos bd;
 
   void _aviso(BuildContext context, String texto) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+    mostrarMensaje(context, texto);
   }
 
   Future<TimeOfDay?> _pedirHora(

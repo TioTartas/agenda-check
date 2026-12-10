@@ -6,6 +6,7 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
+import '../widgets/mensajes.dart';
 import 'cita_formulario_pagina.dart';
 
 // Detalle de una cita con acciones (reprogramar, cancelar, marcar estado).
@@ -20,8 +21,7 @@ class CitaDetallePagina extends StatelessWidget {
       await f();
     } on ArgumentError catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('${e.message}')));
+      mostrarMensaje(context, '${e.message}');
     }
   }
 
@@ -155,9 +155,7 @@ class CitaDetallePagina extends StatelessWidget {
         ),
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cita marcada como no asistió.')),
-      );
+      mostrarMensaje(context, 'Cita marcada como no asistió.');
     }
   }
 
@@ -267,9 +265,11 @@ class CitaDetallePagina extends StatelessWidget {
                         ],
                       )
                     else
-                      const Text(
+                      Text(
                         'Podrás marcarla como completada o no asistió cuando empiece.',
-                        style: TextStyle(color: Colors.grey),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ],
@@ -326,7 +326,7 @@ class _ResumenFidelidadCita extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,7 +335,7 @@ class _ResumenFidelidadCita extends StatelessWidget {
                           promo == null
                               ? '¡Completó la promoción!'
                               : '¡Completó la promoción! Ganó: ${descripcionPremio(promo)}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
                         const Text('Queda guardado como premio pendiente.'),
                       ],
@@ -346,7 +346,7 @@ class _ResumenFidelidadCita extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
                       'Se usó el premio: ${descripcionPremio(premioUsado!)}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
                 if (promo != null && meta != null) ...[

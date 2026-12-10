@@ -15,6 +15,7 @@ import '../datos/respaldo_repo.dart';
 import '../logica/formato.dart';
 import '../logica/recordatorio.dart';
 import '../servicios/notificaciones.dart';
+import '../widgets/mensajes.dart';
 
 String _dos(int n) => n.toString().padLeft(2, '0');
 
@@ -70,9 +71,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
 
   void _mensaje(String texto) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(texto)));
+    mostrarMensaje(context, texto);
   }
 
   String _textoError(Object e) =>

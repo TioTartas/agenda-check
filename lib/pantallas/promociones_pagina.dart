@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show TipoPremio, TipoPremioEtiqueta;
+import '../widgets/mensajes.dart';
 
 // Lista de promociones activas del catálogo.
 class PromocionesPagina extends StatelessWidget {
@@ -99,8 +100,7 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
 
   void _avisar(Object e) {
     final mensaje = e is ArgumentError ? '${e.message}' : '$e';
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(mensaje)));
+    mostrarMensaje(context, mensaje);
   }
 
   Future<void> _guardar() async {
@@ -203,11 +203,11 @@ class _PromocionFormularioPaginaState extends State<PromocionFormularioPagina> {
               },
             ),
             if (editando)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   'Si cambias este número, aplica a todas las clientas con esta promoción.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             const SizedBox(height: 16),

@@ -7,6 +7,7 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show EstadoCita, EstadoCitaEtiqueta;
 import '../logica/formato.dart';
+import '../widgets/mensajes.dart';
 import 'cita_detalle_pagina.dart';
 
 // Ficha de una clienta: crear (si no se pasa clienta) o editar, con su historial de citas.
@@ -205,10 +206,7 @@ class _ClientaDetallePaginaState extends State<ClientaDetallePagina> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          titulo,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
+        Text(titulo, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         if (citas.isEmpty) Text(vacio),
         for (final c in citas) _filaCita(c),
@@ -240,8 +238,7 @@ Future<void> _intentar(BuildContext context, Future<void> Function() f) async {
     await f();
   } on ArgumentError catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('${e.message}')));
+    mostrarMensaje(context, '${e.message}');
   }
 }
 
@@ -403,14 +400,11 @@ class _TarjetaFidelidad extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Fidelidad',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
+        Text('Fidelidad', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         Text(
           r.visitas == 1 ? '1 visita' : '${r.visitas} visitas',
-          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+          style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 8),
         Text(
@@ -578,12 +572,9 @@ class _TarjetaPremios extends StatelessWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Premios',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
                     if (premios.isEmpty)

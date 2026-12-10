@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/bloqueos_repo.dart';
 import '../logica/formato.dart';
+import '../widgets/mensajes.dart';
 
 const _letrasDias = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -278,12 +279,9 @@ class _BloqueoFormularioPaginaState extends State<BloqueoFormularioPagina> {
         );
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            n == 1 ? 'Se creó 1 bloqueo' : 'Se crearon $n bloqueos',
-          ),
-        ),
+      mostrarMensaje(
+        context,
+        n == 1 ? 'Se creó 1 bloqueo' : 'Se crearon $n bloqueos',
       );
     } else {
       final d = _fechaInicio;

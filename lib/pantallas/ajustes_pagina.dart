@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/ajustes_repo.dart';
 import '../datos/base_de_datos.dart';
 import '../logica/tema.dart';
+import '../widgets/mensajes.dart';
 
 class AjustesPagina extends StatefulWidget {
   const AjustesPagina({super.key, required this.bd});
@@ -36,9 +37,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
 
   void _mensaje(String texto) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(texto)));
+    mostrarMensaje(context, texto);
   }
 
   String _textoError(Object e) =>
@@ -151,7 +150,6 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                                   maxLength: largoMaximoNombreNegocio,
                                   decoration: const InputDecoration(
                                     labelText: 'Nombre del negocio',
-                                    border: OutlineInputBorder(),
                                   ),
                                   onSubmitted: (_) => _guardarNombre(),
                                 ),
@@ -254,8 +252,10 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
                               color: tema.colorScheme.surface,
-                              border: Border.all(color: Colors.black26),
-                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: tema.colorScheme.outlineVariant,
+                              ),
+                              borderRadius: BorderRadius.circular(20),
                             ),
                             child: Wrap(
                               spacing: 12,
@@ -325,7 +325,7 @@ class _Muestra extends StatelessWidget {
         border: Border.all(
           color: marcada == true
               ? Theme.of(context).colorScheme.onSurface
-              : Colors.black26,
+              : Theme.of(context).colorScheme.outlineVariant,
           width: marcada == true ? 3 : 1,
         ),
       ),
@@ -478,7 +478,6 @@ class _DialogoColorState extends State<_DialogoColor> {
                   labelText: 'Código',
                   hintText: '#RRGGBB',
                   errorText: _error,
-                  border: const OutlineInputBorder(),
                 ),
                 onChanged: _cambioCodigo,
               ),

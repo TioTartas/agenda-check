@@ -123,7 +123,13 @@ class _ClientasPaginaState extends State<ClientasPagina> {
                     meta != null
                         ? '$n de $meta'
                         : (n == 1 ? '1 visita' : '$n visitas'),
-                    style: n == 0 ? const TextStyle(color: Colors.grey) : null,
+                    style: n == 0
+                        ? TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          )
+                        : null,
                   ),
                   const SizedBox(width: 8),
                   const Icon(Icons.chevron_right),
