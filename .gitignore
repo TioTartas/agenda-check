@@ -52,4 +52,5 @@ app.*.map.json
 
 # Notas internas de trabajo (no se publican)
 context.md
-plan_mejoras_ui.md
+plan_*.md
+archivo/
