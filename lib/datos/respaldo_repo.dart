@@ -2,6 +2,10 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
+import 'adjuntos_almacen.dart';
+import 'adjuntos_repo.dart';
 import 'base_de_datos.dart';
 
 const _appId = 'AgendaCheck';
@@ -63,6 +67,8 @@ Future<Map<String, dynamic>> exportarRespaldo(
       'clientes': filas(await bd.select(bd.clientes).get()),
       'citas': filas(await bd.select(bd.citas).get()),
       'citaServicios': filas(await bd.select(bd.citaServicios).get()),
+      // Solo nombres de archivo: las fotos no viajan en el respaldo.
+      'citaAdjuntos': filas(await bd.select(bd.citaAdjuntos).get()),
       'premios': filas(await bd.select(bd.premios).get()),
       'ajustes': filas(await bd.select(bd.ajustes).get()),
     },
@@ -208,6 +214,7 @@ void _convertirServicioDeCita(Map<String, dynamic> tablas) {
 // Borrado en orden inverso de dependencias.
 Future<void> _borrarTablas(BaseDeDatos bd) async {
   await bd.delete(bd.premios).go();
+  await bd.delete(bd.citaAdjuntos).go();
   await bd.delete(bd.citaServicios).go();
   await bd.delete(bd.citas).go();
   await bd.delete(bd.clientes).go();
@@ -220,10 +227,21 @@ Future<void> _borrarTablas(BaseDeDatos bd) async {
 // Borra todas las filas de todas las tablas en una transacción.
 // Borra también nombre y colores (vuelven a los de por defecto). No toca los
 // ajustes de respaldo (viven en SharedPreferences).
-Future<void> borrarTodosLosDatos(BaseDeDatos bd) => bd.transaction(() async {
+// Los archivos de adjuntos se borran solo cuando la transacción terminó bien.
+Future<void> borrarTodosLosDatos(
+  BaseDeDatos bd, {
+  AdjuntosAlmacen? almacen,
+}) async {
+  await bd.transaction(() => borrarFilasDeTodo(bd));
+  await (almacen ?? almacenAdjuntos).vaciar();
+}
+
+// Borra las filas de todas las tablas (también los ajustes del negocio). Debe
+// llamarse dentro de una transacción; no toca los archivos de adjuntos.
+Future<void> borrarFilasDeTodo(BaseDeDatos bd) async {
   await _borrarTablas(bd);
   await bd.delete(bd.ajustes).go();
-});
+}
 
 // Conteos de lo que hay ahora en la base de datos.
 Future<ResumenRespaldo> resumenActual(BaseDeDatos bd) async => leerResumen(
@@ -233,7 +251,11 @@ Future<ResumenRespaldo> resumenActual(BaseDeDatos bd) async => leerResumen(
 
 // Reemplaza todos los datos por los del respaldo, conservando los ids.
 // Todo ocurre en una transacción: si algo falla, los datos previos quedan.
-Future<void> importarRespaldo(BaseDeDatos bd, String texto) async {
+Future<void> importarRespaldo(
+  BaseDeDatos bd,
+  String texto, {
+  AdjuntosAlmacen? almacen,
+}) async {
   final tablas = _leer(texto, bd.schemaVersion).$2;
 
   List<Map<String, dynamic>> filas(String n) {
@@ -254,6 +276,20 @@ Future<void> importarRespaldo(BaseDeDatos bd, String texto) async {
     }
   }
 
+  final alm = almacen ?? almacenAdjuntos;
+  // Solo se conservan las imágenes cuyo archivo está en esta tablet y cuya
+  // cita viene en el respaldo. Respaldos viejos no traen 'citaAdjuntos'.
+  final idsCitas = {for (final c in filas('citas')) c['id']};
+  final adjuntos = [
+    for (final f in filas('citaAdjuntos'))
+      if (f['archivo'] is String &&
+          !(f['archivo'] as String).contains('/') &&
+          !(f['archivo'] as String).contains('\\') &&
+          idsCitas.contains(f['citaId']) &&
+          alm.archivo(f['archivo'] as String).existsSync())
+        f,
+  ];
+
   try {
     await bd.transaction(() async {
       await _borrarTablas(bd);
@@ -265,6 +301,11 @@ Future<void> importarRespaldo(BaseDeDatos bd, String texto) async {
       await insertar(bd.clientes, 'clientes', Cliente.fromJson);
       await insertar(bd.citas, 'citas', Cita.fromJson);
       await insertar(bd.citaServicios, 'citaServicios', CitaServicio.fromJson);
+      for (final f in adjuntos) {
+        await bd
+            .into(bd.citaAdjuntos)
+            .insert(CitaAdjunto.fromJson(f, serializer: _serializador));
+      }
       await insertar(bd.premios, 'premios', Premio.fromJson);
       // Respaldos viejos no traen ajustes: se conservan los actuales.
       if (tablas['ajustes'] != null) {
@@ -277,5 +318,11 @@ Future<void> importarRespaldo(BaseDeDatos bd, String texto) async {
       'No se pudo importar el respaldo: los datos están dañados. '
       'Tus datos actuales no se modificaron.',
     );
+  }
+  // Se borran los archivos que ninguna fila conserva.
+  try {
+    await borrarArchivosSueltos(bd, alm);
+  } catch (e) {
+    debugPrint('No se pudieron borrar las imágenes sobrantes: $e');
   }
 }

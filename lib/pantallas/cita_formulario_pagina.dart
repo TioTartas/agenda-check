@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/adjuntos_almacen.dart';
+import '../datos/adjuntos_repo.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/disponibilidad_repo.dart';
@@ -9,11 +14,13 @@ import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/buscador_pildora.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/imagenes_cita.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
 import 'cliente_detalle_pagina.dart';
+import 'visor_imagenes_pagina.dart';
 
 enum _Paso { cliente, servicio, dia, hora }
 
@@ -27,6 +34,7 @@ class CitaFormularioPagina extends StatefulWidget {
     this.reprogramar,
     this.horaInicial,
     this.clienteInicial,
+    this.elegirImagenes = elegirImagenesDeGaleria,
   });
 
   final BaseDeDatos bd;
@@ -39,6 +47,8 @@ class CitaFormularioPagina extends StatefulWidget {
   // Cliente ya elegido: se empieza en el paso de servicio. Se ignora al
   // reprogramar.
   final Cliente? clienteInicial;
+  // Abre la galería (se inyecta en pruebas).
+  final ElegirImagenes elegirImagenes;
 
   @override
   State<CitaFormularioPagina> createState() => _CitaFormularioPaginaState();
@@ -52,6 +62,8 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
           .get();
   late Future<List<Cliente>> _clientes = _cargarClientes();
   final _notas = TextEditingController();
+  // Rutas temporales de las imágenes elegidas (aún no están en el almacén).
+  final List<String> _imagenes = [];
   final _busqueda = TextEditingController();
   late final DateTime _hoy = DateTime(
     DateTime.now().year,
@@ -256,13 +268,24 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       if (_reprogramando) {
         await reprogramarCita(widget.bd, widget.reprogramar!.cita.id, inicio);
       } else {
-        await crearCita(
-          widget.bd,
-          clienteId: _cliente!.id,
-          servicioIds: [for (final s in _seleccion) s.id],
-          inicio: inicio,
-          notas: _notas.text,
-        );
+        // Primero se copian las imágenes al almacén; si crearCita falla se borran.
+        final nombres = <String>[];
+        try {
+          for (final ruta in _imagenes) {
+            nombres.add(await almacenAdjuntos.guardar(ruta));
+          }
+          await crearCita(
+            widget.bd,
+            clienteId: _cliente!.id,
+            servicioIds: [for (final s in _seleccion) s.id],
+            inicio: inicio,
+            notas: _notas.text,
+            adjuntos: nombres,
+          );
+        } catch (_) {
+          await borrarArchivos(almacenAdjuntos, nombres);
+          rethrow;
+        }
       }
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -273,6 +296,14 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
         _guardando = false;
         _recalcular();
       });
+    } catch (_) {
+      if (!mounted) return;
+      mostrarMensaje(
+        context,
+        'No se pudo guardar la cita. Intenta de nuevo.',
+        error: true,
+      );
+      setState(() => _guardando = false);
     }
   }
 
@@ -628,6 +659,45 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     );
   }
 
+  Future<void> _agregarImagenes() async {
+    final restantes = maxAdjuntosPorCita - _imagenes.length;
+    if (restantes <= 0) return;
+    try {
+      final rutas = await widget.elegirImagenes(restantes);
+      if (!mounted) return;
+      setState(() {
+        for (final r in rutas) {
+          if (_imagenes.length < maxAdjuntosPorCita && !_imagenes.contains(r)) {
+            _imagenes.add(r);
+          }
+        }
+      });
+    } on PlatformException {
+      if (!mounted) return;
+      mostrarMensaje(context, 'No se pudo abrir la galería.', error: true);
+    } catch (_) {
+      if (!mounted) return;
+      mostrarMensaje(
+        context,
+        'No se pudieron cargar las imágenes.',
+        error: true,
+      );
+    }
+  }
+
+  void _abrirVisor(int indice) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => VisorImagenesPagina(
+          archivos: [for (final r in _imagenes) File(r)],
+          inicial: indice,
+          onQuitar: (a) async => setState(() => _imagenes.remove(a.path)),
+        ),
+      ),
+    );
+  }
+
   Widget _pasoHora() {
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -640,6 +710,13 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             minLines: 2,
             maxLines: 5,
             decoration: const InputDecoration(labelText: 'Notas (opcional)'),
+          ),
+          const SizedBox(height: 24),
+          ImagenesCita(
+            archivos: [for (final r in _imagenes) File(r)],
+            onAbrir: _abrirVisor,
+            onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
+            onAgregar: _agregarImagenes,
           ),
         ],
       ],

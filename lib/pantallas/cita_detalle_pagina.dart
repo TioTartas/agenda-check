@@ -1,5 +1,10 @@
+import 'dart:io' show File;
+
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/adjuntos_almacen.dart';
+import '../datos/adjuntos_repo.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/fidelidad_repo.dart';
@@ -10,10 +15,12 @@ import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/celebracion.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/imagenes_cita.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/palomita_animada.dart';
 import '../widgets/presionable.dart';
 import 'cita_formulario_pagina.dart';
+import 'visor_imagenes_pagina.dart';
 
 // Detalle de una cita con acciones (reprogramar, cancelar, marcar estado).
 class CitaDetallePagina extends StatelessWidget {
@@ -22,12 +29,15 @@ class CitaDetallePagina extends StatelessWidget {
     required this.bd,
     required this.citaId,
     this.inicial,
+    this.elegirImagenes = elegirImagenesDeGaleria,
   });
 
   final BaseDeDatos bd;
   final int citaId;
   // Detalle ya cargado (viene del calendario) para pintar el primer frame.
   final CitaDetalle? inicial;
+  // Abre la galería (se inyecta en pruebas).
+  final ElegirImagenes elegirImagenes;
 
   Future<void> _accion(BuildContext context, Future<void> Function() f) async {
     try {
@@ -294,6 +304,15 @@ class CitaDetallePagina extends StatelessWidget {
                   _fila(Icons.flag, 'Estado', c.estado.etiqueta),
                   if (c.notas != null && c.notas!.isNotEmpty)
                     _fila(Icons.notes, 'Notas', c.notas!),
+                  const SizedBox(height: 8),
+                  _SeccionImagenes(
+                    bd: bd,
+                    citaId: citaId,
+                    elegirImagenes: elegirImagenes,
+                    avisoBorrado: c.estado == EstadoCita.programada
+                        ? null
+                        : fechaBorradoImagenes(c.fin),
+                  ),
                   const SizedBox(height: 16),
                   if (c.estado == EstadoCita.programada)
                     Wrap(
@@ -425,6 +444,106 @@ class _ResumenFidelidadCita extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+// Sección "Imágenes (n/5)" del detalle: miniaturas, agregar y (desde el
+// visor) quitar. Se ve en cualquier estado de la cita.
+class _SeccionImagenes extends StatelessWidget {
+  const _SeccionImagenes({
+    required this.bd,
+    required this.citaId,
+    required this.elegirImagenes,
+    this.avisoBorrado,
+  });
+
+  final BaseDeDatos bd;
+  final int citaId;
+  final ElegirImagenes elegirImagenes;
+  // Fecha en que se borrarán las imágenes; null si la cita sigue programada.
+  final DateTime? avisoBorrado;
+
+  Future<void> _agregar(BuildContext context, int actuales) async {
+    try {
+      final rutas = await elegirImagenes(maxAdjuntosPorCita - actuales);
+      if (rutas.isEmpty) return;
+      await agregarAdjuntos(bd, almacenAdjuntos, citaId, rutas);
+    } on ArgumentError catch (e) {
+      if (!context.mounted) return;
+      mostrarMensaje(context, '${e.message}', error: true);
+    } on PlatformException {
+      if (!context.mounted) return;
+      mostrarMensaje(context, 'No se pudo abrir la galería.', error: true);
+    } catch (_) {
+      if (!context.mounted) return;
+      mostrarMensaje(
+        context,
+        'No se pudieron guardar las imágenes.',
+        error: true,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<CitaAdjunto>>(
+      stream: verAdjuntos(bd, citaId),
+      builder: (context, snapshot) {
+        final lista = snapshot.data ?? const <CitaAdjunto>[];
+        final archivos = [
+          for (final a in lista) almacenAdjuntos.archivo(a.archivo),
+        ];
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _imagenes(context, lista, archivos),
+              if (avisoBorrado != null && lista.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    avisoBorrado!.isBefore(DateTime.now())
+                        ? 'Estas imágenes se borrarán pronto'
+                        : 'Estas imágenes se borrarán el ${fechaCorta(avisoBorrado!)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _imagenes(
+    BuildContext context,
+    List<CitaAdjunto> lista,
+    List<File> archivos,
+  ) {
+    return ImagenesCita(
+      archivos: archivos,
+      onAgregar: () => _agregar(context, lista.length),
+      onAbrir: (i) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VisorImagenesPagina(
+            archivos: archivos,
+            inicial: i,
+            onQuitar: (archivo) async {
+              final fila = lista.where(
+                (a) => almacenAdjuntos.archivo(a.archivo).path == archivo.path,
+              );
+              if (fila.isNotEmpty) {
+                await quitarAdjunto(bd, almacenAdjuntos, fila.first.id);
+              }
+            },
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,5 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async' show unawaited;
 
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'datos/adjuntos_almacen.dart';
+import 'datos/adjuntos_repo.dart';
 import 'datos/ajustes_repo.dart';
 import 'datos/ajustes_respaldo.dart';
 import 'logica/tema.dart';
@@ -10,6 +15,7 @@ import 'widgets/observador_rutas.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  almacenAdjuntos = AdjuntosAlmacen(await getApplicationDocumentsDirectory());
   final bd = await abrirBaseDeDatos();
   try {
     await Notificaciones.iniciar();
@@ -18,6 +24,8 @@ Future<void> main() async {
     debugPrint('No se pudo iniciar el recordatorio: $e');
   }
   runApp(AgendaCheckApp(bd: bd));
+  // Limpieza de imágenes viejas: sin esperar y sin lanzar errores.
+  unawaited(limpiarAdjuntos(bd, almacenAdjuntos));
 }
 
 class AgendaCheckApp extends StatelessWidget {

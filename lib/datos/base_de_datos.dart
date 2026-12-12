@@ -16,6 +16,7 @@ part 'base_de_datos.g.dart';
     Servicios,
     Citas,
     CitaServicios,
+    CitaAdjuntos,
     HorariosBase,
     Bloqueos,
     Promociones,
@@ -27,7 +28,7 @@ class BaseDeDatos extends _$BaseDeDatos {
   BaseDeDatos(super.e);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -103,6 +104,10 @@ class BaseDeDatos extends _$BaseDeDatos {
           'FROM citas c JOIN servicios s ON s.id = c.servicio_id',
         );
         await m.alterTable(TableMigration(schema.citas));
+      },
+      from8To9: (m, schema) async {
+        await m.createTable(schema.citaAdjuntos);
+        await m.create(schema.citaAdjuntosCita);
       },
     ),
     beforeOpen: (details) async {

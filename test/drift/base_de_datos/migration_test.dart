@@ -15,6 +15,7 @@ import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
+import 'generated/schema_v9.dart' as v9;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -494,6 +495,80 @@ void main() {
           await newDb.customSelect('PRAGMA foreign_key_check').get(),
           isEmpty,
         );
+      },
+    );
+  });
+
+  // La tabla cita_adjuntos aparece vacía; citas y cita_servicios no cambian.
+  test('migración de v8 a v9 crea cita_adjuntos y conserva todo', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 8,
+      newVersion: 9,
+      createOld: v8.DatabaseAtV8.new,
+      createNew: v9.DatabaseAtV9.new,
+      openTestedDatabase: BaseDeDatos.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.clientes, [
+          v8.ClientesData(id: 1, nombre: 'Ana', creadaEn: 1700000000),
+        ]);
+        batch.insertAll(oldDb.servicios, [
+          v8.ServiciosData(
+            id: 1,
+            nombre: 'Manicure',
+            duracionMinutos: 45,
+            precio: 150.5,
+            activo: 1,
+          ),
+        ]);
+        batch.insertAll(oldDb.citas, [
+          v8.CitasData(
+            id: 1,
+            clienteId: 1,
+            inicio: 1800000000,
+            fin: 1800002700,
+            estado: 'programada',
+            notas: 'primera',
+          ),
+        ]);
+        batch.insertAll(oldDb.citaServicios, [
+          v8.CitaServiciosData(
+            id: 1,
+            citaId: 1,
+            servicioId: 1,
+            orden: 0,
+            duracionMinutos: 45,
+            precio: 150.5,
+          ),
+        ]);
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.citas).get(), [
+          v9.CitasData(
+            id: 1,
+            clienteId: 1,
+            inicio: 1800000000,
+            fin: 1800002700,
+            estado: 'programada',
+            notas: 'primera',
+          ),
+        ]);
+        expect(await newDb.select(newDb.citaServicios).get(), [
+          v9.CitaServiciosData(
+            id: 1,
+            citaId: 1,
+            servicioId: 1,
+            orden: 0,
+            duracionMinutos: 45,
+            precio: 150.5,
+          ),
+        ]);
+        expect(await newDb.select(newDb.citaAdjuntos).get(), isEmpty);
+        final indices = await newDb
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE name = 'cita_adjuntos_cita'",
+            )
+            .get();
+        expect(indices, hasLength(1));
       },
     );
   });

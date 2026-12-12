@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import 'adjuntos_almacen.dart';
 import 'ajustes_repo.dart';
 import 'base_de_datos.dart';
 import 'promociones_repo.dart';
@@ -95,12 +96,17 @@ const _clientes = <(String, String, (int, int)?, String?, int?)>[
 ];
 
 // Borra todos los datos y carga un conjunto realista de ejemplo, todo en una
-// transacción. Es determinista: con el mismo [ahora] genera lo mismo.
-Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
+// transacción (los archivos de adjuntos se borran al terminar bien). Es
+// determinista: con el mismo [ahora] genera lo mismo.
+Future<void> cargarDatosDeEjemplo(
+  BaseDeDatos bd, {
+  DateTime? ahora,
+  AdjuntosAlmacen? almacen,
+}) async {
   final ahoraReal = ahora ?? DateTime.now();
-  return bd.transaction(() async {
+  await bd.transaction(() async {
     final ajustesPrevios = await leerAjustesNegocio(bd);
-    await borrarTodosLosDatos(bd);
+    await borrarFilasDeTodo(bd);
     await restaurarAjustesNegocio(bd, ajustesPrevios);
     final azar = Random(2024);
 
@@ -346,6 +352,7 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       }
     }
   });
+  await (almacen ?? almacenAdjuntos).vaciar();
 }
 
 Future<int> _insertarCita(

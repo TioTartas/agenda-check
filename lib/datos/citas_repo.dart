@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import 'adjuntos_repo.dart';
 import 'base_de_datos.dart';
 import 'disponibilidad_repo.dart';
 import 'promociones_repo.dart';
@@ -40,6 +41,8 @@ class CitaDetalle {
 // Crea una cita con uno o más servicios (en el orden dado, sin repetidos). El
 // fin se calcula con la suma de sus duraciones. Falla si la hora no está
 // disponible. Devuelve el id.
+// [adjuntos] son nombres de archivos YA copiados al almacén (máximo 5); si la
+// creación falla, quien llama debe borrarlos (ver borrarArchivos).
 Future<int> crearCita(
   BaseDeDatos bd, {
   required int clienteId,
@@ -47,12 +50,16 @@ Future<int> crearCita(
   required DateTime inicio,
   String? notas,
   DateTime? ahora,
+  List<String> adjuntos = const [],
 }) async {
   if (servicioIds.isEmpty) {
     throw ArgumentError('Elige al menos un servicio.');
   }
   if (servicioIds.toSet().length != servicioIds.length) {
     throw ArgumentError('Un servicio no puede repetirse en la cita.');
+  }
+  if (adjuntos.length > maxAdjuntosPorCita) {
+    throw ArgumentError('Máximo $maxAdjuntosPorCita imágenes por cita.');
   }
   return bd.transaction(() async {
     final encontrados = await (bd.select(
@@ -84,6 +91,7 @@ Future<int> crearCita(
           ),
         );
     await agregarServiciosACita(bd, citaId, servicios);
+    await insertarAdjuntos(bd, citaId, adjuntos, ahora: ahora);
     return citaId;
   });
 }

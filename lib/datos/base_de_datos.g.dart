@@ -2165,6 +2165,308 @@ class CitaServiciosCompanion extends UpdateCompanion<CitaServicio> {
   }
 }
 
+class $CitaAdjuntosTable extends CitaAdjuntos
+    with TableInfo<$CitaAdjuntosTable, CitaAdjunto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CitaAdjuntosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _citaIdMeta = const VerificationMeta('citaId');
+  @override
+  late final GeneratedColumn<int> citaId = GeneratedColumn<int>(
+    'cita_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES citas (id)',
+    ),
+  );
+  static const VerificationMeta _archivoMeta = const VerificationMeta(
+    'archivo',
+  );
+  @override
+  late final GeneratedColumn<String> archivo = GeneratedColumn<String>(
+    'archivo',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _creadoElMeta = const VerificationMeta(
+    'creadoEl',
+  );
+  @override
+  late final GeneratedColumn<DateTime> creadoEl = GeneratedColumn<DateTime>(
+    'creado_el',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, citaId, archivo, creadoEl];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cita_adjuntos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CitaAdjunto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('cita_id')) {
+      context.handle(
+        _citaIdMeta,
+        citaId.isAcceptableOrUnknown(data['cita_id']!, _citaIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_citaIdMeta);
+    }
+    if (data.containsKey('archivo')) {
+      context.handle(
+        _archivoMeta,
+        archivo.isAcceptableOrUnknown(data['archivo']!, _archivoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_archivoMeta);
+    }
+    if (data.containsKey('creado_el')) {
+      context.handle(
+        _creadoElMeta,
+        creadoEl.isAcceptableOrUnknown(data['creado_el']!, _creadoElMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_creadoElMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CitaAdjunto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CitaAdjunto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      citaId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cita_id'],
+      )!,
+      archivo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}archivo'],
+      )!,
+      creadoEl: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}creado_el'],
+      )!,
+    );
+  }
+
+  @override
+  $CitaAdjuntosTable createAlias(String alias) {
+    return $CitaAdjuntosTable(attachedDatabase, alias);
+  }
+}
+
+class CitaAdjunto extends DataClass implements Insertable<CitaAdjunto> {
+  final int id;
+  final int citaId;
+  final String archivo;
+  final DateTime creadoEl;
+  const CitaAdjunto({
+    required this.id,
+    required this.citaId,
+    required this.archivo,
+    required this.creadoEl,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['cita_id'] = Variable<int>(citaId);
+    map['archivo'] = Variable<String>(archivo);
+    map['creado_el'] = Variable<DateTime>(creadoEl);
+    return map;
+  }
+
+  CitaAdjuntosCompanion toCompanion(bool nullToAbsent) {
+    return CitaAdjuntosCompanion(
+      id: Value(id),
+      citaId: Value(citaId),
+      archivo: Value(archivo),
+      creadoEl: Value(creadoEl),
+    );
+  }
+
+  factory CitaAdjunto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CitaAdjunto(
+      id: serializer.fromJson<int>(json['id']),
+      citaId: serializer.fromJson<int>(json['citaId']),
+      archivo: serializer.fromJson<String>(json['archivo']),
+      creadoEl: serializer.fromJson<DateTime>(json['creadoEl']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'citaId': serializer.toJson<int>(citaId),
+      'archivo': serializer.toJson<String>(archivo),
+      'creadoEl': serializer.toJson<DateTime>(creadoEl),
+    };
+  }
+
+  CitaAdjunto copyWith({
+    int? id,
+    int? citaId,
+    String? archivo,
+    DateTime? creadoEl,
+  }) => CitaAdjunto(
+    id: id ?? this.id,
+    citaId: citaId ?? this.citaId,
+    archivo: archivo ?? this.archivo,
+    creadoEl: creadoEl ?? this.creadoEl,
+  );
+  CitaAdjunto copyWithCompanion(CitaAdjuntosCompanion data) {
+    return CitaAdjunto(
+      id: data.id.present ? data.id.value : this.id,
+      citaId: data.citaId.present ? data.citaId.value : this.citaId,
+      archivo: data.archivo.present ? data.archivo.value : this.archivo,
+      creadoEl: data.creadoEl.present ? data.creadoEl.value : this.creadoEl,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CitaAdjunto(')
+          ..write('id: $id, ')
+          ..write('citaId: $citaId, ')
+          ..write('archivo: $archivo, ')
+          ..write('creadoEl: $creadoEl')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, citaId, archivo, creadoEl);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CitaAdjunto &&
+          other.id == this.id &&
+          other.citaId == this.citaId &&
+          other.archivo == this.archivo &&
+          other.creadoEl == this.creadoEl);
+}
+
+class CitaAdjuntosCompanion extends UpdateCompanion<CitaAdjunto> {
+  final Value<int> id;
+  final Value<int> citaId;
+  final Value<String> archivo;
+  final Value<DateTime> creadoEl;
+  const CitaAdjuntosCompanion({
+    this.id = const Value.absent(),
+    this.citaId = const Value.absent(),
+    this.archivo = const Value.absent(),
+    this.creadoEl = const Value.absent(),
+  });
+  CitaAdjuntosCompanion.insert({
+    this.id = const Value.absent(),
+    required int citaId,
+    required String archivo,
+    required DateTime creadoEl,
+  }) : citaId = Value(citaId),
+       archivo = Value(archivo),
+       creadoEl = Value(creadoEl);
+  static Insertable<CitaAdjunto> custom({
+    Expression<int>? id,
+    Expression<int>? citaId,
+    Expression<String>? archivo,
+    Expression<DateTime>? creadoEl,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (citaId != null) 'cita_id': citaId,
+      if (archivo != null) 'archivo': archivo,
+      if (creadoEl != null) 'creado_el': creadoEl,
+    });
+  }
+
+  CitaAdjuntosCompanion copyWith({
+    Value<int>? id,
+    Value<int>? citaId,
+    Value<String>? archivo,
+    Value<DateTime>? creadoEl,
+  }) {
+    return CitaAdjuntosCompanion(
+      id: id ?? this.id,
+      citaId: citaId ?? this.citaId,
+      archivo: archivo ?? this.archivo,
+      creadoEl: creadoEl ?? this.creadoEl,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (citaId.present) {
+      map['cita_id'] = Variable<int>(citaId.value);
+    }
+    if (archivo.present) {
+      map['archivo'] = Variable<String>(archivo.value);
+    }
+    if (creadoEl.present) {
+      map['creado_el'] = Variable<DateTime>(creadoEl.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CitaAdjuntosCompanion(')
+          ..write('id: $id, ')
+          ..write('citaId: $citaId, ')
+          ..write('archivo: $archivo, ')
+          ..write('creadoEl: $creadoEl')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $HorariosBaseTable extends HorariosBase
     with TableInfo<$HorariosBaseTable, HorarioDia> {
   @override
@@ -3692,6 +3994,7 @@ abstract class _$BaseDeDatos extends GeneratedDatabase {
   late final $ServiciosTable servicios = $ServiciosTable(this);
   late final $CitasTable citas = $CitasTable(this);
   late final $CitaServiciosTable citaServicios = $CitaServiciosTable(this);
+  late final $CitaAdjuntosTable citaAdjuntos = $CitaAdjuntosTable(this);
   late final $HorariosBaseTable horariosBase = $HorariosBaseTable(this);
   late final $BloqueosTable bloqueos = $BloqueosTable(this);
   late final $PremiosTable premios = $PremiosTable(this);
@@ -3699,6 +4002,10 @@ abstract class _$BaseDeDatos extends GeneratedDatabase {
   late final Index citaServiciosCita = Index(
     'cita_servicios_cita',
     'CREATE INDEX cita_servicios_cita ON cita_servicios (cita_id)',
+  );
+  late final Index citaAdjuntosCita = Index(
+    'cita_adjuntos_cita',
+    'CREATE INDEX cita_adjuntos_cita ON cita_adjuntos (cita_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -3710,11 +4017,13 @@ abstract class _$BaseDeDatos extends GeneratedDatabase {
     servicios,
     citas,
     citaServicios,
+    citaAdjuntos,
     horariosBase,
     bloqueos,
     premios,
     ajustes,
     citaServiciosCita,
+    citaAdjuntosCita,
   ];
 }
 
@@ -5066,6 +5375,24 @@ final class $$CitasTableReferences
     );
   }
 
+  static MultiTypedResultKey<$CitaAdjuntosTable, List<CitaAdjunto>>
+  _citaAdjuntosRefsTable(_$BaseDeDatos db) => MultiTypedResultKey.fromTable(
+    db.citaAdjuntos,
+    aliasName: 'citas__id__cita_adjuntos__cita_id',
+  );
+
+  $$CitaAdjuntosTableProcessedTableManager get citaAdjuntosRefs {
+    final manager = $$CitaAdjuntosTableTableManager(
+      $_db,
+      $_db.citaAdjuntos,
+    ).filter((f) => f.citaId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_citaAdjuntosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$PremiosTable, List<Premio>> _premiosGanadosTable(
     _$BaseDeDatos db,
   ) => MultiTypedResultKey.fromTable(
@@ -5177,6 +5504,31 @@ class $$CitasTableFilterComposer extends Composer<_$BaseDeDatos, $CitasTable> {
           }) => $$CitaServiciosTableFilterComposer(
             $db: $db,
             $table: $db.citaServicios,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> citaAdjuntosRefs(
+    Expression<bool> Function($$CitaAdjuntosTableFilterComposer f) f,
+  ) {
+    final $$CitaAdjuntosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.citaAdjuntos,
+      getReferencedColumn: (t) => t.citaId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CitaAdjuntosTableFilterComposer(
+            $db: $db,
+            $table: $db.citaAdjuntos,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5367,6 +5719,31 @@ class $$CitasTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> citaAdjuntosRefs<T extends Object>(
+    Expression<T> Function($$CitaAdjuntosTableAnnotationComposer a) f,
+  ) {
+    final $$CitaAdjuntosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.citaAdjuntos,
+      getReferencedColumn: (t) => t.citaId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CitaAdjuntosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.citaAdjuntos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> premiosGanados<T extends Object>(
     Expression<T> Function($$PremiosTableAnnotationComposer a) f,
   ) {
@@ -5434,6 +5811,7 @@ class $$CitasTableTableManager
           PrefetchHooks Function({
             bool clienteId,
             bool citaServiciosRefs,
+            bool citaAdjuntosRefs,
             bool premiosGanados,
             bool premiosReclamados,
           })
@@ -5493,6 +5871,7 @@ class $$CitasTableTableManager
               ({
                 clienteId = false,
                 citaServiciosRefs = false,
+                citaAdjuntosRefs = false,
                 premiosGanados = false,
                 premiosReclamados = false,
               }) {
@@ -5500,6 +5879,7 @@ class $$CitasTableTableManager
                   db: db,
                   explicitlyWatchedTables: [
                     if (citaServiciosRefs) db.citaServicios,
+                    if (citaAdjuntosRefs) db.citaAdjuntos,
                     if (premiosGanados) db.premios,
                     if (premiosReclamados) db.premios,
                   ],
@@ -5551,6 +5931,26 @@ class $$CitasTableTableManager
                                 table,
                                 p0,
                               ).citaServiciosRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'cita_id',
+                          typedResults: items,
+                        ),
+                      if (citaAdjuntosRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Cita,
+                          $CitasTable,
+                          CitaAdjunto,
+                          $CitaAdjuntosTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CitasTableReferences
+                              ._citaAdjuntosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CitasTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).citaAdjuntosRefs,
                           currentColumn: 'id',
                           referencedColumn: 'cita_id',
                           typedResults: items,
@@ -5618,6 +6018,7 @@ typedef $$CitasTableProcessedTableManager =
       PrefetchHooks Function({
         bool clienteId,
         bool citaServiciosRefs,
+        bool citaAdjuntosRefs,
         bool premiosGanados,
         bool premiosReclamados,
       })
@@ -6039,6 +6440,296 @@ typedef $$CitaServiciosTableProcessedTableManager =
       (CitaServicio, $$CitaServiciosTableReferences),
       CitaServicio,
       PrefetchHooks Function({bool citaId, bool servicioId})
+    >;
+typedef $$CitaAdjuntosTableCreateCompanionBuilder =
+    CitaAdjuntosCompanion Function({
+      Value<int> id,
+      required int citaId,
+      required String archivo,
+      required DateTime creadoEl,
+    });
+typedef $$CitaAdjuntosTableUpdateCompanionBuilder =
+    CitaAdjuntosCompanion Function({
+      Value<int> id,
+      Value<int> citaId,
+      Value<String> archivo,
+      Value<DateTime> creadoEl,
+    });
+
+final class $$CitaAdjuntosTableReferences
+    extends BaseReferences<_$BaseDeDatos, $CitaAdjuntosTable, CitaAdjunto> {
+  $$CitaAdjuntosTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $CitasTable _citaIdTable(_$BaseDeDatos db) =>
+      db.citas.createAlias('cita_adjuntos__cita_id__citas__id');
+
+  $$CitasTableProcessedTableManager get citaId {
+    final $_column = $_itemColumn<int>('cita_id')!;
+
+    final manager = $$CitasTableTableManager(
+      $_db,
+      $_db.citas,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_citaIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CitaAdjuntosTableFilterComposer
+    extends Composer<_$BaseDeDatos, $CitaAdjuntosTable> {
+  $$CitaAdjuntosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get archivo => $composableBuilder(
+    column: $table.archivo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get creadoEl => $composableBuilder(
+    column: $table.creadoEl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CitasTableFilterComposer get citaId {
+    final $$CitasTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.citaId,
+      referencedTable: $db.citas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CitasTableFilterComposer(
+            $db: $db,
+            $table: $db.citas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CitaAdjuntosTableOrderingComposer
+    extends Composer<_$BaseDeDatos, $CitaAdjuntosTable> {
+  $$CitaAdjuntosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get archivo => $composableBuilder(
+    column: $table.archivo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get creadoEl => $composableBuilder(
+    column: $table.creadoEl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CitasTableOrderingComposer get citaId {
+    final $$CitasTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.citaId,
+      referencedTable: $db.citas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CitasTableOrderingComposer(
+            $db: $db,
+            $table: $db.citas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CitaAdjuntosTableAnnotationComposer
+    extends Composer<_$BaseDeDatos, $CitaAdjuntosTable> {
+  $$CitaAdjuntosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get archivo =>
+      $composableBuilder(column: $table.archivo, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get creadoEl =>
+      $composableBuilder(column: $table.creadoEl, builder: (column) => column);
+
+  $$CitasTableAnnotationComposer get citaId {
+    final $$CitasTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.citaId,
+      referencedTable: $db.citas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CitasTableAnnotationComposer(
+            $db: $db,
+            $table: $db.citas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CitaAdjuntosTableTableManager
+    extends
+        RootTableManager<
+          _$BaseDeDatos,
+          $CitaAdjuntosTable,
+          CitaAdjunto,
+          $$CitaAdjuntosTableFilterComposer,
+          $$CitaAdjuntosTableOrderingComposer,
+          $$CitaAdjuntosTableAnnotationComposer,
+          $$CitaAdjuntosTableCreateCompanionBuilder,
+          $$CitaAdjuntosTableUpdateCompanionBuilder,
+          (CitaAdjunto, $$CitaAdjuntosTableReferences),
+          CitaAdjunto,
+          PrefetchHooks Function({bool citaId})
+        > {
+  $$CitaAdjuntosTableTableManager(_$BaseDeDatos db, $CitaAdjuntosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CitaAdjuntosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CitaAdjuntosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CitaAdjuntosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> citaId = const Value.absent(),
+                Value<String> archivo = const Value.absent(),
+                Value<DateTime> creadoEl = const Value.absent(),
+              }) => CitaAdjuntosCompanion(
+                id: id,
+                citaId: citaId,
+                archivo: archivo,
+                creadoEl: creadoEl,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int citaId,
+                required String archivo,
+                required DateTime creadoEl,
+              }) => CitaAdjuntosCompanion.insert(
+                id: id,
+                citaId: citaId,
+                archivo: archivo,
+                creadoEl: creadoEl,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CitaAdjuntosTable, CitaAdjunto>(table),
+                  $$CitaAdjuntosTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({citaId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (citaId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.citaId,
+                        referencedTable: $$CitaAdjuntosTableReferences
+                            ._citaIdTable(db),
+                        referencedColumn: $$CitaAdjuntosTableReferences
+                            ._citaIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CitaAdjuntosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseDeDatos,
+      $CitaAdjuntosTable,
+      CitaAdjunto,
+      $$CitaAdjuntosTableFilterComposer,
+      $$CitaAdjuntosTableOrderingComposer,
+      $$CitaAdjuntosTableAnnotationComposer,
+      $$CitaAdjuntosTableCreateCompanionBuilder,
+      $$CitaAdjuntosTableUpdateCompanionBuilder,
+      (CitaAdjunto, $$CitaAdjuntosTableReferences),
+      CitaAdjunto,
+      PrefetchHooks Function({bool citaId})
     >;
 typedef $$HorariosBaseTableCreateCompanionBuilder =
     HorariosBaseCompanion Function({
@@ -7250,6 +7941,8 @@ class $BaseDeDatosManager {
       $$CitasTableTableManager(_db, _db.citas);
   $$CitaServiciosTableTableManager get citaServicios =>
       $$CitaServiciosTableTableManager(_db, _db.citaServicios);
+  $$CitaAdjuntosTableTableManager get citaAdjuntos =>
+      $$CitaAdjuntosTableTableManager(_db, _db.citaAdjuntos);
   $$HorariosBaseTableTableManager get horariosBase =>
       $$HorariosBaseTableTableManager(_db, _db.horariosBase);
   $$BloqueosTableTableManager get bloqueos =>

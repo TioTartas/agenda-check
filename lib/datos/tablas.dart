@@ -121,6 +121,17 @@ class CitaServicios extends Table {
   ];
 }
 
+// Imágenes adjuntas a una cita. Solo se guarda el nombre del archivo (único);
+// el archivo vive en la carpeta adjuntos/ (ver AdjuntosAlmacen).
+@DataClassName('CitaAdjunto')
+@TableIndex(name: 'cita_adjuntos_cita', columns: {#citaId})
+class CitaAdjuntos extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get citaId => integer().references(Citas, #id)();
+  TextColumn get archivo => text().unique()();
+  DateTimeColumn get creadoEl => dateTime()();
+}
+
 // Horario base: un registro por día de la semana.
 // diaSemana: 1 = lunes ... 7 = domingo.
 // Las horas se guardan como minutos desde medianoche (9:00 = 540).
