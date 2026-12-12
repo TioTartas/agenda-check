@@ -62,6 +62,7 @@ Future<Map<String, dynamic>> exportarRespaldo(
       'promociones': filas(await bd.select(bd.promociones).get()),
       'clientes': filas(await bd.select(bd.clientes).get()),
       'citas': filas(await bd.select(bd.citas).get()),
+      'citaServicios': filas(await bd.select(bd.citaServicios).get()),
       'premios': filas(await bd.select(bd.premios).get()),
       'ajustes': filas(await bd.select(bd.ajustes).get()),
     },
@@ -106,7 +107,59 @@ Map<String, dynamic> _normalizarTablas(Map<String, dynamic> original) {
           f,
     ];
   }
+  _convertirServicioDeCita(tablas);
   return tablas;
+}
+
+// Compatibilidad: los respaldos anteriores a la versión 8 guardan un solo
+// servicio por cita (citas.servicioId) y no traen 'citaServicios'. Se genera
+// una fila por cita (orden 0) con la duración y el precio del servicio del
+// mismo respaldo; si ese servicio no existe, la duración es fin - inicio y el
+// precio queda vacío.
+void _convertirServicioDeCita(Map<String, dynamic> tablas) {
+  final citas = tablas['citas'];
+  if (citas is! List) return;
+  final traeServicio = citas.any(
+    (f) => f is Map<String, dynamic> && f.containsKey('servicioId'),
+  );
+  if (!traeServicio) return;
+  final servicios = <Object?, Map<String, dynamic>>{
+    if (tablas['servicios'] is List)
+      for (final s in tablas['servicios'] as List)
+        if (s is Map<String, dynamic>) s['id']: s,
+  };
+  final generar = tablas['citaServicios'] == null;
+  final filas = <Map<String, dynamic>>[];
+  final nuevas = <Object?>[];
+  for (final f in citas) {
+    if (f is! Map<String, dynamic> || !f.containsKey('servicioId')) {
+      nuevas.add(f);
+      continue;
+    }
+    final sinServicio = {
+      for (final e in f.entries)
+        if (e.key != 'servicioId') e.key: e.value,
+    };
+    nuevas.add(sinServicio);
+    if (!generar) continue;
+    final servicio = servicios[f['servicioId']];
+    final inicio = DateTime.tryParse('${f['inicio']}');
+    final fin = DateTime.tryParse('${f['fin']}');
+    filas.add({
+      'id': filas.length + 1,
+      'citaId': f['id'],
+      'servicioId': f['servicioId'],
+      'orden': 0,
+      'duracionMinutos':
+          servicio?['duracionMinutos'] ??
+          ((inicio != null && fin != null)
+              ? fin.difference(inicio).inMinutes
+              : 0),
+      'precio': servicio?['precio'],
+    });
+  }
+  tablas['citas'] = nuevas;
+  if (generar) tablas['citaServicios'] = filas;
 }
 
 (ResumenRespaldo, Map<String, dynamic>) _leer(String texto, int versionActual) {
@@ -155,6 +208,7 @@ Map<String, dynamic> _normalizarTablas(Map<String, dynamic> original) {
 // Borrado en orden inverso de dependencias.
 Future<void> _borrarTablas(BaseDeDatos bd) async {
   await bd.delete(bd.premios).go();
+  await bd.delete(bd.citaServicios).go();
   await bd.delete(bd.citas).go();
   await bd.delete(bd.clientes).go();
   await bd.delete(bd.promociones).go();
@@ -210,6 +264,7 @@ Future<void> importarRespaldo(BaseDeDatos bd, String texto) async {
       await insertar(bd.promociones, 'promociones', Promocion.fromJson);
       await insertar(bd.clientes, 'clientes', Cliente.fromJson);
       await insertar(bd.citas, 'citas', Cita.fromJson);
+      await insertar(bd.citaServicios, 'citaServicios', CitaServicio.fromJson);
       await insertar(bd.premios, 'premios', Premio.fromJson);
       // Respaldos viejos no traen ajustes: se conservan los actuales.
       if (tablas['ajustes'] != null) {

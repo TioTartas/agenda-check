@@ -14,6 +14,7 @@ import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
+import 'generated/schema_v8.dart' as v8;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -349,6 +350,150 @@ void main() {
             citaGanadaId: 1,
           ),
         ]);
+      },
+    );
+  });
+
+  // Cada cita de v7 pasa a tener una fila en cita_servicios con el servicio,
+  // la duración y el precio del catálogo; citas y premios no pierden nada.
+  test('migración de v7 a v8 crea cita_servicios y conserva todo', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 7,
+      newVersion: 8,
+      createOld: v7.DatabaseAtV7.new,
+      createNew: v8.DatabaseAtV8.new,
+      openTestedDatabase: BaseDeDatos.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.promociones, [
+          v7.PromocionesData(
+            id: 1,
+            nombre: 'Cada 5',
+            visitasNecesarias: 5,
+            tipoPremio: 'servicioGratis',
+            activa: 1,
+            creadaEn: 1700000000,
+          ),
+        ]);
+        batch.insertAll(oldDb.clientes, [
+          v7.ClientesData(
+            id: 1,
+            nombre: 'Ana',
+            promocionId: 1,
+            creadaEn: 1700000000,
+          ),
+          v7.ClientesData(id: 2, nombre: 'Bea', creadaEn: 1700000000),
+        ]);
+        batch.insertAll(oldDb.servicios, [
+          v7.ServiciosData(
+            id: 1,
+            nombre: 'Manicure',
+            duracionMinutos: 45,
+            precio: 150.5,
+            activo: 1,
+          ),
+          v7.ServiciosData(
+            id: 2,
+            nombre: 'Consulta',
+            duracionMinutos: 30,
+            activo: 1,
+          ),
+        ]);
+        batch.insertAll(oldDb.citas, [
+          v7.CitasData(
+            id: 1,
+            clienteId: 1,
+            servicioId: 1,
+            inicio: 1800000000,
+            fin: 1800002700,
+            estado: 'completada',
+            notas: 'primera',
+          ),
+          v7.CitasData(
+            id: 2,
+            clienteId: 1,
+            servicioId: 2,
+            inicio: 1800010000,
+            fin: 1800011800,
+            estado: 'completada',
+          ),
+          v7.CitasData(
+            id: 3,
+            clienteId: 2,
+            servicioId: 1,
+            inicio: 1800020000,
+            fin: 1800022700,
+            estado: 'programada',
+          ),
+        ]);
+        batch.insertAll(oldDb.premios, [
+          v7.PremiosData(
+            id: 1,
+            clienteId: 1,
+            promocionId: 1,
+            ganadoEl: 1800002700,
+            citaGanadaId: 1,
+            reclamadoEl: 1800011800,
+            citaReclamoId: 2,
+          ),
+        ]);
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.citas).get(), [
+          v8.CitasData(
+            id: 1,
+            clienteId: 1,
+            inicio: 1800000000,
+            fin: 1800002700,
+            estado: 'completada',
+            notas: 'primera',
+          ),
+          v8.CitasData(
+            id: 2,
+            clienteId: 1,
+            inicio: 1800010000,
+            fin: 1800011800,
+            estado: 'completada',
+          ),
+          v8.CitasData(
+            id: 3,
+            clienteId: 2,
+            inicio: 1800020000,
+            fin: 1800022700,
+            estado: 'programada',
+          ),
+        ]);
+        final filas = await (newDb.select(
+          newDb.citaServicios,
+        )..orderBy([(t) => OrderingTerm(expression: t.citaId)])).get();
+        expect(filas.map((f) => f.citaId), [1, 2, 3]);
+        expect(filas.map((f) => f.servicioId), [1, 2, 1]);
+        expect(filas.map((f) => f.orden), [0, 0, 0]);
+        expect(filas.map((f) => f.duracionMinutos), [45, 30, 45]);
+        expect(filas.map((f) => f.precio), [150.5, null, 150.5]);
+        expect(await newDb.select(newDb.premios).get(), [
+          v8.PremiosData(
+            id: 1,
+            clienteId: 1,
+            promocionId: 1,
+            ganadoEl: 1800002700,
+            citaGanadaId: 1,
+            reclamadoEl: 1800011800,
+            citaReclamoId: 2,
+          ),
+        ]);
+        // Las relaciones siguen apuntando a "citas" y no hay filas huérfanas.
+        final sql = await newDb
+            .customSelect(
+              "SELECT sql FROM sqlite_master WHERE name IN ('premios', 'cita_servicios')",
+            )
+            .get();
+        expect([
+          for (final f in sql) f.read<String>('sql'),
+        ], everyElement(contains('REFERENCES citas(id)')));
+        expect(
+          await newDb.customSelect('PRAGMA foreign_key_check').get(),
+          isEmpty,
+        );
       },
     );
   });

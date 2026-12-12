@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,7 +40,7 @@ void main() {
   Future<int> crear(DateTime inicio, {String? notas}) => crearCita(
     bd,
     clienteId: cliente,
-    servicioId: servicio,
+    servicioIds: [servicio],
     inicio: inicio,
     notas: notas,
     ahora: ahora,
@@ -57,7 +58,7 @@ void main() {
     final id = await crearCita(
       bd,
       clienteId: cliente,
-      servicioId: servicio,
+      servicioIds: [servicio],
       inicio: lun(9),
       ahora: lun(9, 5),
     );
@@ -69,12 +70,92 @@ void main() {
       () => crearCita(
         bd,
         clienteId: cliente,
-        servicioId: 999,
+        servicioIds: [999],
         inicio: lun(9),
         ahora: ahora,
       ),
       throwsArgumentError,
     );
+  });
+
+  group('varios servicios', () {
+    late int gel; // 30 min
+    late int spa; // 45 min
+
+    setUp(() async {
+      gel = await bd
+          .into(bd.servicios)
+          .insert(
+            ServiciosCompanion.insert(
+              nombre: 'Gel',
+              duracionMinutos: 30,
+              precio: const Value(120),
+            ),
+          );
+      spa = await bd
+          .into(bd.servicios)
+          .insert(
+            ServiciosCompanion.insert(nombre: 'Spa', duracionMinutos: 45),
+          );
+    });
+
+    Future<int> crearVarios(List<int> ids, DateTime inicio) => crearCita(
+      bd,
+      clienteId: cliente,
+      servicioIds: ids,
+      inicio: inicio,
+      ahora: ahora,
+    );
+
+    test('el fin es inicio más la suma y guarda las filas en orden', () async {
+      final id = await crearVarios([spa, gel, servicio], lun(9));
+      final d = (await leerCita(bd, id))!;
+      expect(d.cita.fin, lun(9).add(const Duration(minutes: 135)));
+      expect(d.nombresServicios, ['Spa', 'Gel', 'Manicure']);
+      expect(d.servicios.map((s) => s.duracionMinutos), [45, 30, 60]);
+      expect(d.servicios.map((s) => s.precio), [null, 120, null]);
+      final filas =
+          await (bd.select(bd.citaServicios)
+                ..where((t) => t.citaId.equals(id))
+                ..orderBy([(t) => OrderingTerm(expression: t.orden)]))
+              .get();
+      expect(filas.map((f) => f.orden), [0, 1, 2]);
+      expect(filas.map((f) => f.servicioId), [spa, gel, servicio]);
+    });
+
+    test('rechaza lista vacía, repetidos e inexistentes', () async {
+      await expectLater(crearVarios([], lun(9)), throwsArgumentError);
+      await expectLater(crearVarios([gel, gel], lun(9)), throwsArgumentError);
+      await expectLater(crearVarios([gel, 999], lun(9)), throwsArgumentError);
+      expect(await bd.select(bd.citas).get(), isEmpty);
+      expect(await bd.select(bd.citaServicios).get(), isEmpty);
+    });
+
+    test('el choque usa la suma de las duraciones', () async {
+      await crear(lun(10, 15)); // ocupa 10:15 a 11:15
+      // 9:00 + 30 + 45 = 10:15: cabe justo.
+      await crearVarios([gel, spa], lun(9));
+      // 9:30 + 75 min llega a 10:45 y choca.
+      expect(() => crearVarios([gel, spa], lun(9, 30)), throwsArgumentError);
+    });
+
+    test('reprogramar conserva servicios y duración', () async {
+      final id = await crearVarios([gel, spa], lun(9));
+      await reprogramarCita(bd, id, lun(10), ahora: ahora);
+      final d = (await leerCita(bd, id))!;
+      expect(d.cita.fin, lun(10).add(const Duration(minutes: 75)));
+      expect(d.nombresServicios, ['Gel', 'Spa']);
+    });
+
+    test('las listas traen los servicios de cada cita en orden', () async {
+      await crearVarios([spa, gel], lun(9));
+      await crear(lun(11));
+      final r = await verCitasEntre(bd, lun(0), DateTime(2026, 12, 8)).first;
+      expect(r.map((c) => c.nombresServicios), [
+        ['Spa', 'Gel'],
+        ['Manicure'],
+      ]);
+    });
   });
 
   test('rechaza cita encimada', () async {
@@ -164,7 +245,7 @@ void main() {
     final r = await verCitasEntre(bd, lun(0), DateTime(2026, 12, 8)).first;
     expect(r.map((c) => c.cita.inicio.hour), [9, 10]);
     expect(r.first.cliente.nombre, 'Ana');
-    expect(r.first.servicio.nombre, 'Manicure');
+    expect(r.first.nombresServicios, ['Manicure']);
     expect(
       await verCitasEntre(
         bd,

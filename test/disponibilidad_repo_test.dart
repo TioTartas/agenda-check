@@ -8,6 +8,8 @@ import 'package:agenda_check/datos/disponibilidad_repo.dart';
 import 'package:agenda_check/datos/horarios_repo.dart';
 import 'package:agenda_check/datos/tablas.dart';
 
+import 'ayuda_citas.dart';
+
 void main() {
   late BaseDeDatos bd;
   // Lunes 7 de diciembre de 2026; "ahora" es un día anterior.
@@ -41,17 +43,14 @@ void main() {
         .insert(
           ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 60),
         );
-    await bd
-        .into(bd.citas)
-        .insert(
-          CitasCompanion.insert(
-            clienteId: cliente,
-            servicioId: servicio,
-            inicio: DateTime(2026, 12, 7, h1),
-            fin: DateTime(2026, 12, 7, h2),
-            estado: Value(estado),
-          ),
-        );
+    await insertarCitaDirecta(
+      bd,
+      clienteId: cliente,
+      servicioId: servicio,
+      inicio: DateTime(2026, 12, 7, h1),
+      fin: DateTime(2026, 12, 7, h2),
+      estado: Value(estado),
+    );
   }
 
   String h(List<DateTime> l) => l.map((d) => '${d.hour}:${d.minute}').join(',');

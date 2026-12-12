@@ -13,6 +13,7 @@ import '../logica/disponibilidad.dart' show minutosDeGracia;
 import '../logica/formato.dart';
 import '../logica/tema.dart';
 import '../logica/texto.dart';
+import '../widgets/texto_servicios.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/palomita_animada.dart';
@@ -841,7 +842,7 @@ class _BloqueCitaState extends State<_BloqueCita> {
     final compacto = widget.alto < 56;
     final texto = _colorTexto(c, est);
     final detalle =
-        '${hora(d.cita.inicio)} – ${hora(d.cita.fin)} · ${d.servicio.nombre}';
+        '${hora(d.cita.inicio)} – ${hora(d.cita.fin)} · ${textoServicios(d.nombresServicios)}';
     final estiloNombre = base.copyWith(
       color: texto,
       fontSize: sig ? 17 : 15,
@@ -959,10 +960,9 @@ class _BloqueCitaState extends State<_BloqueCita> {
             overflow: TextOverflow.ellipsis,
             style: estiloNombre,
           ),
-          Text(
-            detalle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          TextoServicios(
+            d.nombresServicios,
+            prefijo: '${hora(d.cita.inicio)} – ${hora(d.cita.fin)} · ',
             style: estiloDetalle,
           ),
           if (_fidelidad != null)

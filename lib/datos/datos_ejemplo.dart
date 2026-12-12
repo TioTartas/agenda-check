@@ -10,11 +10,18 @@ import 'tablas.dart';
 
 // Un hueco ya calculado para una cita: día y minutos desde medianoche.
 class _Hueco {
-  _Hueco(this.dia, this.inicioMin, this.servicio);
+  _Hueco(this.dia, this.inicioMin, this.servicios);
   final DateTime dia;
   final int inicioMin;
-  final int servicio; // índice en la lista de servicios
+  final List<int> servicios; // índices en la lista de servicios (1 o 2)
+
+  // La duración de la cita es la suma de la de sus servicios.
+  int get duracion => servicios.fold(0, (a, s) => a + _servicios[s].$2);
 }
+
+// Cada cuántos huecos una cita lleva un segundo servicio (sin usar el azar,
+// para no cambiar el resto de los datos de ejemplo).
+const _cadaCitaDoble = 70;
 
 const _servicios = <(String, int, double)>[
   ('Manicure básico', 45, 150),
@@ -195,6 +202,7 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       ?primerLaborable(9, 13),
     ];
 
+    var contadorHuecos = 0;
     List<_Hueco> huecosDia(
       DateTime d, {
       required int minimo,
@@ -208,15 +216,25 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
       for (var i = 0; i < n; i++) {
         final inicio = cursor + azar.nextInt(3) * 15;
         final s = azar.nextInt(_servicios.length);
+        // Algunas citas llevan un segundo servicio (si cabe antes del cierre).
+        final doble = contadorHuecos++ % _cadaCitaDoble == 11;
+        final extra = doble ? (s + 4) % _servicios.length : null;
+        if (extra != null &&
+            extra != s &&
+            inicio + _servicios[s].$2 + _servicios[extra].$2 <= limite) {
+          lista.add(_Hueco(d, inicio, [s, extra]));
+          cursor = inicio + _servicios[s].$2 + _servicios[extra].$2;
+          continue;
+        }
         if (inicio + _servicios[s].$2 > limite) {
           // Reintenta con un servicio corto antes de rendirse.
           final corto = inicio + 30 <= limite;
           if (!corto) break;
-          lista.add(_Hueco(d, inicio, _servicioCorto));
+          lista.add(_Hueco(d, inicio, [_servicioCorto]));
           cursor = inicio + 30;
           continue;
         }
-        lista.add(_Hueco(d, inicio, s));
+        lista.add(_Hueco(d, inicio, [s]));
         cursor = inicio + _servicios[s].$2;
       }
       return lista;
@@ -284,19 +302,15 @@ Future<void> cargarDatosDeEjemplo(BaseDeDatos bd, {DateTime? ahora}) {
         bd,
         h,
         idsCliente[cliente],
-        idsServicio[h.servicio],
+        [for (final s in h.servicios) idsServicio[s]],
         estados[i],
         notas: azar.nextInt(8) == 0 ? 'Quiere cambiar el diseño.' : null,
       );
     }
     for (final h in futuros) {
-      await _insertarCita(
-        bd,
-        h,
-        idsCliente[azar.nextInt(_clientes.length)],
-        idsServicio[h.servicio],
-        EstadoCita.programada,
-      );
+      await _insertarCita(bd, h, idsCliente[azar.nextInt(_clientes.length)], [
+        for (final s in h.servicios) idsServicio[s],
+      ], EstadoCita.programada);
     }
 
     // ---- Bloqueos de 2 horas al final de los días elegidos.
@@ -338,27 +352,39 @@ Future<int> _insertarCita(
   BaseDeDatos bd,
   _Hueco h,
   int clienteId,
-  int servicioId,
+  List<int> servicioIds,
   EstadoCita estado, {
   String? notas,
-}) {
-  final dur = _servicios[h.servicio].$2;
-  return bd
+}) async {
+  final citaId = await bd
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
           clienteId: clienteId,
-          servicioId: servicioId,
           inicio: DateTime(h.dia.year, h.dia.month, h.dia.day, 0, h.inicioMin),
           fin: DateTime(
             h.dia.year,
             h.dia.month,
             h.dia.day,
             0,
-            h.inicioMin + dur,
+            h.inicioMin + h.duracion,
           ),
           estado: Value(estado),
           notas: Value(notas),
         ),
       );
+  for (final (i, s) in h.servicios.indexed) {
+    await bd
+        .into(bd.citaServicios)
+        .insert(
+          CitaServiciosCompanion.insert(
+            citaId: citaId,
+            servicioId: servicioIds[i],
+            orden: i,
+            duracionMinutos: _servicios[s].$2,
+            precio: Value(_servicios[s].$3),
+          ),
+        );
+  }
+  return citaId;
 }

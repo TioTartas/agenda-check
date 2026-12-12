@@ -9,6 +9,8 @@ import 'package:agenda_check/datos/horarios_repo.dart';
 import 'package:agenda_check/datos/tablas.dart';
 import 'package:agenda_check/datos/tablero_repo.dart';
 
+import 'ayuda_citas.dart';
+
 void main() {
   late BaseDeDatos bd;
   late int cliente;
@@ -33,17 +35,14 @@ void main() {
     DateTime inicio,
     int minutos, [
     EstadoCita estado = EstadoCita.programada,
-  ]) => bd
-      .into(bd.citas)
-      .insert(
-        CitasCompanion.insert(
-          clienteId: cliente,
-          servicioId: servicio,
-          inicio: inicio,
-          fin: inicio.add(Duration(minutes: minutos)),
-          estado: Value(estado),
-        ),
-      );
+  ]) => insertarCitaDirecta(
+    bd,
+    clienteId: cliente,
+    servicioId: servicio,
+    inicio: inicio,
+    fin: inicio.add(Duration(minutes: minutos)),
+    estado: Value(estado),
+  );
 
   Future<ResumenTablero> leer() => leerTablero(bd, ahora);
 

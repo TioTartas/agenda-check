@@ -15,6 +15,7 @@ part 'base_de_datos.g.dart';
     Clientes,
     Servicios,
     Citas,
+    CitaServicios,
     HorariosBase,
     Bloqueos,
     Promociones,
@@ -26,7 +27,7 @@ class BaseDeDatos extends _$BaseDeDatos {
   BaseDeDatos(super.e);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -86,6 +87,22 @@ class BaseDeDatos extends _$BaseDeDatos {
           'clienta_id',
           schema.premios.clienteId,
         );
+      },
+      from7To8: (m, schema) async {
+        // Cada cita pasa de un servicio a una lista: crea cita_servicios,
+        // copia el servicio de cada cita (orden 0, con la duración y el precio
+        // del catálogo) y recrea citas sin servicio_id. Drift apaga las
+        // relaciones durante la migración, así que premios sigue apuntando a
+        // citas con los mismos ids.
+        await m.createTable(schema.citaServicios);
+        await m.create(schema.citaServiciosCita);
+        await m.database.customStatement(
+          'INSERT INTO cita_servicios '
+          '(cita_id, servicio_id, orden, duracion_minutos, precio) '
+          'SELECT c.id, c.servicio_id, 0, s.duracion_minutos, s.precio '
+          'FROM citas c JOIN servicios s ON s.id = c.servicio_id',
+        );
+        await m.alterTable(TableMigration(schema.citas));
       },
     ),
     beforeOpen: (details) async {

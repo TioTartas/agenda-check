@@ -5,35 +5,65 @@ import 'disponibilidad_repo.dart';
 import 'promociones_repo.dart';
 import 'tablas.dart';
 
-// Una cita junto con su cliente y su servicio.
+// Un servicio de una cita: el nombre sale del catálogo; la duración y el
+// precio son los de cuando se creó la cita.
+class ServicioDeCita {
+  final int servicioId;
+  final String nombre;
+  final int duracionMinutos;
+  final double? precio;
+
+  const ServicioDeCita({
+    required this.servicioId,
+    required this.nombre,
+    required this.duracionMinutos,
+    this.precio,
+  });
+}
+
+// Una cita junto con su cliente y sus servicios (en el orden en que se
+// marcaron; siempre hay al menos uno).
 class CitaDetalle {
   final Cita cita;
   final Cliente cliente;
-  final Servicio servicio;
+  final List<ServicioDeCita> servicios;
 
   const CitaDetalle({
     required this.cita,
     required this.cliente,
-    required this.servicio,
+    required this.servicios,
   });
+
+  List<String> get nombresServicios => [for (final s in servicios) s.nombre];
 }
 
-// Crea una cita; el fin se calcula con la duración del servicio.
-// Falla si la hora no está disponible. Devuelve el id.
+// Crea una cita con uno o más servicios (en el orden dado, sin repetidos). El
+// fin se calcula con la suma de sus duraciones. Falla si la hora no está
+// disponible. Devuelve el id.
 Future<int> crearCita(
   BaseDeDatos bd, {
   required int clienteId,
-  required int servicioId,
+  required List<int> servicioIds,
   required DateTime inicio,
   String? notas,
   DateTime? ahora,
-}) {
+}) async {
+  if (servicioIds.isEmpty) {
+    throw ArgumentError('Elige al menos un servicio.');
+  }
+  if (servicioIds.toSet().length != servicioIds.length) {
+    throw ArgumentError('Un servicio no puede repetirse en la cita.');
+  }
   return bd.transaction(() async {
-    final servicio = await (bd.select(
+    final encontrados = await (bd.select(
       bd.servicios,
-    )..where((t) => t.id.equals(servicioId))).getSingleOrNull();
-    if (servicio == null) throw ArgumentError('El servicio no existe.');
-    final dur = servicio.duracionMinutos;
+    )..where((t) => t.id.isIn(servicioIds))).get();
+    final porId = {for (final s in encontrados) s.id: s};
+    if (porId.length != servicioIds.length) {
+      throw ArgumentError('El servicio no existe.');
+    }
+    final servicios = [for (final id in servicioIds) porId[id]!];
+    final dur = servicios.fold<int>(0, (a, s) => a + s.duracionMinutos);
     final libres = await horasDisponibles(
       bd,
       fecha: inicio,
@@ -43,18 +73,41 @@ Future<int> crearCita(
     if (!libres.contains(inicio)) {
       throw ArgumentError('Esa hora ya no está disponible.');
     }
-    return bd
+    final citaId = await bd
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
             clienteId: clienteId,
-            servicioId: servicioId,
             inicio: inicio,
             fin: inicio.add(Duration(minutes: dur)),
             notas: Value(_limpiar(notas)),
           ),
         );
+    await agregarServiciosACita(bd, citaId, servicios);
+    return citaId;
   });
+}
+
+// Guarda los servicios de una cita (orden = posición en la lista) con la
+// duración y el precio actuales del catálogo.
+Future<void> agregarServiciosACita(
+  BaseDeDatos bd,
+  int citaId,
+  List<Servicio> servicios,
+) async {
+  for (final (i, s) in servicios.indexed) {
+    await bd
+        .into(bd.citaServicios)
+        .insert(
+          CitaServiciosCompanion.insert(
+            citaId: citaId,
+            servicioId: s.id,
+            orden: i,
+            duracionMinutos: s.duracionMinutos,
+            precio: Value(s.precio),
+          ),
+        );
+  }
 }
 
 // Mueve una cita programada a otra hora, conservando su duración.
@@ -221,35 +274,43 @@ Stream<List<CitaDetalle>> verCitasEntre(
   DateTime desde,
   DateTime hasta,
 ) {
-  final consulta = _consultaDetalle(bd)
+  final consulta = consultaDetalle(bd)
     ..where(
       bd.citas.inicio.isBiggerOrEqualValue(desde) &
           bd.citas.inicio.isSmallerThanValue(hasta),
     )
-    ..orderBy([OrderingTerm(expression: bd.citas.inicio)]);
-  return consulta.watch().map((f) => f.map((r) => _aDetalle(bd, r)).toList());
+    ..orderBy([
+      OrderingTerm(expression: bd.citas.inicio),
+      ...ordenServiciosDeCita(bd),
+    ]);
+  return consulta.watch().map((f) => agruparDetalles(bd, f));
 }
 
 // Todas las citas de un cliente, la más reciente primero.
 Stream<List<CitaDetalle>> verCitasDeCliente(BaseDeDatos bd, int clienteId) {
-  final consulta = _consultaDetalle(bd)
+  final consulta = consultaDetalle(bd)
     ..where(bd.citas.clienteId.equals(clienteId))
-    ..orderBy([OrderingTerm.desc(bd.citas.inicio)]);
-  return consulta.watch().map((f) => f.map((r) => _aDetalle(bd, r)).toList());
+    ..orderBy([
+      OrderingTerm.desc(bd.citas.inicio),
+      ...ordenServiciosDeCita(bd),
+    ]);
+  return consulta.watch().map((f) => agruparDetalles(bd, f));
 }
 
 Future<CitaDetalle?> leerCita(BaseDeDatos bd, int citaId) async {
-  final fila = await (_consultaDetalle(
-    bd,
-  )..where(bd.citas.id.equals(citaId))).getSingleOrNull();
-  return fila == null ? null : _aDetalle(bd, fila);
+  final filas =
+      await (consultaDetalle(bd)
+            ..where(bd.citas.id.equals(citaId))
+            ..orderBy(ordenServiciosDeCita(bd)))
+          .get();
+  return _primerDetalle(bd, filas);
 }
 
 Stream<CitaDetalle?> verCita(BaseDeDatos bd, int citaId) {
-  final consulta = _consultaDetalle(bd)..where(bd.citas.id.equals(citaId));
-  return consulta.watchSingleOrNull().map(
-    (f) => f == null ? null : _aDetalle(bd, f),
-  );
+  final consulta = consultaDetalle(bd)
+    ..where(bd.citas.id.equals(citaId))
+    ..orderBy(ordenServiciosDeCita(bd));
+  return consulta.watch().map((f) => _primerDetalle(bd, f));
 }
 
 Future<Cita> _leerFila(BaseDeDatos bd, int citaId) async {
@@ -260,18 +321,63 @@ Future<Cita> _leerFila(BaseDeDatos bd, int citaId) async {
   return cita;
 }
 
-JoinedSelectStatement<HasResultSet, dynamic> _consultaDetalle(BaseDeDatos bd) {
+// Citas con su cliente y sus servicios en una sola consulta (una fila por
+// cita y servicio). Quien la use debe terminar el orden con
+// [ordenServiciosDeCita] y convertir las filas con [agruparDetalles].
+JoinedSelectStatement<HasResultSet, dynamic> consultaDetalle(BaseDeDatos bd) {
   return bd.select(bd.citas).join([
     innerJoin(bd.clientes, bd.clientes.id.equalsExp(bd.citas.clienteId)),
-    innerJoin(bd.servicios, bd.servicios.id.equalsExp(bd.citas.servicioId)),
+    leftOuterJoin(
+      bd.citaServicios,
+      bd.citaServicios.citaId.equalsExp(bd.citas.id),
+    ),
+    leftOuterJoin(
+      bd.servicios,
+      bd.servicios.id.equalsExp(bd.citaServicios.servicioId),
+    ),
   ]);
 }
 
-CitaDetalle _aDetalle(BaseDeDatos bd, TypedResult fila) => CitaDetalle(
-  cita: fila.readTable(bd.citas),
-  cliente: fila.readTable(bd.clientes),
-  servicio: fila.readTable(bd.servicios),
-);
+// Criterios finales de orden para que las filas de una misma cita queden
+// juntas y en el orden de sus servicios.
+List<OrderingTerm> ordenServiciosDeCita(BaseDeDatos bd) => [
+  OrderingTerm(expression: bd.citas.id),
+  OrderingTerm(expression: bd.citaServicios.orden),
+];
+
+// Une las filas de [consultaDetalle] en un detalle por cita, conservando el
+// orden en que aparecen las citas.
+List<CitaDetalle> agruparDetalles(BaseDeDatos bd, List<TypedResult> filas) {
+  final citas = <int, (Cita, Cliente, List<ServicioDeCita>)>{};
+  for (final f in filas) {
+    final cita = f.readTable(bd.citas);
+    final entrada = citas.putIfAbsent(
+      cita.id,
+      () => (cita, f.readTable(bd.clientes), <ServicioDeCita>[]),
+    );
+    final cs = f.readTableOrNull(bd.citaServicios);
+    final s = f.readTableOrNull(bd.servicios);
+    if (cs != null && s != null) {
+      entrada.$3.add(
+        ServicioDeCita(
+          servicioId: s.id,
+          nombre: s.nombre,
+          duracionMinutos: cs.duracionMinutos,
+          precio: cs.precio,
+        ),
+      );
+    }
+  }
+  return [
+    for (final e in citas.values)
+      CitaDetalle(cita: e.$1, cliente: e.$2, servicios: e.$3),
+  ];
+}
+
+CitaDetalle? _primerDetalle(BaseDeDatos bd, List<TypedResult> filas) {
+  final l = agruparDetalles(bd, filas);
+  return l.isEmpty ? null : l.first;
+}
 
 String? _limpiar(String? texto) {
   final t = texto?.trim();

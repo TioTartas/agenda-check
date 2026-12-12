@@ -6,6 +6,8 @@ import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/pantallas/agenda_pagina.dart';
 import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
 
+import 'ayuda_citas.dart';
+
 Widget _app(Widget hijo) => MaterialApp(
   localizationsDelegates: GlobalMaterialLocalizations.delegates,
   supportedLocales: const [Locale('es')],
@@ -40,16 +42,13 @@ void main() {
           );
       final n = DateTime.now();
       final inicio = DateTime(n.year, n.month, n.day, 10);
-      await bd
-          .into(bd.citas)
-          .insert(
-            CitasCompanion.insert(
-              clienteId: clienteId,
-              servicioId: servicioId,
-              inicio: inicio,
-              fin: inicio.add(const Duration(hours: 1)),
-            ),
-          );
+      await insertarCitaDirecta(
+        bd,
+        clienteId: clienteId,
+        servicioId: servicioId,
+        inicio: inicio,
+        fin: inicio.add(const Duration(hours: 1)),
+      );
     });
 
     await tester.pumpWidget(_app(AgendaPagina(bd: bd)));

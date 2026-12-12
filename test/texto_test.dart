@@ -7,6 +7,14 @@ void main() {
     expect(normalizar('Ána LÓPEZ Ñu'), 'ana lopez nu');
   });
 
+  test('textoServicios y su variante compacta', () {
+    expect(textoServicios(['A']), 'A');
+    expect(textoServicios(['A', 'B', 'C']), 'A + B + C');
+    expect(textoServiciosCompacto(['A']), 'A');
+    expect(textoServiciosCompacto(['A', 'B', 'C']), 'A +2');
+    expect(textoServiciosCompacto([]), '');
+  });
+
   group('coincideCliente', () {
     test('ana encuentra Ána López', () {
       expect(coincideCliente(nombre: 'Ána López', busqueda: 'ana'), isTrue);

@@ -6,6 +6,7 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
+import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/celebracion.dart';
 import '../widgets/esqueleto.dart';
@@ -88,7 +89,7 @@ class CitaDetallePagina extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${d.cliente.nombre} · ${d.servicio.nombre} · ${hora(d.cita.inicio)}',
+                '${d.cliente.nombre} · ${textoServicios(d.nombresServicios)} · ${hora(d.cita.inicio)}',
               ),
               if (pendientes > 0)
                 CheckboxListTile(
@@ -169,7 +170,9 @@ class CitaDetallePagina extends StatelessWidget {
             children: [
               const Center(child: PalomitaAnimada(tamano: 56)),
               const SizedBox(height: 12),
-              Text('${d.cliente.nombre} · ${d.servicio.nombre}'),
+              Text(
+                '${d.cliente.nombre} · ${textoServicios(d.nombresServicios)}',
+              ),
               const SizedBox(height: 16),
               _ResumenFidelidadCita(
                 bd: bd,
@@ -191,11 +194,21 @@ class CitaDetallePagina extends StatelessWidget {
     }
   }
 
-  Widget _fila(IconData icono, String titulo, String valor) {
+  Widget _fila(
+    IconData icono,
+    String titulo,
+    String valor, {
+    List<String>? lineas,
+  }) {
     return ListTile(
       leading: Icon(icono),
       title: Text(titulo),
-      subtitle: Text(valor),
+      subtitle: lineas == null
+          ? Text(valor)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final l in lineas) Text(l)],
+            ),
     );
   }
 
@@ -219,7 +232,7 @@ class CitaDetallePagina extends StatelessWidget {
             children: [
               Text(d.cliente.nombre, style: tema.textTheme.titleLarge),
               Text(
-                '${hora(c.inicio)} – ${hora(c.fin)} · ${d.servicio.nombre}',
+                '${hora(c.inicio)} – ${hora(c.fin)} · ${textoServicios(d.nombresServicios)}',
                 style: tema.textTheme.bodyMedium?.copyWith(
                   color: e.onSurfaceVariant,
                 ),
@@ -248,7 +261,6 @@ class CitaDetallePagina extends StatelessWidget {
           }
           final c = d.cita;
           final empezo = !c.inicio.isAfter(DateTime.now());
-          final precio = d.servicio.precio;
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 700),
@@ -266,10 +278,12 @@ class CitaDetallePagina extends StatelessWidget {
                   ),
                   _fila(
                     Icons.design_services,
-                    'Servicio',
-                    precio == null
-                        ? d.servicio.nombre
-                        : '${d.servicio.nombre} · \$${precio.toStringAsFixed(2)}',
+                    d.servicios.length == 1 ? 'Servicio' : 'Servicios',
+                    '',
+                    lineas: [
+                      for (final s in d.servicios)
+                        '${s.nombre} · ${s.duracionMinutos} min',
+                    ],
                   ),
                   _fila(Icons.event, 'Fecha', fechaLarga(c.inicio)),
                   _fila(

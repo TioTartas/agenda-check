@@ -8,6 +8,8 @@ import 'package:agenda_check/datos/tablas.dart' show EstadoCita;
 import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
 import 'package:agenda_check/pantallas/clientes_pagina.dart';
 
+import 'ayuda_citas.dart';
+
 Future<Cliente> _preparar(BaseDeDatos bd) async {
   final clienteId = await bd
       .into(bd.clientes)
@@ -20,17 +22,14 @@ Future<Cliente> _preparar(BaseDeDatos bd) async {
   final ahora = DateTime.now();
   for (final dias in [-10, -5]) {
     final inicio = ahora.add(Duration(days: dias));
-    await bd
-        .into(bd.citas)
-        .insert(
-          CitasCompanion.insert(
-            clienteId: clienteId,
-            servicioId: servicioId,
-            inicio: inicio,
-            fin: inicio.add(const Duration(hours: 1)),
-            estado: const Value(EstadoCita.completada),
-          ),
-        );
+    await insertarCitaDirecta(
+      bd,
+      clienteId: clienteId,
+      servicioId: servicioId,
+      inicio: inicio,
+      fin: inicio.add(const Duration(hours: 1)),
+      estado: const Value(EstadoCita.completada),
+    );
   }
   return bd.select(bd.clientes).getSingle();
 }

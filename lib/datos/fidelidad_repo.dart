@@ -41,7 +41,7 @@ class ResumenFidelidad {
 // Calcula el resumen a partir de las citas. Solo cuentan las completadas;
 // las citas de [citasReclamo] (donde se usó un premio) no suman visitas.
 ResumenFidelidad calcularFidelidad({
-  required List<({Cita cita, Servicio servicio})> citas,
+  required List<({Cita cita, List<Servicio> servicios})> citas,
   DateTime? contandoDesde,
   Set<int> citasReclamo = const {},
   Promocion? promocion,
@@ -63,11 +63,14 @@ ResumenFidelidad calcularFidelidad({
   final porServicio = <int, ({Servicio servicio, int veces})>{};
   for (final c in completadas) {
     if (ultima == null || c.cita.inicio.isAfter(ultima)) ultima = c.cita.inicio;
-    final previo = porServicio[c.servicio.id];
-    porServicio[c.servicio.id] = (
-      servicio: c.servicio,
-      veces: (previo?.veces ?? 0) + 1,
-    );
+    // Cada servicio de la cita cuenta por separado.
+    for (final servicio in c.servicios) {
+      final previo = porServicio[servicio.id];
+      porServicio[servicio.id] = (
+        servicio: servicio,
+        veces: (previo?.veces ?? 0) + 1,
+      );
+    }
   }
 
   final favoritos =
@@ -121,6 +124,7 @@ Stream<ResumenFidelidad> verFidelidad(BaseDeDatos bd, int clienteId) {
     readsFrom: {
       bd.clientes,
       bd.citas,
+      bd.citaServicios,
       bd.servicios,
       bd.promociones,
       bd.premios,
@@ -133,12 +137,33 @@ Future<ResumenFidelidad> _leerFidelidad(BaseDeDatos bd, int clienteId) async {
   final cliente = await (bd.select(
     bd.clientes,
   )..where((t) => t.id.equals(clienteId))).getSingleOrNull();
-  final filas = await (bd.select(bd.citas).join([
-    innerJoin(bd.servicios, bd.servicios.id.equalsExp(bd.citas.servicioId)),
-  ])..where(bd.citas.clienteId.equals(clienteId))).get();
+  final citasCliente = await (bd.select(
+    bd.citas,
+  )..where((t) => t.clienteId.equals(clienteId))).get();
+  // Servicios de todas esas citas en una sola consulta.
+  final filas =
+      await (bd.select(bd.citaServicios).join([
+              innerJoin(
+                bd.servicios,
+                bd.servicios.id.equalsExp(bd.citaServicios.servicioId),
+              ),
+              innerJoin(
+                bd.citas,
+                bd.citas.id.equalsExp(bd.citaServicios.citaId),
+              ),
+            ])
+            ..where(bd.citas.clienteId.equals(clienteId))
+            ..orderBy([OrderingTerm(expression: bd.citaServicios.orden)]))
+          .get();
+  final serviciosPorCita = <int, List<Servicio>>{};
+  for (final f in filas) {
+    serviciosPorCita
+        .putIfAbsent(f.readTable(bd.citaServicios).citaId, () => [])
+        .add(f.readTable(bd.servicios));
+  }
   final citas = [
-    for (final f in filas)
-      (cita: f.readTable(bd.citas), servicio: f.readTable(bd.servicios)),
+    for (final c in citasCliente)
+      (cita: c, servicios: serviciosPorCita[c.id] ?? const <Servicio>[]),
   ];
   final premios = await (bd.select(
     bd.premios,

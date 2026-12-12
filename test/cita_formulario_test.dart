@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/citas_repo.dart';
 import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
+import 'package:agenda_check/widgets/fila_tarjeta.dart';
+
+import 'ayuda_citas.dart';
 
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
@@ -32,21 +35,21 @@ Future<BaseDeDatos> _crearBd(WidgetTester tester, DateTime manana) async {
         .insert(
           ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 60),
         );
+    await bd
+        .into(bd.servicios)
+        .insert(ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 30));
     // Una cita mañana a las 12:00 para que esa hora no esté libre.
     final c = await bd
         .into(bd.clientes)
         .insert(ClientesCompanion.insert(nombre: 'Ana'));
     final inicio = DateTime(manana.year, manana.month, manana.day, 12);
-    await bd
-        .into(bd.citas)
-        .insert(
-          CitasCompanion.insert(
-            clienteId: c,
-            servicioId: 1,
-            inicio: inicio,
-            fin: inicio.add(const Duration(hours: 1)),
-          ),
-        );
+    await insertarCitaDirecta(
+      bd,
+      clienteId: c,
+      servicioId: 1,
+      inicio: inicio,
+      fin: inicio.add(const Duration(hours: 1)),
+    );
     return bd;
   }))!;
 }
@@ -59,8 +62,15 @@ Future<void> _elegirCliente(WidgetTester tester) async {
   await _esperar(tester);
 }
 
+Future<void> _marcar(WidgetTester tester, String nombre) async {
+  await tester.tap(find.widgetWithText(FilaTarjeta, nombre));
+  await tester.pump(const Duration(seconds: 1));
+}
+
+// Marca Manicure y continúa al paso del día.
 Future<void> _elegirServicio(WidgetTester tester) async {
-  await tester.tap(find.text('Manicure'));
+  await _marcar(tester, 'Manicure');
+  await tester.tap(find.text('Continuar'));
   await tester.pump(const Duration(seconds: 1));
 }
 
@@ -83,7 +93,7 @@ void main() {
   final n = DateTime.now();
   final manana = DateTime(n.year, n.month, n.day + 1);
 
-  testWidgets('el flujo avanza solo de cliente a servicio y a día', (
+  testWidgets('el flujo avanza de cliente a servicio, y Continuar a día', (
     tester,
   ) async {
     final bd = await _crearBd(tester, manana);
@@ -101,8 +111,11 @@ void main() {
     await _elegirCliente(tester);
     expect(find.text('Paso 2 de 4 · Servicio'), findsOneWidget);
     expect(find.text('60 min · Sin precio'), findsOneWidget);
-
-    await _elegirServicio(tester);
+    // Tocar un servicio solo lo marca: no avanza.
+    await _marcar(tester, 'Manicure');
+    expect(find.text('Paso 2 de 4 · Servicio'), findsOneWidget);
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Paso 3 de 4 · Día'), findsOneWidget);
     // El día ya viene puesto: Siguiente habilitado.
     expect(
@@ -181,6 +194,37 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '10:00'));
     await tester.pump();
     expect(find.textContaining('no cabe'), findsNothing);
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('horaInicial que no cabe con varios servicios usa plural', (
+    tester,
+  ) async {
+    final bd = await _crearBd(tester, manana);
+    await tester.pumpWidget(
+      _app(
+        CitaFormularioPagina(
+          bd: bd,
+          fechaInicial: manana,
+          horaInicial: DateTime(manana.year, manana.month, manana.day, 12),
+        ),
+      ),
+    );
+    await _esperar(tester);
+    await _elegirCliente(tester);
+    await _marcar(tester, 'Manicure');
+    await _marcar(tester, 'Gel');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+
+    expect(
+      find.text('A las 12:00 no caben estos servicios. Elige otra hora.'),
+      findsOneWidget,
+    );
 
     await _cerrar(tester, bd);
   });
@@ -296,6 +340,169 @@ void main() {
 
     final c = (await tester.runAsync(() => leerCita(bd, 1)))!;
     expect(c.cita.inicio, DateTime(manana.year, manana.month, manana.day, 15));
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('varios servicios: resumen, Continuar y desmarcar', (
+    tester,
+  ) async {
+    final bd = await _crearBd(tester, manana);
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+    );
+    await _esperar(tester);
+    await _elegirCliente(tester);
+
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+
+    await _marcar(tester, 'Manicure');
+    expect(find.text('1 servicio · 60 min'), findsOneWidget);
+    await _marcar(tester, 'Gel');
+    expect(find.text('2 servicios · 90 min'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+
+    await _marcar(tester, 'Manicure');
+    expect(find.text('1 servicio · 30 min'), findsOneWidget);
+    await _marcar(tester, 'Gel');
+    expect(find.text('Marca uno o más servicios'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('las horas libres usan la suma de los servicios', (tester) async {
+    final bd = await _crearBd(tester, manana);
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+    );
+    await _esperar(tester);
+    await _elegirCliente(tester);
+    await _marcar(tester, 'Manicure');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    // 11:00 a 12:00 es un hueco de una hora: cabe Manicure (60 min).
+    expect(find.widgetWithText(ChoiceChip, '11:00'), findsOneWidget);
+
+    // Atrás hasta servicios y suma Gel: 90 min ya no caben en ese hueco.
+    await tester.tap(find.text('Atrás'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Atrás'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await _marcar(tester, 'Gel');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    expect(find.widgetWithText(ChoiceChip, '11:00'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, '10:00'), findsOneWidget);
+    expect(find.text('Guardar cita'), findsOneWidget);
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('sin horas libres el mensaje va en singular o plural', (
+    tester,
+  ) async {
+    final bd = await _crearBd(tester, manana);
+    await tester.runAsync(() async {
+      for (final nombre in ['Largo A', 'Largo B']) {
+        await bd
+            .into(bd.servicios)
+            .insert(
+              ServiciosCompanion.insert(nombre: nombre, duracionMinutos: 400),
+            );
+      }
+    });
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+    );
+    await _esperar(tester);
+    await _elegirCliente(tester);
+    await _marcar(tester, 'Largo A');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    expect(
+      find.text('No hay horas libres ese día para este servicio.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Atrás'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Atrás'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await _marcar(tester, 'Largo B');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    expect(
+      find.text('No hay horas libres ese día para estos servicios.'),
+      findsOneWidget,
+    );
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('guardar crea la cita con los servicios en orden de marcado', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bd = await _crearBd(tester, manana);
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+    );
+    await _esperar(tester);
+    await _elegirCliente(tester);
+    // Manicure (id 1) antes que Gel (id 2), al revés del orden alfabético.
+    await _marcar(tester, 'Manicure');
+    await _marcar(tester, 'Gel');
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, '15:00'));
+    await tester.pump();
+    await tester.tap(find.text('Guardar cita'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    final nueva = (await tester.runAsync(() async {
+      final citas = await bd.select(bd.citas).get();
+      return leerCita(bd, citas.firstWhere((c) => c.id != 1).id);
+    }))!;
+    expect(nueva.nombresServicios, ['Manicure', 'Gel']);
+    expect(
+      nueva.cita.fin,
+      DateTime(manana.year, manana.month, manana.day, 16, 30),
+    );
 
     await _cerrar(tester, bd);
   });

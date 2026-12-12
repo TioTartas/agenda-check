@@ -6,6 +6,8 @@ import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/tablas.dart' show EstadoCita;
 import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
 
+import 'ayuda_citas.dart';
+
 Future<int> _preparar(BaseDeDatos bd) async {
   final clienteId = await bd
       .into(bd.clientes)
@@ -16,16 +18,13 @@ Future<int> _preparar(BaseDeDatos bd) async {
         ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 60),
       );
   final inicio = DateTime.now().subtract(const Duration(hours: 2));
-  return bd
-      .into(bd.citas)
-      .insert(
-        CitasCompanion.insert(
-          clienteId: clienteId,
-          servicioId: servicioId,
-          inicio: inicio,
-          fin: inicio.add(const Duration(hours: 1)),
-        ),
-      );
+  return insertarCitaDirecta(
+    bd,
+    clienteId: clienteId,
+    servicioId: servicioId,
+    inicio: inicio,
+    fin: inicio.add(const Duration(hours: 1)),
+  );
 }
 
 Future<void> _esperar(WidgetTester tester) async {
@@ -79,6 +78,51 @@ void main() {
 
     await tester.tap(find.text('Listo'));
     await tester.pump(const Duration(seconds: 1));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => bd.close());
+  });
+
+  testWidgets('muestra cada servicio con sus minutos, en orden', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bd = BaseDeDatos(NativeDatabase.memory());
+    final citaId = (await tester.runAsync(() async {
+      final id = await _preparar(bd);
+      final gel = await bd
+          .into(bd.servicios)
+          .insert(
+            ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 30),
+          );
+      await bd
+          .into(bd.citaServicios)
+          .insert(
+            CitaServiciosCompanion.insert(
+              citaId: id,
+              servicioId: gel,
+              orden: 1,
+              duracionMinutos: 30,
+            ),
+          );
+      return id;
+    }))!;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CitaDetallePagina(bd: bd, citaId: citaId),
+      ),
+    );
+    await _esperar(tester);
+
+    expect(find.text('Servicios'), findsOneWidget);
+    final a = tester.getTopLeft(find.text('Manicure · 60 min'));
+    final b = tester.getTopLeft(find.text('Gel · 30 min'));
+    expect(a.dy, lessThan(b.dy));
+    expect(find.textContaining(r'$'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));

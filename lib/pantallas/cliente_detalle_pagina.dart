@@ -7,6 +7,7 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show EstadoCita, EstadoCitaEtiqueta;
 import '../logica/formato.dart';
+import '../widgets/texto_servicios.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/fila_tarjeta.dart';
@@ -292,7 +293,11 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
         ),
         titulo:
             '${fechaConDia(c.cita.inicio)}  ${hora(c.cita.inicio)}–${hora(c.cita.fin)}',
-        subtitulo: '${c.servicio.nombre} · ${c.cita.estado.etiqueta}',
+        subtituloWidget: TextoServicios(
+          c.nombresServicios,
+          maxLines: 2,
+          sufijo: ' · ${c.cita.estado.etiqueta}',
+        ),
         atenuado: cancelada,
         onTap: () => Navigator.push(
           context,

@@ -1231,6 +1231,221 @@ class Shape12 extends i0.VersionedTable {
       columnsByName['cita_reclamo_id']! as i1.GeneratedColumn<int>;
 }
 
+final class Schema8 extends i0.VersionedSchema {
+  Schema8({required super.database}) : super(version: 8);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    promociones,
+    clientes,
+    servicios,
+    citas,
+    citaServicios,
+    horariosBase,
+    bloqueos,
+    premios,
+    ajustes,
+    citaServiciosCita,
+  ];
+  late final Shape7 promociones = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'promociones',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_6,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 clientes = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'clientes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_22,
+        _column_28,
+        _column_6,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 servicios = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'servicios',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_1, _column_7, _column_8, _column_9],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 citas = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'citas',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_37,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_4,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 citaServicios = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'cita_servicios',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['UNIQUE(cita_id, servicio_id)'],
+      columns: [
+        _column_0,
+        _column_38,
+        _column_11,
+        _column_39,
+        _column_7,
+        _column_8,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 horariosBase = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'horarios_base',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_15, _column_16, _column_17, _column_18],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 bloqueos = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'bloqueos',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_12,
+        _column_13,
+        _column_19,
+        _column_20,
+        _column_21,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 premios = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'premios',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_37,
+        _column_29,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 ajustes = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'ajustes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(clave)'],
+      columns: [_column_35, _column_36],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index citaServiciosCita = i1.Index(
+    'cita_servicios_cita',
+    'CREATE INDEX cita_servicios_cita ON cita_servicios (cita_id)',
+  );
+}
+
+class Shape13 extends i0.VersionedTable {
+  Shape13({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get clienteId =>
+      columnsByName['cliente_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get inicio =>
+      columnsByName['inicio']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get fin =>
+      columnsByName['fin']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get estado =>
+      columnsByName['estado']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get notas =>
+      columnsByName['notas']! as i1.GeneratedColumn<String>;
+}
+
+class Shape14 extends i0.VersionedTable {
+  Shape14({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get citaId =>
+      columnsByName['cita_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get servicioId =>
+      columnsByName['servicio_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get orden =>
+      columnsByName['orden']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get duracionMinutos =>
+      columnsByName['duracion_minutos']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<double> get precio =>
+      columnsByName['precio']! as i1.GeneratedColumn<double>;
+}
+
+i1.GeneratedColumn<int> _column_38(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'cita_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL REFERENCES citas(id)',
+    );
+i1.GeneratedColumn<int> _column_39(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'orden',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -1238,6 +1453,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
+  required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -1271,6 +1487,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from6To7(migrator, schema);
         return 7;
+      case 7:
+        final schema = Schema8(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from7To8(migrator, schema);
+        return 8;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -1284,6 +1505,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
+  required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -1292,5 +1514,6 @@ i1.OnUpgrade stepByStep({
     from4To5: from4To5,
     from5To6: from5To6,
     from6To7: from6To7,
+    from7To8: from7To8,
   ),
 );

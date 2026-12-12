@@ -12,6 +12,8 @@ import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
 import 'package:agenda_check/pantallas/inicio_pagina.dart';
 import 'package:agenda_check/widgets/selector_capsula.dart';
 
+import 'ayuda_citas.dart';
+
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
     () => Future.delayed(const Duration(milliseconds: 300)),
@@ -36,16 +38,13 @@ Future<void> _insertarCita(BaseDeDatos bd) async {
       );
   final n = DateTime.now();
   final inicio = DateTime(n.year, n.month, n.day, 10);
-  await bd
-      .into(bd.citas)
-      .insert(
-        CitasCompanion.insert(
-          clienteId: clienteId,
-          servicioId: servicioId,
-          inicio: inicio,
-          fin: inicio.add(const Duration(hours: 1)),
-        ),
-      );
+  await insertarCitaDirecta(
+    bd,
+    clienteId: clienteId,
+    servicioId: servicioId,
+    inicio: inicio,
+    fin: inicio.add(const Duration(hours: 1)),
+  );
 }
 
 void main() {
@@ -192,17 +191,14 @@ Future<BaseDeDatos> _bdTablero(WidgetTester tester, DateTime hoy) async {
           .into(bd.clientes)
           .insert(ClientesCompanion.insert(nombre: nombre));
       final inicio = DateTime(hoy.year, hoy.month, hoy.day, h);
-      await bd
-          .into(bd.citas)
-          .insert(
-            CitasCompanion.insert(
-              clienteId: c,
-              servicioId: servicio,
-              inicio: inicio,
-              fin: inicio.add(Duration(hours: horas)),
-              estado: Value(estado),
-            ),
-          );
+      await insertarCitaDirecta(
+        bd,
+        clienteId: c,
+        servicioId: servicio,
+        inicio: inicio,
+        fin: inicio.add(Duration(hours: horas)),
+        estado: Value(estado),
+      );
     }
 
     await cita('Ana', 9, 1, EstadoCita.completada);

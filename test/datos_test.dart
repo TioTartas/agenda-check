@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/tablas.dart';
 
+import 'ayuda_citas.dart';
+
 void main() {
   late BaseDeDatos bd;
 
@@ -49,16 +51,13 @@ void main() {
 
     final inicio = DateTime(2026, 12, 10, 10, 0);
     expect(
-      () => bd
-          .into(bd.citas)
-          .insert(
-            CitasCompanion.insert(
-              clienteId: 999,
-              servicioId: 1,
-              inicio: inicio,
-              fin: inicio.add(const Duration(minutes: 60)),
-            ),
-          ),
+      () => insertarCitaDirecta(
+        bd,
+        clienteId: 999,
+        servicioId: 1,
+        inicio: inicio,
+        fin: inicio.add(const Duration(minutes: 60)),
+      ),
       throwsA(anything),
     );
   });
@@ -74,16 +73,13 @@ void main() {
         );
     final inicio = DateTime(2026, 12, 10, 11, 0);
 
-    await bd
-        .into(bd.citas)
-        .insert(
-          CitasCompanion.insert(
-            clienteId: clienteId,
-            servicioId: servicioId,
-            inicio: inicio,
-            fin: inicio.add(const Duration(minutes: 60)),
-          ),
-        );
+    await insertarCitaDirecta(
+      bd,
+      clienteId: clienteId,
+      servicioId: servicioId,
+      inicio: inicio,
+      fin: inicio.add(const Duration(minutes: 60)),
+    );
 
     final citas = await bd.select(bd.citas).get();
     expect(citas.length, 1);
@@ -133,13 +129,10 @@ void main() {
     final clienteId = await bd
         .into(bd.clientes)
         .insert(ClientesCompanion.insert(nombre: 'Marta'));
-    final servicioId = await bd
-        .into(bd.servicios)
-        .insert(ServiciosCompanion.insert(nombre: 'Gel', duracionMinutos: 60));
     await expectLater(
       bd.customStatement(
-        'INSERT INTO citas (cliente_id, servicio_id, inicio, fin, estado) '
-        "VALUES ($clienteId, $servicioId, 1800000000, 1800003600, 'completado')",
+        'INSERT INTO citas (cliente_id, inicio, fin, estado) '
+        "VALUES ($clienteId, 1800000000, 1800003600, 'completado')",
       ),
       throwsA(anything),
     );

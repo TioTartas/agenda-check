@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:agenda_check/datos/ajustes_respaldo.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/bloqueos_repo.dart';
+import 'package:agenda_check/datos/citas_repo.dart';
 import 'package:agenda_check/datos/promociones_repo.dart';
 import 'package:agenda_check/datos/respaldo_repo.dart';
 import 'package:agenda_check/datos/tablas.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'ayuda_citas.dart';
 
 Future<void> _llenar(BaseDeDatos bd) async {
   final s1 = await bd
@@ -78,18 +81,15 @@ Future<void> _llenar(BaseDeDatos bd) async {
   final c2 = await bd
       .into(bd.clientes)
       .insert(ClientesCompanion.insert(nombre: 'Bea'));
-  Future<int> cita(int c, int s, int dia, EstadoCita e) => bd
-      .into(bd.citas)
-      .insert(
-        CitasCompanion.insert(
-          clienteId: c,
-          servicioId: s,
-          inicio: DateTime(2026, 11, dia, 10),
-          fin: DateTime(2026, 11, dia, 11),
-          estado: Value(e),
-          notas: Value(dia == 1 ? 'nota' : null),
-        ),
-      );
+  Future<int> cita(int c, int s, int dia, EstadoCita e) => insertarCitaDirecta(
+    bd,
+    clienteId: c,
+    servicioId: s,
+    inicio: DateTime(2026, 11, dia, 10),
+    fin: DateTime(2026, 11, dia, 11),
+    estado: Value(e),
+    notas: Value(dia == 1 ? 'nota' : null),
+  );
   final k1 = await cita(c1, s1, 1, EstadoCita.completada);
   final k2 = await cita(c1, s2, 2, EstadoCita.completada);
   await cita(c2, s1, 3, EstadoCita.cancelada);
@@ -150,7 +150,7 @@ void main() {
     expect(fa['citas']!.length, 5);
     expect(fa['premios']!.length, 2);
     expect(fb, fa);
-    final res = leerResumen(texto, versionBaseDeDatosActual: 7);
+    final res = leerResumen(texto, versionBaseDeDatosActual: 8);
     expect(res.clientes, 2);
     expect(res.citas, 5);
     expect(res.servicios, 2);
@@ -188,6 +188,54 @@ void main() {
     expect(await _foto(b), await _foto(a));
     expect((await _foto(b))['clientes']!.length, 2);
     expect((await _foto(b))['premios']!.length, 2);
+  });
+
+  test('ida y vuelta conserva citas con varios servicios en orden', () async {
+    await _llenar(a);
+    final servicios = await a.select(a.servicios).get();
+    final inicio = DateTime(2026, 11, 20, 10);
+    final citaId = await a
+        .into(a.citas)
+        .insert(
+          CitasCompanion.insert(
+            clienteId: (await a.select(a.clientes).get()).first.id,
+            inicio: inicio,
+            fin: inicio.add(const Duration(minutes: 150)),
+          ),
+        );
+    await agregarServiciosACita(a, citaId, servicios.reversed.toList());
+    final texto = respaldoATexto(await exportarRespaldo(a, versionApp: '1'));
+    expect(jsonDecode(texto)['versionBaseDeDatos'], a.schemaVersion);
+    await importarRespaldo(b, texto);
+    final fa = await _foto(a);
+    expect(fa['citaServicios']!.length, 7);
+    expect(await _foto(b), fa);
+    final d = (await leerCita(b, citaId))!;
+    expect(d.nombresServicios, ['Gel', 'Manicure']);
+  });
+
+  test('importa un respaldo formato 1.0 con citas.servicioId', () async {
+    await _llenar(a);
+    final r = await exportarRespaldo(a, versionApp: '1.0');
+    final tablas = Map<String, dynamic>.of(r['tablas'] as Map<String, dynamic>);
+    final porCita = {
+      for (final f in tablas.remove('citaServicios') as List)
+        (f as Map<String, dynamic>)['citaId']: f['servicioId'],
+    };
+    tablas['citas'] = [
+      for (final f in tablas['citas'] as List)
+        {...(f as Map<String, dynamic>), 'servicioId': porCita[f['id']]},
+    ];
+    final viejo = jsonEncode({...r, 'versionBaseDeDatos': 7, 'tablas': tablas});
+    expect(viejo, isNot(contains('citaServicios')));
+
+    expect(leerResumen(viejo, versionBaseDeDatosActual: 8).citas, 5);
+    await importarRespaldo(b, viejo);
+    final fb = await _foto(b);
+    expect(fb['citaServicios']!.length, 5);
+    expect(fb['citaServicios']!.every((f) => f['orden'] == 0), isTrue);
+    expect(fb['citas']!.every((f) => !f.containsKey('servicioId')), isTrue);
+    expect(fb, await _foto(a));
   });
 
   test('importar reemplaza los datos existentes', () async {
@@ -245,14 +293,16 @@ void main() {
     expect(await _foto(b), antes);
   });
 
-  test('exporta con app AgendaCheck y acepta respaldos viejos nailsCheck',
-      () async {
-    final r = await exportarRespaldo(a, versionApp: '1');
-    expect(r['app'], 'AgendaCheck');
-    for (final app in ['AgendaCheck', 'nailsCheck']) {
-      await importarRespaldo(b, jsonEncode({...r, 'app': app}));
-    }
-  });
+  test(
+    'exporta con app AgendaCheck y acepta respaldos viejos nailsCheck',
+    () async {
+      final r = await exportarRespaldo(a, versionApp: '1');
+      expect(r['app'], 'AgendaCheck');
+      for (final app in ['AgendaCheck', 'nailsCheck']) {
+        await importarRespaldo(b, jsonEncode({...r, 'app': app}));
+      }
+    },
+  );
 
   test('tablas ausentes se tratan como vacías', () async {
     await _llenar(b);

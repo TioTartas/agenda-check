@@ -9,6 +9,8 @@ import 'package:agenda_check/datos/tablas.dart' show EstadoCita, TipoPremio;
 import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
 import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
 
+import 'ayuda_citas.dart';
+
 Future<int> _cliente(BaseDeDatos bd) =>
     bd.into(bd.clientes).insert(ClientesCompanion.insert(nombre: 'Ana'));
 
@@ -24,17 +26,14 @@ Future<int> _cita(
   EstadoCita estado,
 ) {
   final inicio = DateTime.now().subtract(atras);
-  return bd
-      .into(bd.citas)
-      .insert(
-        CitasCompanion.insert(
-          clienteId: clienteId,
-          servicioId: servicioId,
-          inicio: inicio,
-          fin: inicio.add(const Duration(hours: 1)),
-          estado: Value(estado),
-        ),
-      );
+  return insertarCitaDirecta(
+    bd,
+    clienteId: clienteId,
+    servicioId: servicioId,
+    inicio: inicio,
+    fin: inicio.add(const Duration(hours: 1)),
+    estado: Value(estado),
+  );
 }
 
 Future<void> _esperar(WidgetTester tester) async {

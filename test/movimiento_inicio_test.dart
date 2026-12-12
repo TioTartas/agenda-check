@@ -11,6 +11,8 @@ import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
 import 'package:agenda_check/pantallas/inicio_pagina.dart';
 import 'package:agenda_check/widgets/palomita_animada.dart';
 
+import 'ayuda_citas.dart';
+
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
     () => Future.delayed(const Duration(milliseconds: 300)),
@@ -48,16 +50,13 @@ Future<int> _cita(BaseDeDatos bd, {bool premio = false, int dias = 0}) async {
   final inicio = dias == 0
       ? n.subtract(const Duration(hours: 2))
       : DateTime(n.year, n.month, n.day + dias, 10);
-  return bd
-      .into(bd.citas)
-      .insert(
-        CitasCompanion.insert(
-          clienteId: cid,
-          servicioId: sid,
-          inicio: inicio,
-          fin: inicio.add(const Duration(hours: 1)),
-        ),
-      );
+  return insertarCitaDirecta(
+    bd,
+    clienteId: cid,
+    servicioId: sid,
+    inicio: inicio,
+    fin: inicio.add(const Duration(hours: 1)),
+  );
 }
 
 Future<void> _completar(WidgetTester tester) async {

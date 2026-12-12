@@ -7,6 +7,8 @@ import 'package:agenda_check/datos/citas_repo.dart';
 import 'package:agenda_check/datos/fidelidad_repo.dart';
 import 'package:agenda_check/datos/tablas.dart';
 
+import 'ayuda_citas.dart';
+
 void main() {
   late BaseDeDatos bd;
   late int ana;
@@ -40,17 +42,14 @@ void main() {
     DateTime inicio, [
     EstadoCita estado = EstadoCita.completada,
   ]) {
-    return bd
-        .into(bd.citas)
-        .insert(
-          CitasCompanion.insert(
-            clienteId: cliente,
-            servicioId: servicio,
-            inicio: inicio,
-            fin: inicio.add(const Duration(hours: 1)),
-            estado: Value(estado),
-          ),
-        );
+    return insertarCitaDirecta(
+      bd,
+      clienteId: cliente,
+      servicioId: servicio,
+      inicio: inicio,
+      fin: inicio.add(const Duration(hours: 1)),
+      estado: Value(estado),
+    );
   }
 
   DateTime dia(int d) => DateTime(2026, 11, d, 10);
@@ -114,6 +113,33 @@ void main() {
       'Pedicure',
     ]);
     expect(r.favoritos.map((f) => f.veces), [3, 2, 1]);
+  });
+
+  test('favoritos cuentan cada servicio de una cita por separado', () async {
+    final inicio = dia(1);
+    final id = await bd
+        .into(bd.citas)
+        .insert(
+          CitasCompanion.insert(
+            clienteId: ana,
+            inicio: inicio,
+            fin: inicio.add(const Duration(hours: 2)),
+            estado: const Value(EstadoCita.completada),
+          ),
+        );
+    final servicios = await (bd.select(
+      bd.servicios,
+    )..where((t) => t.id.isIn([gel, mani]))).get();
+    servicios.sort((x, y) => x.id == gel ? -1 : 1);
+    await agregarServiciosACita(bd, id, servicios);
+    await cita(ana, gel, dia(5));
+    final r = await verFidelidad(bd, ana).first;
+    // Dos visitas, pero Gel se tomó 2 veces y Manicure 1.
+    expect(r.visitas, 2);
+    expect(r.favoritos.map((f) => '${f.servicio.nombre}:${f.veces}'), [
+      'Gel:2',
+      'Manicure:1',
+    ]);
   });
 
   test('verVisitasPorCliente da el mapa correcto', () async {

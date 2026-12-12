@@ -4,6 +4,7 @@ import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
+import '../widgets/texto_servicios.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
@@ -138,7 +139,11 @@ class _AgendaPaginaState extends State<AgendaPagina> {
                 inicio: AvatarIniciales(nombre: d.cliente.nombre, tamano: 40),
                 titulo:
                     '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.cliente.nombre}',
-                subtitulo: '${d.servicio.nombre} · ${d.cita.estado.etiqueta}',
+                subtituloWidget: TextoServicios(
+                  d.nombresServicios,
+                  maxLines: 2,
+                  sufijo: ' · ${d.cita.estado.etiqueta}',
+                ),
                 tachado: cancelada,
                 atenuado: cancelada,
                 onTap: () => _verCita(d),

@@ -55,10 +55,12 @@ class Premios extends Table {
   IntColumn get promocionId => integer().references(Promociones, #id)();
   DateTimeColumn get ganadoEl => dateTime()();
   // Cita que completó el ciclo (null si se ganó al suscribirse).
+  @ReferenceName('premiosGanados')
   IntColumn get citaGanadaId => integer().nullable().references(Citas, #id)();
   // fidelidadDesde del cliente antes de ganar (para poder deshacer).
   DateTimeColumn get cicloDesdeAnterior => dateTime().nullable()();
   DateTimeColumn get reclamadoEl => dateTime().nullable()();
+  @ReferenceName('premiosReclamados')
   IntColumn get citaReclamoId =>
       integer().nullable().unique().references(Citas, #id)();
 }
@@ -86,12 +88,11 @@ extension EstadoCitaEtiqueta on EstadoCita {
   };
 }
 
-// Citas: un cliente, un servicio, un inicio y un fin.
+// Citas: un cliente, uno o más servicios (ver CitaServicios), un inicio y un fin.
 @DataClassName('Cita')
 class Citas extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get clienteId => integer().references(Clientes, #id)();
-  IntColumn get servicioId => integer().references(Servicios, #id)();
   DateTimeColumn get inicio => dateTime()();
   DateTimeColumn get fin => dateTime()();
   // CHECK en SQL: la base rechaza cualquier texto que no sea un EstadoCita.
@@ -99,6 +100,25 @@ class Citas extends Table {
       .withDefault(Constant(EstadoCita.programada.name))
       .check(estado.isIn(EstadoCita.values.map((e) => e.name)))();
   TextColumn get notas => text().nullable()();
+}
+
+// Servicios de cada cita, en el orden en que se marcaron. Guarda la duración y
+// el precio del servicio al momento de crear la cita.
+@DataClassName('CitaServicio')
+@TableIndex(name: 'cita_servicios_cita', columns: {#citaId})
+class CitaServicios extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get citaId => integer().references(Citas, #id)();
+  IntColumn get servicioId => integer().references(Servicios, #id)();
+  // Posición dentro de la cita (empieza en 0).
+  IntColumn get orden => integer()();
+  IntColumn get duracionMinutos => integer()();
+  RealColumn get precio => real().nullable()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {citaId, servicioId},
+  ];
 }
 
 // Horario base: un registro por día de la semana.

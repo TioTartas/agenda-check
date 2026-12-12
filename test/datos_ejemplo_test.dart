@@ -129,4 +129,22 @@ void main() {
       }
     },
   );
+
+  test('algunas citas llevan dos servicios y su fin es la suma', () async {
+    final citas = await bd.select(bd.citas).get();
+    final filas = await bd.select(bd.citaServicios).get();
+    final porCita = <int, List<CitaServicio>>{};
+    for (final f in filas) {
+      porCita.putIfAbsent(f.citaId, () => []).add(f);
+    }
+    expect(porCita.length, citas.length);
+    final dobles = porCita.values.where((l) => l.length == 2).toList();
+    expect(dobles.length, inInclusiveRange(3, 5));
+    for (final c in citas) {
+      final l = porCita[c.id]!..sort((a, b) => a.orden.compareTo(b.orden));
+      expect(l.map((f) => f.orden), List.generate(l.length, (i) => i));
+      final suma = l.fold<int>(0, (a, f) => a + f.duracionMinutos);
+      expect(c.fin.difference(c.inicio).inMinutes, suma);
+    }
+  });
 }

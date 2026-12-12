@@ -61,7 +61,8 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   late DateTime _fecha;
   late bool _diaElegido;
   Cliente? _cliente;
-  Servicio? _servicio;
+  // Servicios marcados, en el orden en que se marcaron.
+  final List<Servicio> _seleccion = [];
   DateTime? _horaElegida;
   Future<({bool abierto, List<DateTime> horas})>? _horas;
   bool _guardando = false;
@@ -72,6 +73,11 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   int _direccion = 1;
 
   bool get _reprogramando => widget.reprogramar != null;
+
+  // Si la cita lleva más de un servicio (marcados, o los de la cita a mover).
+  bool get _variosServicios => _reprogramando
+      ? widget.reprogramar!.servicios.length > 1
+      : _seleccion.length > 1;
 
   List<_Paso> get _pasos => _reprogramando
       ? const [_Paso.dia, _Paso.hora]
@@ -99,7 +105,6 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     }
     if (r != null) {
       _cliente = r.cliente;
-      _servicio = r.servicio;
       _recalcular();
     }
   }
@@ -121,11 +126,13 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       ? widget.reprogramar!.cita.fin
             .difference(widget.reprogramar!.cita.inicio)
             .inMinutes
-      : _servicio?.duracionMinutos;
+      : _seleccion.isEmpty
+      ? null
+      : _seleccion.fold<int>(0, (a, s) => a + s.duracionMinutos);
 
   bool _completo(_Paso p) => switch (p) {
     _Paso.cliente => _cliente != null,
-    _Paso.servicio => _servicio != null,
+    _Paso.servicio => _seleccion.isNotEmpty,
     _Paso.dia => _diaElegido,
     _Paso.hora => _horaElegida != null,
   };
@@ -184,7 +191,9 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
         _horaElegida = coincide;
       } else {
         _aviso =
-            'A las ${hora(sugerida)} no cabe este servicio. Elige otra hora.';
+            'A las ${hora(sugerida)} no '
+            '${_variosServicios ? 'caben estos servicios' : 'cabe este servicio'}. '
+            'Elige otra hora.';
       }
     });
   }
@@ -226,12 +235,17 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     if (c != null) _elegirCliente(c);
   }
 
-  void _elegirServicio(Servicio s) {
+  // Marca o desmarca un servicio; los demás conservan su orden.
+  void _alternarServicio(Servicio s) {
     setState(() {
-      _servicio = s;
+      if (!_seleccion.any((x) => x.id == s.id)) {
+        _seleccion.add(s);
+      } else {
+        _seleccion.removeWhere((x) => x.id == s.id);
+      }
+      // Recalcula las horas con la nueva suma y descarta la hora elegida.
       _recalcular();
     });
-    _irA(_pasos.indexOf(_Paso.dia));
   }
 
   Future<void> _guardar() async {
@@ -245,7 +259,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
         await crearCita(
           widget.bd,
           clienteId: _cliente!.id,
-          servicioId: _servicio!.id,
+          servicioIds: [for (final s in _seleccion) s.id],
           inicio: inicio,
           notas: _notas.text,
         );
@@ -291,7 +305,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       );
       chips.add(
         _pastilla(
-          texto: '${_servicio!.nombre} · $_duracion min',
+          texto: '${textoServicios(r!.nombresServicios)} · $_duracion min',
           icono: Icons.design_services,
         ),
       );
@@ -311,7 +325,11 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
           );
         case _Paso.servicio:
           chips.add(
-            _pastilla(texto: _servicio!.nombre, icono: Icons.design_services, onTap: ir()),
+            _pastilla(
+              texto: textoServicios([for (final s in _seleccion) s.nombre]),
+              icono: Icons.design_services,
+              onTap: ir(),
+            ),
           );
         case _Paso.dia:
           chips.add(
@@ -454,22 +472,57 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             titulo: 'Primero registra un servicio en Servicios.',
           );
         }
-        return ListView.separated(
-          padding: rellenoLista(conBotonFlotante: false),
-          itemCount: servicios.length,
-          separatorBuilder: (_, _) => const SizedBox(height: separacionFilas),
-          itemBuilder: (context, i) {
-            final s = servicios[i];
-            final precio = s.precio == null
-                ? 'Sin precio'
-                : '\$${s.precio!.toStringAsFixed(2)}';
-            return FilaTarjeta(
-              inicio: const IconoRedondeado(icono: Icons.design_services, suave: true),
-              titulo: s.nombre,
-              subtitulo: '${s.duracionMinutos} min · $precio',
-              onTap: () => _elegirServicio(s),
-            );
-          },
+        final tema = Theme.of(context);
+        final n = _seleccion.length;
+        return Column(
+          children: [
+            Expanded(
+              child: ListView.separated(
+                padding: rellenoLista(conBotonFlotante: false),
+                itemCount: servicios.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: separacionFilas),
+                itemBuilder: (context, i) {
+                  final s = servicios[i];
+                  final pos = _seleccion.indexWhere((x) => x.id == s.id);
+                  final precio = s.precio == null
+                      ? 'Sin precio'
+                      : '\$${s.precio!.toStringAsFixed(2)}';
+                  return FilaTarjeta(
+                    inicio: const IconoRedondeado(
+                      icono: Icons.design_services,
+                      suave: true,
+                    ),
+                    titulo: s.nombre,
+                    subtitulo: '${s.duracionMinutos} min · $precio',
+                    fin: pos < 0
+                        ? Icon(
+                            Icons.circle_outlined,
+                            color: tema.colorScheme.onSurfaceVariant,
+                          )
+                        : CircleAvatar(
+                            radius: 14,
+                            backgroundColor: tema.colorScheme.primary,
+                            foregroundColor: tema.colorScheme.onPrimary,
+                            child: Text('${pos + 1}'),
+                          ),
+                    onTap: () => _alternarServicio(s),
+                  );
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                n == 0
+                    ? 'Marca uno o más servicios'
+                    : '$n ${n == 1 ? 'servicio' : 'servicios'} · $_duracion min',
+                style: tema.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -532,7 +585,10 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
           );
         }
         if (horas.isEmpty) {
-          return const Text('No hay horas libres ese día para este servicio.');
+          return Text(
+            'No hay horas libres ese día para '
+            '${_variosServicios ? 'estos servicios' : 'este servicio'}.',
+          );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -627,7 +683,9 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
                     : () => _irA(_paso + 1),
                 child: Text(
                   !ultimo
-                      ? 'Siguiente'
+                      ? (_pasos[_paso] == _Paso.servicio
+                            ? 'Continuar'
+                            : 'Siguiente')
                       : _reprogramando
                       ? 'Guardar cambio'
                       : 'Guardar cita',

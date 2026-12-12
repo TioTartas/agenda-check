@@ -31,6 +31,7 @@ class FilaTarjeta extends StatelessWidget {
     this.inicio,
     required this.titulo,
     this.subtitulo,
+    this.subtituloWidget,
     this.fin,
     this.onTap,
     this.tachado = false,
@@ -40,6 +41,8 @@ class FilaTarjeta extends StatelessWidget {
   final Widget? inicio;
   final String titulo;
   final String? subtitulo;
+  // Reemplaza al subtítulo de texto (para contenido que se adapta al ancho).
+  final Widget? subtituloWidget;
   final Widget? fin;
   final VoidCallback? onTap;
   final bool tachado;
@@ -79,6 +82,12 @@ class FilaTarjeta extends StatelessWidget {
                         decoration: tachado ? TextDecoration.lineThrough : null,
                       ),
                     ),
+                    if (subtituloWidget != null)
+                      DefaultTextStyle(
+                        style: (tema.textTheme.bodyMedium ?? const TextStyle())
+                            .copyWith(color: e.onSurfaceVariant),
+                        child: subtituloWidget!,
+                      ),
                     if (subtitulo != null)
                       Text(
                         subtitulo!,

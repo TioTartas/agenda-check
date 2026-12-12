@@ -9,6 +9,8 @@ import 'package:agenda_check/main.dart';
 import 'package:agenda_check/pantallas/inicio_pagina.dart';
 import 'package:agenda_check/pantallas/premios_pendientes_pagina.dart';
 
+import 'ayuda_citas.dart';
+
 Future<void> _esperar(WidgetTester tester) async {
   await tester.runAsync(
     () => Future.delayed(const Duration(milliseconds: 300)),
@@ -115,16 +117,13 @@ void main() {
           );
       final hoy = fijo;
       final inicio = DateTime(hoy.year, hoy.month, hoy.day, 12);
-      await bd
-          .into(bd.citas)
-          .insert(
-            CitasCompanion.insert(
-              clienteId: cliente,
-              servicioId: servicio,
-              inicio: inicio,
-              fin: inicio.add(const Duration(minutes: 30)),
-            ),
-          );
+      await insertarCitaDirecta(
+        bd,
+        clienteId: cliente,
+        servicioId: servicio,
+        inicio: inicio,
+        fin: inicio.add(const Duration(minutes: 30)),
+      );
       final promo = await bd
           .into(bd.promociones)
           .insert(

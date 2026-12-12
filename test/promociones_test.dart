@@ -8,6 +8,8 @@ import 'package:agenda_check/datos/fidelidad_repo.dart';
 import 'package:agenda_check/datos/promociones_repo.dart';
 import 'package:agenda_check/datos/tablas.dart';
 
+import 'ayuda_citas.dart';
+
 void main() {
   late BaseDeDatos bd;
   late int ana;
@@ -40,17 +42,14 @@ void main() {
     EstadoCita estado = EstadoCita.programada,
   ]) {
     final inicio = dia(d);
-    return bd
-        .into(bd.citas)
-        .insert(
-          CitasCompanion.insert(
-            clienteId: cliente,
-            servicioId: mani,
-            inicio: inicio,
-            fin: inicio.add(const Duration(hours: 1)),
-            estado: Value(estado),
-          ),
-        );
+    return insertarCitaDirecta(
+      bd,
+      clienteId: cliente,
+      servicioId: mani,
+      inicio: inicio,
+      fin: inicio.add(const Duration(hours: 1)),
+      estado: Value(estado),
+    );
   }
 
   // Crea y completa una cita; devuelve el premio ganado.

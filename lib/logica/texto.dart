@@ -34,3 +34,13 @@ String iniciales(String nombre) {
   if (partes.length == 1) return primera;
   return primera + partes.last.substring(0, 1).toUpperCase();
 }
+
+// Nombres de los servicios de una cita: "A + B + C".
+String textoServicios(List<String> nombres) => nombres.join(' + ');
+
+// Variante compacta: "A" o "A +2" (el primero y cuántos más hay).
+String textoServiciosCompacto(List<String> nombres) {
+  if (nombres.isEmpty) return '';
+  if (nombres.length == 1) return nombres.first;
+  return '${nombres.first} +${nombres.length - 1}';
+}

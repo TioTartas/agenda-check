@@ -6,6 +6,8 @@ import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
 import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
 
+import 'ayuda_citas.dart';
+
 void main() {
   testWidgets('El historial separa citas próximas y anteriores', (
     tester,
@@ -28,16 +30,13 @@ void main() {
       final ahora = DateTime.now();
       for (final dias in [-5, 5]) {
         final inicio = ahora.add(Duration(days: dias));
-        await bd
-            .into(bd.citas)
-            .insert(
-              CitasCompanion.insert(
-                clienteId: clienteId,
-                servicioId: servicioId,
-                inicio: inicio,
-                fin: inicio.add(const Duration(hours: 1)),
-              ),
-            );
+        await insertarCitaDirecta(
+          bd,
+          clienteId: clienteId,
+          servicioId: servicioId,
+          inicio: inicio,
+          fin: inicio.add(const Duration(hours: 1)),
+        );
       }
       return bd.select(bd.clientes).getSingle();
     }))!;

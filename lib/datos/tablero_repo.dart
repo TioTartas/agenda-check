@@ -60,6 +60,7 @@ Stream<ResumenTablero> verTablero(
     'SELECT 1 AS x',
     readsFrom: {
       bd.citas,
+      bd.citaServicios,
       bd.clientes,
       bd.servicios,
       bd.premios,
@@ -83,33 +84,20 @@ Future<ResumenTablero> leerTablero(BaseDeDatos bd, DateTime ahora) async {
   );
   final lunesSig = DateTime(lunes.year, lunes.month, lunes.day + 7);
 
-  // Citas de la semana (con cliente y servicio), sin canceladas.
+  // Citas de la semana (con cliente y servicios), sin canceladas.
   final filas =
-      await (bd.select(bd.citas).join([
-              innerJoin(
-                bd.clientes,
-                bd.clientes.id.equalsExp(bd.citas.clienteId),
-              ),
-              innerJoin(
-                bd.servicios,
-                bd.servicios.id.equalsExp(bd.citas.servicioId),
-              ),
-            ])
+      await (consultaDetalle(bd)
             ..where(
               bd.citas.inicio.isBiggerOrEqualValue(lunes) &
                   bd.citas.inicio.isSmallerThanValue(lunesSig) &
                   bd.citas.estado.equals(EstadoCita.cancelada.name).not(),
             )
-            ..orderBy([OrderingTerm(expression: bd.citas.inicio)]))
+            ..orderBy([
+              OrderingTerm(expression: bd.citas.inicio),
+              ...ordenServiciosDeCita(bd),
+            ]))
           .get();
-  final semana = [
-    for (final f in filas)
-      CitaDetalle(
-        cita: f.readTable(bd.citas),
-        cliente: f.readTable(bd.clientes),
-        servicio: f.readTable(bd.servicios),
-      ),
-  ];
+  final semana = agruparDetalles(bd, filas);
   final delDia = [
     for (final d in semana)
       if (!d.cita.inicio.isBefore(hoy) && d.cita.inicio.isBefore(manana)) d,
