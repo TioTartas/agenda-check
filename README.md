@@ -16,6 +16,14 @@ Agenda de citas para negocios de servicios: salones de manicure, barberías, est
     <td align="center">Avance de fidelidad en la ficha del cliente</td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/capturas/varios-servicios.png" alt="Nueva cita eligiendo dos servicios, numerados en el orden en que se marcaron"></td>
+    <td width="50%"><img src="docs/capturas/cita-imagenes.png" alt="Detalle de una cita con dos servicios y tres imágenes de referencia"></td>
+  </tr>
+  <tr>
+    <td align="center">Varios servicios en una misma cita</td>
+    <td align="center">Imágenes de referencia en la cita</td>
+  </tr>
+  <tr>
     <td width="50%"><img src="docs/capturas/clientes.png" alt="Lista de clientes con buscador y barra lateral"></td>
     <td width="50%"><img src="docs/capturas/inicio-oscuro.png" alt="Pantalla de inicio en modo oscuro"></td>
   </tr>
@@ -25,7 +33,7 @@ Agenda de citas para negocios de servicios: salones de manicure, barberías, est
   </tr>
 </table>
 
-<sub>Las capturas usan los datos de ejemplo de la app; los nombres y teléfonos son ficticios.</sub>
+<sub>Las capturas usan los datos de ejemplo de la app; los nombres y teléfonos son ficticios, y las imágenes de la cita son muestras de color.</sub>
 
 ## Descarga
 
@@ -48,9 +56,14 @@ El APK firmado está en la sección [**Releases**](../../releases).
 - Ocho accesos con datos al momento. Por ejemplo: "6 hoy · 41 esta semana", "3 huecos libres hoy" o "Hace 8 días · toca respaldar".
 
 ### Citas
-- **Nueva cita por pasos:** Cliente → Servicio → Día → Hora.
-  - Solo ofrece horas en las que el servicio cabe completo.
-  - La hora de fin se calcula sola según la duración del servicio.
+- **Nueva cita por pasos:** Cliente → Servicios → Día → Hora.
+  - Se pueden elegir **varios servicios** en una misma cita, en el orden en que se marcan.
+  - La duración es la suma de todos los servicios y solo se ofrecen horas en las que caben completos.
+  - La hora de fin se calcula sola.
+- **Imágenes:** hasta 5 imágenes de la galería por cita, por ejemplo una foto de referencia del diseño.
+  - Se agregan en el mismo paso de las notas al crear la cita, o después desde el detalle.
+  - Se ven en pantalla completa, deslizando entre ellas y con zoom.
+  - Se borran solas 7 días después de que la cita se completa, se cancela o el cliente no asiste. El detalle avisa la fecha de borrado.
 - **Estados:** programada, completada, cancelada y no asistió. Cancelar no borra la cita: queda en el historial y libera el horario.
 - **Reprogramar:** revisa que el nuevo horario esté libre y conserva la duración.
 - **Tolerancia:** una hora se puede seguir agendando hasta 15 minutos después de su inicio.
@@ -81,7 +94,9 @@ El APK firmado está en la sección [**Releases**](../../releases).
 
 ### Respaldo de datos
 - **Exportar** todo a un archivo JSON en una carpeta de la tablet, o compartirlo por Drive, correo o WhatsApp.
+  - El respaldo **no incluye las imágenes** de las citas, para que el archivo siga siendo ligero. Sí incluye el logo del negocio.
 - **Importar** un respaldo en la misma tablet o en otra.
+  - Al importar en la misma tablet se conservan las imágenes que sigan ahí.
   - Antes de reemplazar los datos se muestra un resumen y se guarda una copia automática.
   - Un archivo dañado o de una versión más nueva no toca los datos actuales.
 - **Recordatorio semanal:** aviso en el inicio y notificación el día y la hora que elijas, si no se hizo respaldo en la semana.
@@ -89,6 +104,7 @@ El APK firmado está en la sección [**Releases**](../../releases).
 
 ### Personalización
 - Nombre del negocio.
+- **Logo del negocio:** se elige de la galería y se ajusta con zoom y arrastre dentro de un recuadro, como una foto de perfil. Aparece en el inicio y en la barra lateral; si no hay logo se muestran las iniciales.
 - Modo claro u oscuro.
 - Color principal y color del texto, con aviso si el contraste es bajo.
 
@@ -99,7 +115,7 @@ El APK firmado está en la sección [**Releases**](../../releases).
 
 ## Privacidad
 
-Todos los datos (clientes, citas, servicios y ajustes) viven en una base de datos local dentro de la tablet. La app no tiene cuentas ni envía información a ningún servidor. Los respaldos solo salen del dispositivo cuando tú los compartes.
+Todos los datos (clientes, citas, servicios y ajustes) viven en una base de datos local dentro de la tablet. Las imágenes de las citas y el logo se guardan en la carpeta privada de la app y se eligen con el selector de fotos de Android, así que la app no pide permisos de almacenamiento. La app no tiene cuentas ni envía información a ningún servidor. Los respaldos solo salen del dispositivo cuando tú los compartes.
 
 ## Tecnología
 
@@ -109,9 +125,10 @@ Todos los datos (clientes, citas, servicios y ajustes) viven en una base de dato
 | Base de datos | SQLite con [Drift](https://drift.simonbinder.eu/), con migraciones versionadas y probadas |
 | Notificaciones | `flutter_local_notifications` + `timezone` |
 | Respaldo | JSON propio, `file_picker` y `share_plus` |
+| Imágenes | `image_picker` (selector de fotos de Android), guardadas en la carpeta privada de la app |
 | Ajustes locales | `shared_preferences` |
 | Tipografía | Nunito (licencia OFL, incluida en `assets/fonts`) |
-| Pruebas | Unas 300 pruebas automáticas: reglas de negocio, migraciones de la base de datos y pantallas |
+| Pruebas | Casi 400 pruebas automáticas: reglas de negocio, migraciones de la base de datos y pantallas |
 
 La interfaz usa solo los componentes de Flutter, sin librerías de diseño extra, para que el APK no crezca.
 
@@ -119,11 +136,11 @@ La interfaz usa solo los componentes de Flutter, sin librerías de diseño extra
 
 ```
 lib/
-├── datos/       Base de datos (tablas, migraciones) y repositorios con las reglas de negocio
+├── datos/       Base de datos (tablas, migraciones), repositorios con las reglas de negocio y almacén de imágenes
 ├── logica/      Cálculo de disponibilidad, tema visual, formatos de fecha y texto
 ├── pantallas/   Una pantalla por sección
 ├── servicios/   Notificaciones
-└── widgets/     Componentes reutilizables (avatares, hojas inferiores, animaciones…)
+└── widgets/     Componentes reutilizables (avatares, logo, imágenes de la cita, hojas inferiores, animaciones…)
 test/            Pruebas automáticas
 drift_schemas/   Una copia de cada versión de la base de datos, para probar las migraciones
 tool/            Generador de los íconos de la app
