@@ -11,12 +11,15 @@ import 'logica/tema.dart';
 import 'datos/base_de_datos.dart';
 import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
+import 'widgets/logo_negocio.dart';
 import 'widgets/observador_rutas.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   almacenAdjuntos = AdjuntosAlmacen(await getApplicationDocumentsDirectory());
   final bd = await abrirBaseDeDatos();
+  // El logo se lee antes del primer frame para no pasar de iniciales a logo.
+  await precargarLogo(bd);
   try {
     await Notificaciones.iniciar();
     await reprogramarRecordatorio(bd);

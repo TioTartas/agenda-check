@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/ajustes_repo.dart';
 import '../datos/base_de_datos.dart';
-import '../logica/texto.dart';
 import '../pantallas/agenda_pagina.dart';
 import '../pantallas/ajustes_pagina.dart';
 import '../pantallas/bloqueos_pagina.dart';
@@ -12,6 +11,7 @@ import '../pantallas/horario_pagina.dart';
 import '../pantallas/promociones_pagina.dart';
 import '../pantallas/respaldo_pagina.dart';
 import '../pantallas/servicios_pagina.dart';
+import 'logo_negocio.dart';
 import 'presionable.dart';
 
 /// Las 8 secciones del inicio, con su etiqueta, ícono y página.
@@ -192,25 +192,12 @@ class _LogoState extends State<_Logo> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: e.primaryContainer,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: StreamBuilder<AjustesNegocio>(
-                      stream: _ajustes,
-                      initialData: const AjustesNegocio(),
-                      builder: (context, snap) => Text(
-                        iniciales(snap.data?.nombre ?? nombreNegocioPorDefecto),
-                        style: tema.textTheme.titleMedium?.copyWith(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: e.onPrimaryContainer,
-                        ),
-                      ),
+                  StreamBuilder<AjustesNegocio>(
+                    stream: _ajustes,
+                    initialData: const AjustesNegocio(),
+                    builder: (context, snap) => LogoNegocio(
+                      bd: widget.bd,
+                      nombre: snap.data?.nombre ?? nombreNegocioPorDefecto,
                     ),
                   ),
                   const SizedBox(height: 4),

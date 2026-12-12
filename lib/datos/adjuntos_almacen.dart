@@ -72,14 +72,34 @@ typedef ElegirImagenes = Future<List<String>> Function(int maximo);
 const ladoMaximoImagen = 1600.0;
 const calidadImagen = 80;
 
-// Implementación real: galería del sistema (Photo Picker en Android), con las
-// imágenes reducidas a 1600 px y JPEG calidad 80.
-Future<List<String>> elegirImagenesDeGaleria(int maximo) async {
-  if (maximo <= 0) return const [];
+void _usarPhotoPicker() {
   final plataforma = ImagePickerPlatform.instance;
   if (plataforma is ImagePickerAndroid) {
     plataforma.useAndroidPhotoPicker = true;
   }
+}
+
+// Una sola imagen de la galería (para el logo), reducida igual que las demás.
+// Se usa pickImage porque pickMultiImage exige un límite de al menos 2. El
+// parámetro [maximo] solo existe para cumplir el tipo [ElegirImagenes].
+Future<List<String>> elegirUnaImagenDeGaleria(int maximo) async {
+  if (maximo <= 0) return const [];
+  _usarPhotoPicker();
+  final x = await ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    maxWidth: ladoMaximoImagen,
+    maxHeight: ladoMaximoImagen,
+    imageQuality: calidadImagen,
+    requestFullMetadata: false,
+  );
+  return x == null ? const [] : [x.path];
+}
+
+// Implementación real: galería del sistema (Photo Picker en Android), con las
+// imágenes reducidas a 1600 px y JPEG calidad 80.
+Future<List<String>> elegirImagenesDeGaleria(int maximo) async {
+  if (maximo <= 0) return const [];
+  _usarPhotoPicker();
   final elegidas = await ImagePicker().pickMultiImage(
     maxWidth: ladoMaximoImagen,
     maxHeight: ladoMaximoImagen,

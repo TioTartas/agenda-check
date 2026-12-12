@@ -106,8 +106,10 @@ Future<void> cargarDatosDeEjemplo(
   final ahoraReal = ahora ?? DateTime.now();
   await bd.transaction(() async {
     final ajustesPrevios = await leerAjustesNegocio(bd);
+    final logoPrevio = await leerLogoNegocio(bd);
     await borrarFilasDeTodo(bd);
     await restaurarAjustesNegocio(bd, ajustesPrevios);
+    if (logoPrevio != null) await guardarLogoNegocio(bd, logoPrevio);
     final azar = Random(2024);
 
     // Jornada: lunes a sábado (sábado hasta las 15:00), domingo cerrado.

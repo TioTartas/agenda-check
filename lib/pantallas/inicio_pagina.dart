@@ -8,8 +8,8 @@ import '../datos/citas_repo.dart';
 import '../datos/tablero_repo.dart';
 import '../logica/formato.dart';
 import '../logica/tema.dart';
-import '../logica/texto.dart';
 import '../widgets/icono_redondeado.dart';
+import '../widgets/logo_negocio.dart';
 import '../widgets/observador_rutas.dart';
 import '../widgets/presionable.dart';
 import 'agenda_pagina.dart';
@@ -262,6 +262,7 @@ class _InicioPaginaState extends State<InicioPagina>
               stream: _ajustes,
               initialData: const AjustesNegocio(),
               builder: (context, snap) => _Encabezado(
+                bd: bd,
                 nombre: snap.data?.nombre ?? nombreNegocioPorDefecto,
                 ahora: ahora,
                 resumen: r,
@@ -405,6 +406,7 @@ class _Flotante extends StatelessWidget {
 
 class _Encabezado extends StatelessWidget {
   const _Encabezado({
+    required this.bd,
     required this.nombre,
     required this.ahora,
     required this.resumen,
@@ -414,6 +416,7 @@ class _Encabezado extends StatelessWidget {
     required this.onAjustes,
   });
 
+  final BaseDeDatos bd;
   final String nombre;
   final DateTime ahora;
   final ResumenTablero? resumen;
@@ -442,23 +445,7 @@ class _Encabezado extends StatelessWidget {
     final e = tema.colorScheme;
     final r = resumen;
 
-    final logo = Container(
-      width: 52,
-      height: 52,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: e.primaryContainer,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Text(
-        iniciales(nombre),
-        style: tema.textTheme.titleMedium?.copyWith(
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          color: e.onPrimaryContainer,
-        ),
-      ),
-    );
+    final logo = LogoNegocio(bd: bd, nombre: nombre);
     final textos = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,

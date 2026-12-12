@@ -1,15 +1,27 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/adjuntos_almacen.dart';
 import '../datos/ajustes_repo.dart';
 import '../datos/base_de_datos.dart';
 import '../logica/tema.dart';
+import '../widgets/logo_negocio.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/selector_capsula.dart';
+import 'ajustar_logo_pagina.dart';
 
 class AjustesPagina extends StatefulWidget {
-  const AjustesPagina({super.key, required this.bd});
+  const AjustesPagina({
+    super.key,
+    required this.bd,
+    this.elegirImagenes = elegirUnaImagenDeGaleria,
+  });
 
   final BaseDeDatos bd;
+  // Abre la galería para elegir el logo (se sustituye en pruebas).
+  final ElegirImagenes elegirImagenes;
 
   @override
   State<AjustesPagina> createState() => _AjustesPaginaState();
@@ -18,6 +30,7 @@ class AjustesPagina extends StatefulWidget {
 class _AjustesPaginaState extends State<AjustesPagina> {
   final _nombre = TextEditingController();
   late final Stream<AjustesNegocio> _flujo = verAjustesNegocio(widget.bd);
+  late final Stream<Uint8List?> _flujoLogo = flujoLogoNegocio(widget.bd);
   bool _nombreCargado = false;
 
   @override
@@ -50,6 +63,51 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       _nombreCargado = true;
       _nombre.text = _nombre.text.trim();
       _mensaje('Nombre guardado.');
+    } catch (e) {
+      _mensaje(_textoError(e));
+    }
+  }
+
+  Future<void> _elegirLogo() async {
+    try {
+      final rutas = await widget.elegirImagenes(1);
+      if (rutas.isEmpty || !mounted) return;
+      final bytes = await File(rutas.first).readAsBytes();
+      if (!mounted) return;
+      final png = await Navigator.push<Uint8List>(
+        context,
+        MaterialPageRoute(builder: (_) => AjustarLogoPagina(bytes: bytes)),
+      );
+      if (png == null) return;
+      await guardarLogoNegocio(widget.bd, png);
+      _mensaje('Logo guardado.');
+    } catch (e) {
+      _mensaje(_textoError(e));
+    }
+  }
+
+  Future<void> _quitarLogo() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Quitar el logo?'),
+        content: const Text('Se volverán a mostrar las iniciales del negocio.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Quitar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await quitarLogoNegocio(widget.bd);
+      _mensaje('Logo quitado.');
     } catch (e) {
       _mensaje(_textoError(e));
     }
@@ -161,6 +219,46 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                                 child: const Text('Guardar'),
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 12),
+                          StreamBuilder<Uint8List?>(
+                            stream: _flujoLogo,
+                            initialData: logoConocido(widget.bd),
+                            builder: (context, snapLogo) {
+                              final hayLogo = snapLogo.data != null;
+                              return Row(
+                                children: [
+                                  LogoNegocio(
+                                    bd: widget.bd,
+                                    nombre: a.nombre,
+                                    tamano: 64,
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Wrap(
+                                      spacing: 12,
+                                      runSpacing: 8,
+                                      children: [
+                                        OutlinedButton.icon(
+                                          onPressed: _elegirLogo,
+                                          icon: const Icon(Icons.image),
+                                          label: Text(
+                                            hayLogo
+                                                ? 'Cambiar logo'
+                                                : 'Elegir logo',
+                                          ),
+                                        ),
+                                        if (hayLogo)
+                                          TextButton(
+                                            onPressed: _quitarLogo,
+                                            child: const Text('Quitar logo'),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),

@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'base_de_datos.dart';
 
@@ -13,6 +15,7 @@ const colorTextoClaroPorDefecto = 0xFF1F1D24;
 const colorTextoOscuroPorDefecto = 0xFFE6E1EA;
 const largoMaximoNombreNegocio = 40;
 
+const _claveLogo = 'logo_negocio';
 const _claveNombre = 'nombre_negocio';
 const _claveModo = 'modo';
 const _clavePrincipal = 'color_principal';
@@ -180,6 +183,37 @@ Future<void> restablecerApariencia(BaseDeDatos bd) =>
           ]),
         ))
         .go();
+
+// Logo del negocio: PNG guardado en base64 en su propia fila de ajustes. No
+// forma parte de [AjustesNegocio] para no decodificarlo al cambiar colores.
+Uint8List? _decodificarLogo(String? texto) {
+  if (texto == null || texto.isEmpty) return null;
+  try {
+    return base64Decode(texto);
+  } on FormatException {
+    return null;
+  }
+}
+
+Stream<Uint8List?> verLogoNegocio(BaseDeDatos bd) =>
+    (bd.select(bd.ajustes)..where((a) => a.clave.equals(_claveLogo)))
+        .watchSingleOrNull()
+        .map((fila) => fila?.valor)
+        .distinct()
+        .map(_decodificarLogo);
+
+Future<Uint8List?> leerLogoNegocio(BaseDeDatos bd) async {
+  final fila = await (bd.select(
+    bd.ajustes,
+  )..where((a) => a.clave.equals(_claveLogo))).getSingleOrNull();
+  return _decodificarLogo(fila?.valor);
+}
+
+Future<void> guardarLogoNegocio(BaseDeDatos bd, Uint8List png) =>
+    _guardar(bd, _claveLogo, base64Encode(png));
+
+Future<void> quitarLogoNegocio(BaseDeDatos bd) =>
+    (bd.delete(bd.ajustes)..where((a) => a.clave.equals(_claveLogo))).go();
 
 // Para datos de ejemplo: vuelve a escribir lo leído antes de borrar.
 Future<void> restaurarAjustesNegocio(BaseDeDatos bd, AjustesNegocio a) =>
