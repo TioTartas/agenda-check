@@ -258,6 +258,10 @@ class _PromocionesLocales implements DatosPromociones {
       promociones_repo.verPromociones(_bd, soloActivas: soloActivas);
 
   @override
+  Future<List<Promocion>> leerPromociones({bool soloActivas = true}) =>
+      verPromociones(soloActivas: soloActivas).first;
+
+  @override
   Future<int> crearPromocion({
     required String nombre,
     required int visitasNecesarias,
@@ -417,6 +421,10 @@ class _FidelidadLocal implements DatosFidelidad {
       fidelidad_repo.verFidelidad(_bd, clienteId);
 
   @override
+  Future<fidelidad_repo.ResumenFidelidad> leerFidelidad(int clienteId) =>
+      verFidelidad(clienteId).first;
+
+  @override
   Stream<Map<int, ({int visitas, int? meta})>> verVisitasPorCliente() =>
       fidelidad_repo.verVisitasPorCliente(_bd);
 
@@ -443,6 +451,10 @@ class _FidelidadLocal implements DatosFidelidad {
   @override
   Stream<List<Premio>> verPremios(int clienteId) =>
       promociones_repo.verPremios(_bd, clienteId);
+
+  @override
+  Future<List<Premio>> leerPremios(int clienteId) =>
+      verPremios(clienteId).first;
 
   @override
   Stream<List<promociones_repo.PremiosDeCliente>> verPremiosPendientes() =>

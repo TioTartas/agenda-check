@@ -597,22 +597,7 @@ void main() {
     });
   });
 
-  group('citas y fidelidad todavía sin servidor', () {
-    test('premios: vacíos y reclamar avisa que no está disponible', () async {
-      final esperado = throwsA(
-        isA<ErrorDatos>().having(
-          (e) => e.message,
-          'message',
-          'Los premios en la nube todavía no están disponibles.',
-        ),
-      );
-      await expectLater(datos.fidelidad.reclamarPremio(1, 1), esperado);
-      expect(await datos.fidelidad.verPremios(1).first, isEmpty);
-      expect(await datos.fidelidad.verPremiosPendientes().first, isEmpty);
-      expect(await datos.fidelidad.citasParaReclamar(1), isEmpty);
-      expect(servidor.peticiones, isEmpty);
-    });
-
+  group('fidelidad', () {
     test('suscribir, desuscribir y reiniciar', () async {
       await datos.fidelidad.suscribir(3, 7, conservarVisitas: false);
       expect(servidor.ultima.url.path, '/rest/v1/rpc/suscribir_cliente');
@@ -634,46 +619,6 @@ void main() {
       expect(servidor.cuerpoUltima, {'promocion_id': null});
       expect(servidor.ultima.url.queryParameters['negocio_id'], 'eq.5');
       expect(servidor.ultima.url.queryParameters['id'], 'eq.3');
-    });
-
-    test('verFidelidad: 0 visitas con la promoción real', () async {
-      servidor.responder = (r) {
-        if (r.url.path.endsWith('/clientes')) {
-          return _Servidor.json({
-            'fidelidad_desde': '2026-12-01T06:00:00+00:00',
-            'promocion_id': 7,
-          });
-        }
-        return _Servidor.json({
-          'id': 7,
-          'nombre': 'Lealtad',
-          'visitas_necesarias': 10,
-          'tipo_premio': 'servicioGratis',
-          'descuento_porcentaje': null,
-          'activa': true,
-          'creada_en': '2026-01-01T00:00:00+00:00',
-        });
-      };
-      final r = await datos.fidelidad.verFidelidad(3).first;
-      expect(r.visitas, 0);
-      expect(r.meta, 10);
-      expect(r.promocion!.nombre, 'Lealtad');
-      expect(r.contandoDesde!.toUtc(), DateTime.utc(2026, 12, 1, 6));
-    });
-
-    test('verVisitasPorCliente: 0 visitas y la meta real', () async {
-      servidor.responder = (r) {
-        if (r.url.path.endsWith('/clientes')) {
-          return _Servidor.json([
-            {'id': 3, 'promocion_id': 7},
-          ]);
-        }
-        return _Servidor.json([
-          {'id': 7, 'visitas_necesarias': 10},
-        ]);
-      };
-      final mapa = await datos.fidelidad.verVisitasPorCliente().first;
-      expect(mapa, {3: (visitas: 0, meta: 10)});
     });
   });
 

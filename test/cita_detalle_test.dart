@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:agenda_check/datos/datos_locales.dart';
+import 'package:agenda_check/datos/datos.dart' show DatosFidelidad;
+import 'package:agenda_check/datos/fidelidad_repo.dart' show ResumenFidelidad;
+import 'package:agenda_check/datos/promociones_repo.dart' show PremiosDeCliente;
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/tablas.dart' show EstadoCita;
 import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
@@ -129,4 +132,109 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.runAsync(() => bd.close());
   });
+
+  testWidgets('el resumen tras completar usa la lectura fresca de fidelidad', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bd = BaseDeDatos(NativeDatabase.memory());
+    final citaId = (await tester.runAsync(() => _preparar(bd)))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CitaDetallePagina(
+          datos: _DatosConResumenViejo(bd),
+          citaId: citaId,
+        ),
+      ),
+    );
+    await _esperar(tester);
+
+    await tester.tap(find.text('Completada'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Sí, completada'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await _esperar(tester);
+
+    expect(find.text('Se completó la cita'), findsOneWidget);
+    expect(find.text('Lleva 1 visita'), findsOneWidget);
+    expect(find.text('Lleva 0 visitas'), findsNothing);
+
+    await tester.tap(find.text('Listo'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() => bd.close());
+  });
+}
+
+// Datos cuyo verFidelidad entrega un valor guardado viejo (0 visitas) mientras
+// leerFidelidad lee el valor real, como la nube justo después de escribir.
+class _DatosConResumenViejo extends DatosLocales {
+  _DatosConResumenViejo(super.bd);
+
+  @override
+  DatosFidelidad get fidelidad => _FidelidadVieja(super.fidelidad);
+}
+
+class _FidelidadVieja implements DatosFidelidad {
+  _FidelidadVieja(this._real);
+  final DatosFidelidad _real;
+
+  @override
+  Stream<ResumenFidelidad> verFidelidad(int clienteId) => Stream.value(
+    const ResumenFidelidad(
+      visitas: 0,
+      ultimaVisita: null,
+      contandoDesde: null,
+      favoritos: [],
+    ),
+  );
+
+  @override
+  Future<ResumenFidelidad> leerFidelidad(int clienteId) =>
+      _real.leerFidelidad(clienteId);
+
+  @override
+  Stream<Map<int, ({int visitas, int? meta})>> verVisitasPorCliente() =>
+      _real.verVisitasPorCliente();
+
+  @override
+  Future<void> reiniciarContador(int clienteId) =>
+      _real.reiniciarContador(clienteId);
+
+  @override
+  Future<void> suscribir(
+    int clienteId,
+    int promocionId, {
+    required bool conservarVisitas,
+  }) => _real.suscribir(
+    clienteId,
+    promocionId,
+    conservarVisitas: conservarVisitas,
+  );
+
+  @override
+  Future<void> desuscribir(int clienteId) => _real.desuscribir(clienteId);
+
+  @override
+  Stream<List<Premio>> verPremios(int clienteId) => _real.verPremios(clienteId);
+
+  @override
+  Future<List<Premio>> leerPremios(int clienteId) =>
+      _real.leerPremios(clienteId);
+
+  @override
+  Stream<List<PremiosDeCliente>> verPremiosPendientes() =>
+      _real.verPremiosPendientes();
+
+  @override
+  Future<List<Cita>> citasParaReclamar(int clienteId) =>
+      _real.citasParaReclamar(clienteId);
+
+  @override
+  Future<void> reclamarPremio(int premioId, int citaId) =>
+      _real.reclamarPremio(premioId, citaId);
 }

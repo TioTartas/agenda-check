@@ -78,7 +78,7 @@ class CitaDetallePagina extends StatelessWidget {
     var pendientes = 0;
     if (completada) {
       try {
-        final resumen = await datos.fidelidad.verFidelidad(d.cliente.id).first;
+        final resumen = await datos.fidelidad.leerFidelidad(d.cliente.id);
         pendientes = resumen.premiosPendientes;
       } catch (e) {
         if (context.mounted) {
@@ -146,13 +146,13 @@ class CitaDetallePagina extends StatelessWidget {
     await _accion(context, () async {
       if (usarPremio) {
         // Se reclama el pendiente más antiguo (el último de la lista).
-        final pend = (await datos.fidelidad.verPremios(d.cliente.id).first)
+        final pend = (await datos.fidelidad.leerPremios(d.cliente.id))
             .where((p) => p.reclamadoEl == null)
             .toList();
         if (pend.isNotEmpty) {
-          final promos = await datos.promociones
-              .verPromociones(soloActivas: false)
-              .first;
+          final promos = await datos.promociones.leerPromociones(
+            soloActivas: false,
+          );
           for (final pr in promos) {
             if (pr.id == pend.last.promocionId) usado = pr;
           }
@@ -173,9 +173,9 @@ class CitaDetallePagina extends StatelessWidget {
         // Premio ganado: solo la celebración (sin segundo diálogo).
         Promocion? promo;
         try {
-          final promos = await datos.promociones
-              .verPromociones(soloActivas: false)
-              .first;
+          final promos = await datos.promociones.leerPromociones(
+            soloActivas: false,
+          );
           for (final pr in promos) {
             if (pr.id == premio.promocionId) promo = pr;
           }
@@ -431,7 +431,7 @@ class _ResumenFidelidadCitaState extends State<_ResumenFidelidadCita> {
   late Future<ResumenFidelidad> _futuro = _leer();
 
   Future<ResumenFidelidad> _leer() =>
-      widget.datos.fidelidad.verFidelidad(widget.clienteId).first;
+      widget.datos.fidelidad.leerFidelidad(widget.clienteId);
 
   @override
   Widget build(BuildContext context) {

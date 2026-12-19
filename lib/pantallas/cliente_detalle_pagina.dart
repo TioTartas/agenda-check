@@ -359,7 +359,7 @@ class _TarjetaFidelidad extends StatelessWidget {
     final actual = r.promocion;
     final todas = await intentarObtener(
       context,
-      () => datos.promociones.verPromociones().first,
+      () => datos.promociones.leerPromociones(),
     );
     if (todas == null || !context.mounted) return;
     final promos = todas.where((p) => p.id != actual?.id).toList();

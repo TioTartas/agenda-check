@@ -4,14 +4,11 @@ import 'base_de_datos.dart';
 import 'contexto_nube.dart';
 import 'datos.dart';
 import 'errores_datos.dart';
-import 'fidelidad_repo.dart' show ResumenFidelidad;
 import 'mapeos.dart';
 import 'nube_catalogo.dart';
-import 'nube_citas.dart' show textoPremiosNoDisponibles;
-import 'promociones_repo.dart' show PremiosDeCliente;
 import 'tablero_repo.dart' show ResumenTablero;
 
-// Ajustes, fidelidad y tablero sobre Supabase.
+// Ajustes y tablero sobre Supabase.
 
 class AjustesNube implements DatosAjustes {
   AjustesNube(this._c);
@@ -98,136 +95,6 @@ class AjustesNube implements DatosAjustes {
           ).keys,
         ]);
   });
-}
-
-class FidelidadNube implements DatosFidelidad {
-  FidelidadNube(this._c);
-  final ContextoNube _c;
-
-  Future<ResumenFidelidad> _leerResumen(int clienteId) => _c.proteger(() async {
-    final cliente = await _c.cliente
-        .from('clientes')
-        .select('fidelidad_desde, promocion_id')
-        .eq('negocio_id', _c.negocioId)
-        .eq('id', clienteId)
-        .maybeSingle();
-    Promocion? promocion;
-    final promocionId = cliente?['promocion_id'];
-    if (promocionId != null) {
-      final fila = await _c.cliente
-          .from('promociones')
-          .select()
-          .eq('negocio_id', _c.negocioId)
-          .eq('id', promocionId as Object)
-          .maybeSingle();
-      promocion = fila == null ? null : promocionDeJson(fila);
-    }
-    // Sin citas todavía (fase 26): 0 visitas.
-    return ResumenFidelidad(
-      visitas: 0,
-      ultimaVisita: null,
-      contandoDesde: instanteONuloDeJson(cliente?['fidelidad_desde']),
-      favoritos: const [],
-      promocion: promocion,
-    );
-  });
-
-  @override
-  Stream<ResumenFidelidad> verFidelidad(int clienteId) => _c.avisos.ver(
-    'fidelidad:$clienteId',
-    {'clientes', 'promociones'},
-    () => _leerResumen(clienteId),
-  );
-
-  Future<Map<int, ({int visitas, int? meta})>> _leerVisitas() =>
-      _c.proteger(() async {
-        final r = await Future.wait([
-          _c.paginar(
-            (d, h) => _c.cliente
-                .from('clientes')
-                .select('id, promocion_id')
-                .eq('negocio_id', _c.negocioId)
-                .not('promocion_id', 'is', null)
-                .order('id', ascending: true)
-                .range(d, h),
-          ),
-          _c.paginar(
-            (d, h) => _c.cliente
-                .from('promociones')
-                .select('id, visitas_necesarias')
-                .eq('negocio_id', _c.negocioId)
-                .order('id', ascending: true)
-                .range(d, h),
-          ),
-        ]);
-        final metas = {
-          for (final p in r[1])
-            (p['id'] as num).toInt(): (p['visitas_necesarias'] as num).toInt(),
-        };
-        return {
-          for (final c in r[0])
-            (c['id'] as num).toInt(): (
-              visitas: 0,
-              meta: metas[(c['promocion_id'] as num).toInt()],
-            ),
-        };
-      });
-
-  @override
-  Stream<Map<int, ({int visitas, int? meta})>> verVisitasPorCliente() => _c
-      .avisos
-      .ver('visitas_por_cliente', {'clientes', 'promociones'}, _leerVisitas);
-
-  @override
-  Future<void> reiniciarContador(int clienteId) =>
-      _c.escribir({'clientes'}, () async {
-        await _c.cliente.rpc(
-          'reiniciar_fidelidad',
-          params: {'p_negocio_id': _c.negocioId, 'p_cliente_id': clienteId},
-        );
-      });
-
-  @override
-  Future<void> suscribir(
-    int clienteId,
-    int promocionId, {
-    required bool conservarVisitas,
-  }) => _c.escribir({'clientes'}, () async {
-    await _c.cliente.rpc(
-      'suscribir_cliente',
-      params: {
-        'p_negocio_id': _c.negocioId,
-        'p_cliente_id': clienteId,
-        'p_promocion_id': promocionId,
-        'p_conservar_visitas': conservarVisitas,
-      },
-    );
-  });
-
-  @override
-  Future<void> desuscribir(int clienteId) => _c.actualizar(
-    'clientes',
-    clienteId,
-    {'promocion_id': null},
-    'El cliente no existe.',
-  );
-
-  // Los premios llegan con las citas (fase 26).
-  @override
-  Stream<List<Premio>> verPremios(int clienteId) =>
-      Stream.value(const <Premio>[]);
-
-  @override
-  Stream<List<PremiosDeCliente>> verPremiosPendientes() =>
-      Stream.value(const <PremiosDeCliente>[]);
-
-  @override
-  Future<List<Cita>> citasParaReclamar(int clienteId) =>
-      Future.value(const <Cita>[]);
-
-  @override
-  Future<void> reclamarPremio(int premioId, int citaId) =>
-      Future.error(ErrorDatos(textoPremiosNoDisponibles));
 }
 
 class TableroNube implements DatosTablero {

@@ -11,17 +11,18 @@ import 'datos_locales.dart';
 import 'errores_datos.dart';
 import 'nube_catalogo.dart';
 import 'nube_citas.dart';
+import 'nube_fidelidad.dart';
 import 'nube_otros.dart';
 import 'nube_subida.dart';
 import 'sesion.dart';
 
 // Implementación de [Datos] sobre Supabase para un negocio.
 //
-// El catálogo (clientes, servicios, horarios, bloqueos, promociones y ajustes) y
-// las citas son reales. Quedan pendientes la fidelidad y los premios (26b), el
-// tablero (26c) y el logo y las imágenes (27): fidelidad y tablero dan
-// resultados parciales o avisan que no están disponibles, el logo sigue en la
-// base local y las imágenes de las citas no están disponibles (adjuntos null).
+// El catálogo (clientes, servicios, horarios, bloqueos, promociones y ajustes),
+// las citas, la fidelidad y los premios son reales. Quedan pendientes el
+// tablero (26c) y el logo y las imágenes (27): el tablero da resultados
+// parciales, el logo sigue en la base local y las imágenes de las citas no
+// están disponibles (adjuntos null).
 class DatosNube implements DatosConCierre {
   DatosNube({
     required this.cliente,

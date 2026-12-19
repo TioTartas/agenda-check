@@ -143,6 +143,8 @@ abstract class DatosBloqueos {
 
 abstract class DatosPromociones {
   Stream<List<Promocion>> verPromociones({bool soloActivas = true});
+  // Lectura fresca al servidor (no el último valor guardado de verPromociones).
+  Future<List<Promocion>> leerPromociones({bool soloActivas = true});
   Future<int> crearPromocion({
     required String nombre,
     required int visitasNecesarias,
@@ -207,6 +209,8 @@ abstract class DatosCitas {
 
 abstract class DatosFidelidad {
   Stream<ResumenFidelidad> verFidelidad(int clienteId);
+  // Lectura fresca (no el último valor guardado de verFidelidad).
+  Future<ResumenFidelidad> leerFidelidad(int clienteId);
   Stream<Map<int, ({int visitas, int? meta})>> verVisitasPorCliente();
   Future<void> reiniciarContador(int clienteId);
   Future<void> suscribir(
@@ -217,6 +221,7 @@ abstract class DatosFidelidad {
   Future<void> desuscribir(int clienteId);
   // Premios.
   Stream<List<Premio>> verPremios(int clienteId);
+  Future<List<Premio>> leerPremios(int clienteId);
   Stream<List<PremiosDeCliente>> verPremiosPendientes();
   Future<List<Cita>> citasParaReclamar(int clienteId);
   Future<void> reclamarPremio(int premioId, int citaId);

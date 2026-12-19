@@ -358,6 +358,10 @@ class PromocionesNube implements DatosPromociones {
       });
 
   @override
+  Future<List<Promocion>> leerPromociones({bool soloActivas = true}) =>
+      _leer(soloActivas: soloActivas);
+
+  @override
   Stream<List<Promocion>> verPromociones({bool soloActivas = true}) =>
       _c.avisos.ver('promociones:${soloActivas ? 'activas' : 'todas'}', {
         'promociones',
@@ -390,7 +394,7 @@ class PromocionesNube implements DatosPromociones {
     required int visitasNecesarias,
     required TipoPremio tipoPremio,
     int? descuentoPorcentaje,
-  }) => _c.escribir({'promociones'}, () async {
+  }) => _c.escribir({'promociones', 'clientes', 'premios'}, () async {
     await _c.cliente.rpc(
       'editar_promocion',
       params: {

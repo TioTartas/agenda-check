@@ -1,6 +1,7 @@
 import 'ajustes_repo.dart';
 import 'base_de_datos.dart';
 import 'citas_repo.dart' show CitaDetalle, ServicioDeCita;
+import 'fidelidad_repo.dart' show ResumenFidelidad, ServicioFrecuente;
 import 'tablas.dart';
 
 // Funciones puras entre el JSON de Supabase (snake_case) y los datos de la
@@ -155,3 +156,27 @@ Map<String, String> ajustesAFilas({
   if (textoClaro != null) claveAjusteTextoClaro: colorAHex(textoClaro),
   if (textoOscuro != null) claveAjusteTextoOscuro: colorAHex(textoOscuro),
 };
+
+// Resultado de resumen_fidelidad: visitas, última visita, favoritos (hasta 3,
+// cada uno con la fila del servicio), promoción (o null) y premios pendientes.
+ResumenFidelidad resumenFidelidadDeJson(Map<String, dynamic> j) {
+  final promocion = j['promocion'];
+  return ResumenFidelidad(
+    visitas: _entero(j['visitas']),
+    ultimaVisita: instanteONuloDeJson(j['ultima_visita']),
+    contandoDesde: instanteONuloDeJson(j['contando_desde']),
+    favoritos: [
+      for (final f in (j['favoritos'] as List? ?? const []))
+        ServicioFrecuente(
+          servicio: servicioDeJson(
+            (f as Map<String, dynamic>)['servicio'] as Map<String, dynamic>,
+          ),
+          veces: _entero(f['veces']),
+        ),
+    ],
+    promocion: promocion == null
+        ? null
+        : promocionDeJson(promocion as Map<String, dynamic>),
+    premiosPendientes: _entero(j['premios_pendientes']),
+  );
+}

@@ -14,9 +14,6 @@ import 'tablas.dart';
 // servicios en una sola consulta (embed). Las escrituras son funciones del
 // servidor (RPC) que validan la hora y el estado en una transacción.
 
-const textoPremiosNoDisponibles =
-    'Los premios en la nube todavía no están disponibles.';
-
 const _textoSinImagenes =
     'Las imágenes en la nube todavía no están disponibles.';
 
