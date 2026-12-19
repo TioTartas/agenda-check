@@ -59,7 +59,29 @@ class FilaAnimadaState extends State<FilaAnimada>
       _salida.value = 0;
       return;
     }
-    await _salida.reverse();
+    await _esperar(_salida.reverse());
+  }
+
+  // Si la fila se desmonta a media animación, el ticker se cancela y su
+  // Future nunca completa: se atrapa para no dejar esperando a quien llamó.
+  Future<void> _esperar(TickerFuture f) async {
+    try {
+      await f.orCancel;
+    } on TickerCanceled {
+      // Sin fila ya no hay nada que animar.
+    }
+  }
+
+  /// Deshace [salir] (por ejemplo, si el borrado falló y la fila debe volver a
+  /// verse).
+  Future<void> volver() async {
+    if (!_saliendo || !mounted) return;
+    _saliendo = false;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _salida.value = 1;
+      return;
+    }
+    await _esperar(_salida.forward());
   }
 
   @override

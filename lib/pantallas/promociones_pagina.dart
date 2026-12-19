@@ -4,10 +4,12 @@ import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show TipoPremio, TipoPremioEtiqueta;
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/fila_tarjeta.dart';
+import '../widgets/guardado.dart';
 import '../widgets/hoja_inferior.dart';
 import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
@@ -74,6 +76,9 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
           stream: datos.promociones.verPromociones(),
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
+            if (snapshot.hasError && !snapshot.hasData) {
+              return ErrorCarga(error: snapshot.error!, datos: datos);
+            }
             final promociones = snapshot.data ?? [];
             _animar.addAll(_vistos.registrar(promociones.map((p) => p.id)));
             if (promociones.isEmpty) {
@@ -134,7 +139,8 @@ class PromocionFormulario extends StatefulWidget {
   State<PromocionFormulario> createState() => _PromocionFormularioState();
 }
 
-class _PromocionFormularioState extends State<PromocionFormulario> {
+class _PromocionFormularioState extends State<PromocionFormulario>
+    with GuardadoEnCurso {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nombre = TextEditingController(
     text: widget.promocion?.nombre ?? '',
@@ -158,9 +164,7 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
   }
 
   // El error se muestra dentro de la hoja.
-  void _avisar(Object e) {
-    setState(() => _error = e is ArgumentError ? '${e.message}' : '$e');
-  }
+  void _avisar(String texto) => setState(() => _error = texto);
 
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
@@ -171,7 +175,7 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
         ? int.parse(_descuento.text.trim())
         : null;
 
-    try {
+    final ok = await guardarSeguro(() async {
       if (widget.promocion == null) {
         await widget.datos.promociones.crearPromocion(
           nombre: nombre,
@@ -188,11 +192,8 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
           descuentoPorcentaje: porcentaje,
         );
       }
-    } on ArgumentError catch (e) {
-      if (mounted) _avisar(e);
-      return;
-    }
-    if (mounted) widget.alTerminar();
+    }, alError: _avisar);
+    if (ok && mounted) widget.alTerminar();
   }
 
   Future<void> _quitar() async {
@@ -217,13 +218,11 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
     );
     if (confirmar != true) return;
 
-    try {
-      await widget.datos.promociones.quitarPromocion(widget.promocion!.id);
-    } on ArgumentError catch (e) {
-      if (mounted) _avisar(e);
-      return;
-    }
-    if (mounted) widget.alTerminar();
+    final ok = await guardarSeguro(
+      () => widget.datos.promociones.quitarPromocion(widget.promocion!.id),
+      alError: _avisar,
+    );
+    if (ok && mounted) widget.alTerminar();
   }
 
   @override
@@ -295,14 +294,17 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
             ),
           ],
           const SizedBox(height: 24),
-          FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+          FilledButton(
+            onPressed: guardando ? null : _guardar,
+            child: const Text('Guardar'),
+          ),
           if (editando) ...[
             const SizedBox(height: 12),
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
-              onPressed: _quitar,
+              onPressed: guardando ? null : _quitar,
               child: const Text('Quitar promoción'),
             ),
           ],

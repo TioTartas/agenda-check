@@ -8,6 +8,7 @@ import '../datos/adjuntos_almacen.dart';
 import '../datos/ajustes_repo.dart';
 import '../datos/sesion.dart';
 import '../logica/tema.dart';
+import '../widgets/guardado.dart';
 import '../widgets/logo_negocio.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/selector_capsula.dart';
@@ -36,15 +37,21 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       .verAjustesNegocio();
   late final Stream<Uint8List?> _flujoLogo = flujoLogoNegocio(widget.datos);
   bool _nombreCargado = false;
+  bool _guardandoNombre = false;
 
   @override
   void initState() {
     super.initState();
-    widget.datos.ajustes.leerAjustesNegocio().then((a) {
-      if (!mounted || _nombreCargado) return;
-      _nombreCargado = true;
-      _nombre.text = a.nombre;
-    });
+    widget.datos.ajustes.leerAjustesNegocio().then(
+      (a) {
+        if (!mounted || _nombreCargado) return;
+        _nombreCargado = true;
+        _nombre.text = a.nombre;
+      },
+      onError: (Object _) {
+        // Sin el nombre actual el campo queda vacío; el aviso de conexión lo cubre.
+      },
+    );
   }
 
   @override
@@ -53,22 +60,25 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     super.dispose();
   }
 
-  void _mensaje(String texto) {
+  void _mensaje(String texto, {bool error = false}) {
     if (!mounted) return;
-    mostrarMensaje(context, texto);
+    mostrarMensaje(context, texto, error: error);
   }
 
-  String _textoError(Object e) =>
-      e is ArgumentError ? '${e.message}' : 'Ocurrió un error: $e';
+  String _textoError(Object e) => textoErrorGuardado(e);
 
   Future<void> _guardarNombre() async {
+    if (_guardandoNombre) return;
+    setState(() => _guardandoNombre = true);
     try {
       await widget.datos.ajustes.guardarNombreNegocio(_nombre.text);
       _nombreCargado = true;
-      _nombre.text = _nombre.text.trim();
+      if (mounted) _nombre.text = _nombre.text.trim();
       _mensaje('Nombre guardado.');
     } catch (e) {
-      _mensaje(_textoError(e));
+      _mensaje(_textoError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _guardandoNombre = false);
     }
   }
 
@@ -86,7 +96,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       await widget.datos.logo.guardarLogoNegocio(png);
       _mensaje('Logo guardado.');
     } catch (e) {
-      _mensaje(_textoError(e));
+      _mensaje(_textoError(e), error: true);
     }
   }
 
@@ -113,7 +123,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       await widget.datos.logo.quitarLogoNegocio();
       _mensaje('Logo quitado.');
     } catch (e) {
-      _mensaje(_textoError(e));
+      _mensaje(_textoError(e), error: true);
     }
   }
 
@@ -156,7 +166,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       // La puerta vuelve a Entrar sola; aquí se cierran las páginas apiladas.
       navegador.popUntil((r) => r.isFirst);
     } catch (e) {
-      _mensaje(e is ErrorSesion ? e.mensaje : _textoError(e));
+      _mensaje(e is ErrorSesion ? e.mensaje : _textoError(e), error: true);
     }
   }
 
@@ -175,7 +185,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     try {
       await guardar(elegido);
     } catch (e) {
-      _mensaje(_textoError(e));
+      _mensaje(_textoError(e), error: true);
     }
   }
 
@@ -204,7 +214,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       await widget.datos.ajustes.restablecerApariencia();
       _mensaje('Colores restablecidos.');
     } catch (e) {
-      _mensaje(_textoError(e));
+      _mensaje(_textoError(e), error: true);
     }
   }
 
@@ -310,7 +320,9 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                               ),
                               const SizedBox(width: 12),
                               FilledButton(
-                                onPressed: _guardarNombre,
+                                onPressed: _guardandoNombre
+                                    ? null
+                                    : _guardarNombre,
                                 child: const Text('Guardar'),
                               ),
                             ],
@@ -383,8 +395,13 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                                   Icons.dark_mode,
                                 ],
                                 valor: a.oscuro,
-                                onChanged: (v) =>
-                                    widget.datos.ajustes.guardarModoOscuro(v),
+                                // Controlado por el valor guardado: si falla,
+                                // el selector sigue mostrando el modo real.
+                                onChanged: (v) => intentarGuardar(
+                                  context,
+                                  () =>
+                                      widget.datos.ajustes.guardarModoOscuro(v),
+                                ),
                               ),
                             ],
                           ),

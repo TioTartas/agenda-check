@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'avisos_cambios.dart';
@@ -10,20 +12,30 @@ class ContextoNube {
     required this.cliente,
     required this.negocioId,
     required this.avisos,
+    this.tiempoLectura = const Duration(seconds: 20),
+    this.tiempoEscritura = const Duration(seconds: 20),
   });
 
   final SupabaseClient cliente;
   final int negocioId;
   final AvisosCambios avisos;
+  // Tiempo máximo sin respuesta del servidor.
+  final Duration tiempoLectura;
+  final Duration tiempoEscritura;
+
+  static const textoSinRespuesta =
+      'No hubo respuesta del servidor. Revisa si el cambio se guardó antes de '
+      'repetirlo.';
 
   // PostgREST corta cada respuesta en 1000 filas.
   static const tamanoPagina = 1000;
 
-  // Ejecuta [accion] y traduce cualquier error a [ErrorDatos]. Los
-  // ArgumentError (validaciones propias y ErrorDatos) pasan tal cual.
+  // Ejecuta una lectura y traduce cualquier error a [ErrorDatos]. Los
+  // ArgumentError (validaciones propias y ErrorDatos) pasan tal cual. Sin
+  // respuesta en [tiempoLectura] es el error de red habitual.
   Future<T> proteger<T>(Future<T> Function() accion) async {
     try {
-      return await accion();
+      return await accion().timeout(tiempoLectura);
     } on ArgumentError {
       rethrow;
     } catch (e) {
@@ -31,12 +43,24 @@ class ContextoNube {
     }
   }
 
-  // Escritura protegida: si sale bien, avisa de las [tablas] afectadas.
+  // Escritura protegida: si sale bien, avisa de las [tablas] afectadas. Sin
+  // respuesta en [tiempoEscritura] no se sabe si se guardó: avisa igualmente
+  // para que las tablas se relean y lanza un error de red.
   Future<T> escribir<T>(
     Iterable<String> tablas,
     Future<T> Function() accion,
   ) async {
-    final resultado = await proteger(accion);
+    final T resultado;
+    try {
+      resultado = await accion().timeout(tiempoEscritura);
+    } on TimeoutException {
+      avisos.avisar(tablas);
+      throw ErrorDatos(textoSinRespuesta, esProblemaDeRed: true);
+    } on ArgumentError {
+      rethrow;
+    } catch (e) {
+      throw traducirErrorDatos(e);
+    }
     avisos.avisar(tablas);
     return resultado;
   }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
 import '../logica/formato.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
@@ -18,7 +19,7 @@ class DisponibilidadPagina extends StatefulWidget {
 }
 
 class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
-  late final Future<List<Servicio>> _servicios = widget.datos.servicios
+  late Future<List<Servicio>> _servicios = widget.datos.servicios
       .leerServiciosActivos();
   late final DateTime _hoy = DateTime(
     DateTime.now().year,
@@ -55,6 +56,15 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
       future: _calcular(servicio),
       builder: (context, snapshot) {
         if (cargando(snapshot)) return const EsqueletoTarjeta(alto: 56);
+        if (snapshot.hasError) {
+          // Al reintentar, el setState recrea el Future de esta tarjeta.
+          return ErrorCarga(
+            error: snapshot.error!,
+            datos: widget.datos,
+            compacto: true,
+            alReintentar: () => setState(() {}),
+          );
+        }
         if (!snapshot.hasData) return const SizedBox.shrink();
         final (:abierto, :horas) = snapshot.data!;
         if (!abierto) {
@@ -105,6 +115,16 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
               builder: (context, snapshot) {
                 if (cargando(snapshot)) {
                   return const EsqueletoLista(filas: 3, avatar: false);
+                }
+                if (snapshot.hasError) {
+                  return ErrorCarga(
+                    error: snapshot.error!,
+                    datos: widget.datos,
+                    alReintentar: () => setState(() {
+                      _servicios = widget.datos.servicios
+                          .leerServiciosActivos();
+                    }),
+                  );
                 }
                 if (!snapshot.hasData) return const SizedBox.shrink();
                 final servicios = snapshot.data!;

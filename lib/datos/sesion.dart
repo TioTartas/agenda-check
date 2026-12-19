@@ -288,7 +288,7 @@ class SesionSupabase implements ServicioSesion {
         .from('negocios')
         .select('id, nombre, zona_horaria')
         .inFilter('id', roles.keys.toList())
-        .order('nombre');
+        .order('nombre', ascending: true);
     return [
       for (final n in negocios)
         NegocioActivo(

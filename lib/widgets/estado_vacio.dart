@@ -21,6 +21,7 @@ class EstadoVacio extends StatelessWidget {
     this.texto,
     this.accion,
     this.onAccion,
+    this.iconoAccion = Icons.add,
   });
 
   final IconData icono;
@@ -28,6 +29,8 @@ class EstadoVacio extends StatelessWidget {
   final String? texto;
   final String? accion;
   final VoidCallback? onAccion;
+  // Ícono del botón de [accion] (por defecto, "+").
+  final IconData iconoAccion;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +66,7 @@ class EstadoVacio extends StatelessWidget {
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: onAccion,
-                  icon: const Icon(Icons.add),
+                  icon: Icon(iconoAccion),
                   label: Text(accion!),
                 ),
               ],

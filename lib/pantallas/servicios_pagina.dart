@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/guardado.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/fila_tarjeta.dart';
@@ -81,6 +83,9 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
           stream: consulta,
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
+            if (snapshot.hasError && !snapshot.hasData) {
+              return ErrorCarga(error: snapshot.error!, datos: datos);
+            }
             final servicios = snapshot.data ?? [];
             _animar.addAll(_vistos.registrar(servicios.map((s) => s.id)));
             if (servicios.isEmpty) {
@@ -143,7 +148,8 @@ class ServicioFormulario extends StatefulWidget {
   State<ServicioFormulario> createState() => _ServicioFormularioState();
 }
 
-class _ServicioFormularioState extends State<ServicioFormulario> {
+class _ServicioFormularioState extends State<ServicioFormulario>
+    with GuardadoEnCurso {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nombre = TextEditingController(
     text: widget.servicio?.nombre ?? '',
@@ -171,21 +177,23 @@ class _ServicioFormularioState extends State<ServicioFormulario> {
     final precioTexto = _precio.text.trim();
     final precio = precioTexto.isEmpty ? null : leerPrecio(precioTexto);
 
-    if (widget.servicio == null) {
-      await widget.datos.servicios.crearServicio(
-        nombre: nombre,
-        duracionMinutos: duracion,
-        precio: precio,
-      );
-    } else {
-      await widget.datos.servicios.editarServicio(
-        widget.servicio!.id,
-        nombre: nombre,
-        duracionMinutos: duracion,
-        precio: precio,
-      );
-    }
-    if (mounted) widget.alTerminar();
+    final ok = await guardarSeguro(() async {
+      if (widget.servicio == null) {
+        await widget.datos.servicios.crearServicio(
+          nombre: nombre,
+          duracionMinutos: duracion,
+          precio: precio,
+        );
+      } else {
+        await widget.datos.servicios.editarServicio(
+          widget.servicio!.id,
+          nombre: nombre,
+          duracionMinutos: duracion,
+          precio: precio,
+        );
+      }
+    });
+    if (ok && mounted) widget.alTerminar();
   }
 
   Future<void> _desactivar() async {
@@ -210,8 +218,10 @@ class _ServicioFormularioState extends State<ServicioFormulario> {
     );
     if (confirmar != true) return;
 
-    await widget.datos.servicios.desactivarServicio(widget.servicio!.id);
-    if (mounted) widget.alTerminar();
+    final ok = await guardarSeguro(
+      () => widget.datos.servicios.desactivarServicio(widget.servicio!.id),
+    );
+    if (ok && mounted) widget.alTerminar();
   }
 
   @override
@@ -256,14 +266,17 @@ class _ServicioFormularioState extends State<ServicioFormulario> {
             },
           ),
           const SizedBox(height: 24),
-          FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+          FilledButton(
+            onPressed: guardando ? null : _guardar,
+            child: const Text('Guardar'),
+          ),
           if (editando) ...[
             const SizedBox(height: 12),
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
-              onPressed: _desactivar,
+              onPressed: guardando ? null : _desactivar,
               child: const Text('Quitar servicio'),
             ),
           ],

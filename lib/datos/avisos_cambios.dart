@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'errores_datos.dart';
 
 // Consultas vivas sobre datos remotos. No conoce Supabase: recibe avisos de
@@ -22,6 +24,14 @@ class AvisosCambios {
 
   final _consultas = <String, _Consulta<Object?>>{};
   bool _cerrado = false;
+
+  // Consultas con oyentes cuya última lectura falló por la red.
+  final _fallando = <_Consulta<Object?>, ErrorDatos>{};
+  final _problema = ValueNotifier<ErrorDatos?>(null);
+
+  // Se llena cuando falla por la red una lectura viva (con o sin valor previo)
+  // y vuelve a null cuando las lecturas fallidas se recuperan.
+  ValueListenable<ErrorDatos?> get problema => _problema;
 
   // Número de consultas guardadas (para pruebas).
   int get consultasActivas => _consultas.length;
@@ -71,6 +81,29 @@ class AvisosCambios {
       c.cerrar();
     }
     _consultas.clear();
+    _fallando.clear();
+  }
+
+  void _marcarFallo(_Consulta<Object?> c, ErrorDatos error) {
+    if (_cerrado) return;
+    _fallando[c] = error;
+    _problema.value = error;
+  }
+
+  // [diferido]: se llama desde la baja de un oyente (posible desmontaje de
+  // widgets), donde no se debe notificar de forma síncrona.
+  void _marcarRecuperada(_Consulta<Object?> c, {bool diferido = false}) {
+    if (_cerrado || _fallando.remove(c) == null) return;
+    void publicar() {
+      if (_cerrado) return;
+      _problema.value = _fallando.isEmpty ? null : _fallando.values.last;
+    }
+
+    if (diferido) {
+      scheduleMicrotask(publicar);
+    } else {
+      publicar();
+    }
   }
 
   void _quitar(_Consulta<Object?> c) {
@@ -98,8 +131,6 @@ class _Consulta<T> {
 
   bool _tieneValor = false;
   T? _valor;
-  // Último error mientras no haya ningún valor (con valor, se conserva el valor).
-  ErrorDatos? _error;
   // La tabla cambió mientras nadie escuchaba: hay que releer al volver.
   bool _sucio = false;
   bool _enCurso = false;
@@ -119,14 +150,16 @@ class _Consulta<T> {
     _oyentes.add(oyente);
     oyente.onCancel = () {
       _oyentes.remove(oyente);
-      if (_oyentes.isEmpty) _empezarDescarte();
+      if (_oyentes.isEmpty) {
+        // Sin quien la vea, su fallo ya no cuenta como problema vivo.
+        _avisos._marcarRecuperada(this, diferido: true);
+        _empezarDescarte();
+      }
     };
-    if (_tieneValor) {
-      oyente.add(_valor as T);
-    } else if (_error != null) {
-      oyente.addError(_error!);
-    }
-    if (_sucio || (!_tieneValor && _error == null && !_enCurso)) {
+    if (_tieneValor) oyente.add(_valor as T);
+    // Sin valor y con un intento fallido, el oyente nuevo no recibe el error
+    // viejo: la lectura se intenta de nuevo.
+    if (_sucio || (!_tieneValor && !_enCurso)) {
       _sucio = false;
       unawaited(_cargar());
     }
@@ -182,7 +215,8 @@ class _Consulta<T> {
       _terminar(numero, () {
         _valor = resultado;
         _tieneValor = true;
-        _error = null;
+        _sucio = false;
+        _avisos._marcarRecuperada(this);
         for (final o in _oyentes.toList()) {
           o.add(resultado);
         }
@@ -190,8 +224,15 @@ class _Consulta<T> {
     } catch (e, pila) {
       final error = traducirErrorDatos(e);
       _terminar(numero, () {
-        // Con un valor anterior se conserva; solo se avisa a quien escucha.
-        if (!_tieneValor) _error = error;
+        if (error.esProblemaDeRed && _oyentes.isNotEmpty) {
+          _avisos._marcarFallo(this, error);
+        }
+        if (_tieneValor) {
+          // Con valor previo el fallo no llega a los oyentes (perderían lo que
+          // ya ven): se conserva el valor y queda marcada para releer.
+          _sucio = true;
+          return;
+        }
         for (final o in _oyentes.toList()) {
           o.addError(error, pila);
         }

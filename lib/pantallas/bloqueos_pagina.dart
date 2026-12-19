@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
 import '../logica/formato.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
+import '../widgets/guardado.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/hoja_inferior.dart';
 import '../widgets/barra_lateral.dart';
@@ -63,6 +65,37 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
       if (_claves[id]?.currentState case final fila?) fila.salir(),
   ]);
 
+  // Si el borrado falla, las filas que ya habían salido vuelven a verse.
+  Future<void> _volver(Iterable<int> ids) => Future.wait([
+    for (final id in ids)
+      if (_claves[id]?.currentState case final fila?) fila.volver(),
+  ]);
+
+  // Anima la salida de [ids], ejecuta [borrar] y, si falla, las devuelve a la
+  // lista y muestra el mensaje.
+  Future<void> _borrarAnimado(
+    List<int> ids,
+    Future<void> Function() borrar,
+  ) async {
+    await _salir(ids);
+    // El borrado ya confirmado se ejecuta aunque la pantalla se haya cerrado;
+    // solo el aviso de error y devolver las filas dependen de seguir montada.
+    try {
+      await borrar();
+    } catch (e) {
+      if (!mounted) return;
+      mostrarMensaje(
+        context,
+        textoErrorGuardado(
+          e,
+          generico: 'No se pudo borrar el bloqueo. Inténtalo de nuevo.',
+        ),
+        error: true,
+      );
+      await _volver(ids);
+    }
+  }
+
   Future<void> _borrar(Bloqueo b) async {
     final datos = widget.datos;
     if (b.serieId == null) {
@@ -84,8 +117,7 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
         ),
       );
       if (confirmar != true || !mounted) return;
-      await _salir([b.id]);
-      await datos.bloqueos.borrarBloqueo(b.id);
+      await _borrarAnimado([b.id], () => datos.bloqueos.borrarBloqueo(b.id));
       return;
     }
 
@@ -112,14 +144,12 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
     );
     if (!mounted) return;
     if (opcion == 'uno') {
-      await _salir([b.id]);
-      await datos.bloqueos.borrarBloqueo(b.id);
+      await _borrarAnimado([b.id], () => datos.bloqueos.borrarBloqueo(b.id));
     } else if (opcion == 'serie') {
-      await _salir([
+      await _borrarAnimado([
         for (final x in _actuales)
           if (x.serieId == b.serieId && !x.inicio.isBefore(b.inicio)) x.id,
-      ]);
-      await datos.bloqueos.borrarSerieDesde(b.serieId!, b.inicio);
+      ], () => datos.bloqueos.borrarSerieDesde(b.serieId!, b.inicio));
     }
   }
 
@@ -172,6 +202,9 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
           stream: datos.bloqueos.verBloqueosDesde(hoy),
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
+            if (snapshot.hasError && !snapshot.hasData) {
+              return ErrorCarga(error: snapshot.error!, datos: datos);
+            }
             final bloqueos = snapshot.data ?? [];
             _actuales = bloqueos;
             _animar.addAll(_vistos.registrar(bloqueos.map((b) => b.id)));
@@ -240,7 +273,8 @@ class BloqueoFormulario extends StatefulWidget {
   State<BloqueoFormulario> createState() => _BloqueoFormularioState();
 }
 
-class _BloqueoFormularioState extends State<BloqueoFormulario> {
+class _BloqueoFormularioState extends State<BloqueoFormulario>
+    with GuardadoEnCurso {
   static const _motivosRapidos = ['Vacaciones', 'Comida', 'Cita personal'];
 
   final _motivo = TextEditingController();
@@ -354,15 +388,18 @@ class _BloqueoFormularioState extends State<BloqueoFormulario> {
     }
 
     if (_repetir && !_todoElDia) {
-      final n = await widget.datos.bloqueos.crearSerieBloqueos(
-        desde: _fechaInicio,
-        hasta: _repetirHasta!,
-        diasSemana: _dias,
-        inicioMinutos: _minutos(_horaInicio),
-        finMinutos: _minutos(_horaFin),
-        motivo: motivo,
-      );
-      if (!mounted) return;
+      var n = 0;
+      final ok = await guardarSeguro(() async {
+        n = await widget.datos.bloqueos.crearSerieBloqueos(
+          desde: _fechaInicio,
+          hasta: _repetirHasta!,
+          diasSemana: _dias,
+          inicioMinutos: _minutos(_horaInicio),
+          finMinutos: _minutos(_horaFin),
+          motivo: motivo,
+        );
+      });
+      if (!ok || !mounted) return;
       if (n == 0) {
         setState(
           () => _error = 'Ningún día elegido cae entre las fechas indicadas.',
@@ -375,23 +412,31 @@ class _BloqueoFormularioState extends State<BloqueoFormulario> {
       return;
     } else {
       final d = _fechaInicio;
-      await widget.datos.bloqueos.crearBloqueo(
-        inicio: _todoElDia
-            ? d
-            : DateTime(
-                d.year,
-                d.month,
-                d.day,
-                _horaInicio.hour,
-                _horaInicio.minute,
-              ),
-        fin: _todoElDia
-            ? (_fechaFin ?? d)
-            : DateTime(d.year, d.month, d.day, _horaFin.hour, _horaFin.minute),
-        motivo: motivo,
-        todoElDia: _todoElDia,
+      final ok = await guardarSeguro(
+        () => widget.datos.bloqueos.crearBloqueo(
+          inicio: _todoElDia
+              ? d
+              : DateTime(
+                  d.year,
+                  d.month,
+                  d.day,
+                  _horaInicio.hour,
+                  _horaInicio.minute,
+                ),
+          fin: _todoElDia
+              ? (_fechaFin ?? d)
+              : DateTime(
+                  d.year,
+                  d.month,
+                  d.day,
+                  _horaFin.hour,
+                  _horaFin.minute,
+                ),
+          motivo: motivo,
+          todoElDia: _todoElDia,
+        ),
       );
-      if (!mounted) return;
+      if (!ok || !mounted) return;
     }
     widget.alTerminar(null);
   }
@@ -529,7 +574,10 @@ class _BloqueoFormularioState extends State<BloqueoFormulario> {
           ),
         ],
         const SizedBox(height: 24),
-        FilledButton(onPressed: _guardar, child: const Text('Guardar')),
+        FilledButton(
+          onPressed: guardando ? null : _guardar,
+          child: const Text('Guardar'),
+        ),
       ],
     );
   }

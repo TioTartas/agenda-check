@@ -4,7 +4,9 @@ import '../datos/datos.dart';
 import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
 import '../logica/formato.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/guardado.dart';
 import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/mensajes.dart';
@@ -58,13 +60,15 @@ class HorarioPagina extends StatelessWidget {
       _aviso(context, 'La hora de fin debe ser después de la de inicio');
       return;
     }
-    await datos.horarios.guardarHorarioDia(
-      diaSemana: dia,
-      abierto: abierto,
-      inicioMinutos: inicio,
-      finMinutos: fin,
-    );
-    await reprogramarRecordatorio(datos.baseLocal);
+    await intentarGuardar(context, () async {
+      await datos.horarios.guardarHorarioDia(
+        diaSemana: dia,
+        abierto: abierto,
+        inicioMinutos: inicio,
+        finMinutos: fin,
+      );
+      await reprogramarRecordatorio(datos.baseLocal);
+    });
   }
 
   Future<void> _cambiarHora(
@@ -128,11 +132,14 @@ class HorarioPagina extends StatelessWidget {
       ),
     );
     if (confirmar != true) return;
-    await datos.horarios.aplicarATodosLosDias(
-      inicioMinutos: ini,
-      finMinutos: fi,
-    );
-    await reprogramarRecordatorio(datos.baseLocal);
+    // ignore: use_build_context_synchronously
+    await intentarGuardar(context, () async {
+      await datos.horarios.aplicarATodosLosDias(
+        inicioMinutos: ini,
+        finMinutos: fi,
+      );
+      await reprogramarRecordatorio(datos.baseLocal);
+    });
   }
 
   @override
@@ -165,6 +172,9 @@ class HorarioPagina extends StatelessWidget {
               stream: datos.horarios.verHorarios(),
               builder: (context, snapshot) {
                 if (cargando(snapshot)) return const EsqueletoLista(filas: 7);
+                if (snapshot.hasError && !snapshot.hasData) {
+                  return ErrorCarga(error: snapshot.error!, datos: datos);
+                }
                 final porDia = {
                   for (final h in snapshot.data ?? <HorarioDia>[])
                     h.diaSemana: h,

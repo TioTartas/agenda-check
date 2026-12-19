@@ -6,6 +6,7 @@ import '../datos/tablas.dart';
 import '../logica/formato.dart';
 import '../widgets/texto_servicios.dart';
 import '../widgets/avatar_iniciales.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_tarjeta.dart';
@@ -110,6 +111,9 @@ class _AgendaPaginaState extends State<AgendaPagina> {
       stream: widget.datos.citas.verCitasEntre(_dia, fin),
       builder: (context, snapshot) {
         if (cargando(snapshot)) return const EsqueletoLista();
+        if (snapshot.hasError && !snapshot.hasData) {
+          return ErrorCarga(error: snapshot.error!, datos: widget.datos);
+        }
         final citas = snapshot.data ?? [];
         // Al cambiar de día, el primer lote de ese día no se anima.
         if (_diaVisto != _dia) {
@@ -163,6 +167,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
       stream: widget.datos.citas.verCitasEntre(hoy, hasta),
       builder: (context, snapshot) {
         final esperando = cargando(snapshot);
+        final conError = snapshot.hasError && !snapshot.hasData;
         final citas = (snapshot.data ?? [])
             .where((d) => d.cita.estado == EstadoCita.programada)
             .toList();
@@ -179,6 +184,15 @@ class _AgendaPaginaState extends State<AgendaPagina> {
             ),
             if (esperando)
               const EsqueletoLista(filas: 7, avatar: false)
+            else if (conError)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: ErrorCarga(
+                  error: snapshot.error!,
+                  datos: widget.datos,
+                  compacto: true,
+                ),
+              )
             else
               for (var i = 0; i < 7; i++)
                 _diaResumen(DateTime(hoy.year, hoy.month, hoy.day + i), citas),

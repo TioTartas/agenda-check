@@ -17,6 +17,7 @@ import 'datos/sesion.dart';
 import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
 import 'pantallas/puerta_sesion.dart';
+import 'widgets/franja_sin_conexion.dart';
 import 'widgets/marco_acceso.dart';
 import 'widgets/sesion_scope.dart';
 import 'widgets/logo_negocio.dart';
@@ -214,9 +215,14 @@ class _AgendaCheckAppState extends State<AgendaCheckApp> {
               child: child,
             );
             // Sobre el Navigator, para que lo vean también las rutas apiladas.
-            return control == null
+            final conSesion = control == null
                 ? app
                 : SesionScope(control: control, child: app);
+            // Con datos de la nube, una franja de conexión debajo del
+            // Navigator; sin ella el árbol queda igual que siempre.
+            return _conNube
+                ? ConFranjaSinConexion(datos: _datosNegocio, child: conSesion)
+                : conSesion;
           },
           theme: temaDe(a),
           navigatorObservers: [observadorRutas],

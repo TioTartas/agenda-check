@@ -4,6 +4,7 @@ import '../datos/datos.dart';
 import '../datos/promociones_repo.dart';
 import '../logica/formato.dart';
 import '../widgets/avatar_iniciales.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/estado_vacio.dart';
@@ -37,6 +38,9 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
         stream: datos.fidelidad.verPremiosPendientes(),
         builder: (context, snap) {
           if (cargando(snap)) return const EsqueletoLista();
+          if (snap.hasError && !snap.hasData) {
+            return ErrorCarga(error: snap.error!, datos: datos);
+          }
           final lista = snap.data;
           if (lista == null) return const SizedBox.shrink();
           _animar.addAll(_vistos.registrar(lista.map((p) => p.cliente.id)));

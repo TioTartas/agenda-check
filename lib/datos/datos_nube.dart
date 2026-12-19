@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'avisos_cambios.dart';
@@ -7,6 +8,7 @@ import 'base_de_datos.dart';
 import 'contexto_nube.dart';
 import 'datos.dart';
 import 'datos_locales.dart';
+import 'errores_datos.dart';
 import 'nube_catalogo.dart';
 import 'nube_otros.dart';
 import 'sesion.dart';
@@ -24,11 +26,15 @@ class DatosNube implements DatosConCierre {
     required this.baseLocal,
     bool escucharServidor = true,
     AvisosCambios? avisos,
+    Duration tiempoLectura = const Duration(seconds: 20),
+    Duration tiempoEscritura = const Duration(seconds: 20),
   }) : avisos = avisos ?? AvisosCambios() {
     final contexto = ContextoNube(
       cliente: cliente,
       negocioId: negocio.id,
       avisos: this.avisos,
+      tiempoLectura: tiempoLectura,
+      tiempoEscritura: tiempoEscritura,
     );
     final horarios = HorariosNube(contexto);
     final bloqueos = BloqueosNube(contexto);
@@ -75,6 +81,12 @@ class DatosNube implements DatosConCierre {
   late final DatosFidelidad fidelidad;
   @override
   late final DatosTablero tablero;
+
+  @override
+  ValueListenable<ErrorDatos?> get problema => avisos.problema;
+
+  @override
+  Future<void> refrescar() => avisos.refrescarTodo();
 
   // Fase 27: por ahora siguen en la base local.
   @override

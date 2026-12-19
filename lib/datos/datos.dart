@@ -1,8 +1,11 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
+
 import 'ajustes_repo.dart' show AjustesNegocio;
 import 'base_de_datos.dart';
 import 'citas_repo.dart' show CitaDetalle;
+import 'errores_datos.dart' show ErrorDatos;
 import 'fidelidad_repo.dart' show ResumenFidelidad;
 import 'promociones_repo.dart' show PremiosDeCliente;
 import 'tablas.dart';
@@ -28,6 +31,27 @@ abstract class Datos {
   // (funciones que trabajan sobre la base completa); las pantallas no deben
   // usarla para leer o escribir datos de negocio.
   BaseDeDatos get baseLocal;
+
+  // Problema de conexión vivo (una lectura falló por la red y aún no se
+  // recupera), o null. Con datos locales es siempre null.
+  ValueListenable<ErrorDatos?> get problema;
+
+  // Vuelve a leer lo que se está viendo (Reintentar). Local: no hace nada.
+  Future<void> refrescar();
+}
+
+// Problema constante para los datos locales: nunca hay.
+class SinProblemaDatos implements ValueListenable<ErrorDatos?> {
+  const SinProblemaDatos();
+
+  @override
+  ErrorDatos? get value => null;
+
+  @override
+  void addListener(void Function() listener) {}
+
+  @override
+  void removeListener(void Function() listener) {}
 }
 
 // Datos que guardan recursos (como la conexión en vivo con el servidor) y

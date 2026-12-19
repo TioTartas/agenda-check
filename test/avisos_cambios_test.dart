@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show SocketException;
 
 import 'package:agenda_check/datos/avisos_cambios.dart';
 import 'package:agenda_check/datos/errores_datos.dart';
@@ -106,41 +107,80 @@ void main() {
     });
   });
 
-  test('si la lectura falla emite ErrorDatos y conserva el valor', () {
+  test(
+    'con valor previo, un fallo no llega a los oyentes y conserva el valor',
+    () {
+      fakeAsync((async) {
+        final avisos = AvisosCambios();
+        var fallar = false;
+        var n = 0;
+        Future<int> leer() async {
+          n++;
+          if (fallar) throw StateError('falla');
+          return n;
+        }
+
+        final r = _Registro(avisos.ver('x', {'t'}, leer));
+        async.flushMicrotasks();
+        expect(r.valores, [1]);
+
+        fallar = true;
+        avisos.avisar({'t'});
+        async.elapse(const Duration(milliseconds: 200));
+        async.flushMicrotasks();
+        // El error no se emite (borraría lo que ya se ve).
+        expect(r.errores, isEmpty);
+        expect(r.valores, [1]);
+
+        // Un oyente nuevo recibe el valor conservado y, como la consulta quedó
+        // marcada para releer, se intenta de nuevo (aquí vuelve a fallar).
+        final r2 = _Registro(avisos.ver('x', {'t'}, leer));
+        async.flushMicrotasks();
+        expect(r2.valores, [1]);
+        expect(r2.errores, isEmpty);
+        expect(n, 3);
+
+        // Una lectura posterior con éxito vuelve a emitir datos.
+        fallar = false;
+        avisos.avisar({'t'});
+        async.elapse(const Duration(milliseconds: 200));
+        async.flushMicrotasks();
+        expect(r.valores, [1, 4]);
+        expect(r2.valores, [1, 4]);
+
+        r.sub.cancel();
+        r2.sub.cancel();
+        avisos.cerrar();
+      });
+    },
+  );
+
+  test('sin valor y con error, el oyente recibe el error y uno nuevo reintenta '
+      'sin recibir el error viejo', () {
     fakeAsync((async) {
       final avisos = AvisosCambios();
-      var fallar = false;
-      var n = 0;
+      var lecturas = 0;
+      var fallar = true;
       Future<int> leer() async {
-        n++;
+        lecturas++;
         if (fallar) throw StateError('falla');
-        return n;
+        return lecturas;
       }
 
       final r = _Registro(avisos.ver('x', {'t'}, leer));
       async.flushMicrotasks();
-      expect(r.valores, [1]);
-
-      fallar = true;
-      avisos.avisar({'t'});
-      async.elapse(const Duration(milliseconds: 200));
-      async.flushMicrotasks();
       expect(r.errores, hasLength(1));
-      expect(r.errores.single, isA<ErrorDatos>());
+      expect(lecturas, 1);
 
-      // El siguiente oyente recibe el valor anterior.
-      final r2 = _Registro(avisos.ver('x', {'t'}, leer));
-      async.flushMicrotasks();
-      expect(r2.valores, [1]);
-      expect(r2.errores, isEmpty);
-
-      // Una lectura posterior con éxito vuelve a emitir datos.
+      // El oyente nuevo vuelve a intentar: no recibe primero el error viejo.
       fallar = false;
-      avisos.avisar({'t'});
-      async.elapse(const Duration(milliseconds: 200));
+      final r2 = _Registro(avisos.ver('x', {'t'}, leer));
+      expect(r2.errores, isEmpty);
       async.flushMicrotasks();
-      expect(r.valores, [1, 3]);
-      expect(r2.valores, [1, 3]);
+      expect(lecturas, 2);
+      expect(r2.errores, isEmpty);
+      expect(r2.valores, [2]);
+      expect(r.valores, [2]);
 
       r.sub.cancel();
       r2.sub.cancel();
@@ -149,7 +189,7 @@ void main() {
   });
 
   test(
-    'sin valor y con error, un oyente nuevo recibe el error sin consultar',
+    'un oyente nuevo que reintenta y vuelve a fallar recibe el error nuevo',
     () {
       fakeAsync((async) {
         final avisos = AvisosCambios();
@@ -161,17 +201,16 @@ void main() {
 
         final r = _Registro(avisos.ver('x', {'t'}, leer));
         async.flushMicrotasks();
-        expect(r.errores, hasLength(1));
         final r2 = _Registro(avisos.ver('x', {'t'}, leer));
         async.flushMicrotasks();
+        expect(lecturas, 2);
         expect(r2.errores, hasLength(1));
-        expect(lecturas, 1);
 
-        // Reintentar relee.
+        // Reintentar (refrescarTodo) relee.
         var llamo = false;
         avisos.refrescarTodo().then((_) => llamo = true);
         async.flushMicrotasks();
-        expect(lecturas, 2);
+        expect(lecturas, 3);
         expect(llamo, isTrue);
 
         r.sub.cancel();
@@ -180,6 +219,151 @@ void main() {
       });
     },
   );
+
+  group('problema', () {
+    test(
+      'se llena con una falla de red aun con valor y se limpia al recuperarse',
+      () {
+        fakeAsync((async) {
+          final avisos = AvisosCambios();
+          Object? falla;
+          var n = 0;
+          Future<int> leer() async {
+            n++;
+            if (falla != null) throw falla;
+            return n;
+          }
+
+          final avisados = <ErrorDatos?>[];
+          avisos.problema.addListener(
+            () => avisados.add(avisos.problema.value),
+          );
+          final r = _Registro(avisos.ver('x', {'t'}, leer));
+          async.flushMicrotasks();
+          expect(avisos.problema.value, isNull);
+
+          falla = const SocketException('sin red');
+          avisos.avisar({'t'});
+          async.elapse(const Duration(milliseconds: 200));
+          async.flushMicrotasks();
+          expect(avisos.problema.value, isNotNull);
+          expect(avisos.problema.value!.esProblemaDeRed, isTrue);
+          expect(r.errores, isEmpty);
+
+          falla = null;
+          avisos.avisar({'t'});
+          async.elapse(const Duration(milliseconds: 200));
+          async.flushMicrotasks();
+          expect(avisos.problema.value, isNull);
+          expect(avisados.length, 2);
+          expect(r.valores, [1, 3]);
+
+          r.sub.cancel();
+          avisos.cerrar();
+        });
+      },
+    );
+
+    test('también se llena si falla la primera lectura (sin valor)', () {
+      fakeAsync((async) {
+        final avisos = AvisosCambios();
+        var falla = true;
+        Future<int> leer() async {
+          if (falla) throw const SocketException('sin red');
+          return 7;
+        }
+
+        final r = _Registro(avisos.ver('x', {'t'}, leer));
+        async.flushMicrotasks();
+        expect(avisos.problema.value, isNotNull);
+        expect(r.errores, hasLength(1));
+
+        falla = false;
+        avisos.refrescarTodo();
+        async.flushMicrotasks();
+        expect(avisos.problema.value, isNull);
+        expect(r.valores, [7]);
+
+        r.sub.cancel();
+        avisos.cerrar();
+      });
+    });
+
+    test('un error que no es de red no llena el problema', () {
+      fakeAsync((async) {
+        final avisos = AvisosCambios();
+        var n = 0;
+        Future<int> leer() async {
+          n++;
+          if (n > 1) throw ErrorDatos('x');
+          return n;
+        }
+
+        final r = _Registro(avisos.ver('x', {'t'}, leer));
+        async.flushMicrotasks();
+        avisos.avisar({'t'});
+        async.elapse(const Duration(milliseconds: 200));
+        async.flushMicrotasks();
+        expect(avisos.problema.value, isNull);
+        expect(r.errores, isEmpty);
+
+        r.sub.cancel();
+        avisos.cerrar();
+      });
+    });
+
+    test('la falla de una consulta sin oyentes deja de contar', () {
+      fakeAsync((async) {
+        final avisos = AvisosCambios();
+        var fallar = false;
+        Future<int> leer() async {
+          if (fallar) throw const SocketException('sin red');
+          return 1;
+        }
+
+        final r = _Registro(avisos.ver('x', {'t'}, leer));
+        async.flushMicrotasks();
+        fallar = true;
+        avisos.avisar({'t'});
+        async.elapse(const Duration(milliseconds: 200));
+        async.flushMicrotasks();
+        expect(avisos.problema.value, isNotNull);
+
+        r.sub.cancel();
+        async.flushMicrotasks();
+        expect(avisos.problema.value, isNull);
+        avisos.cerrar();
+      });
+    });
+
+    test('después de cerrar no notifica', () {
+      fakeAsync((async) {
+        final avisos = AvisosCambios();
+        final pendiente = Completer<int>();
+        var primera = true;
+        Future<int> leer() {
+          if (primera) {
+            primera = false;
+            return Future.value(1);
+          }
+          return pendiente.future;
+        }
+
+        var avisadas = 0;
+        avisos.problema.addListener(() => avisadas++);
+        final r = _Registro(avisos.ver('x', {'t'}, leer));
+        async.flushMicrotasks();
+        avisos.avisar({'t'});
+        async.elapse(const Duration(milliseconds: 200));
+        avisos.cerrar();
+        pendiente.completeError(const SocketException('sin red'));
+        async.flushMicrotasks();
+        expect(avisadas, 0);
+        expect(avisos.problema.value, isNull);
+        expect(r.cerrado, isTrue);
+      });
+    });
+  });
 
   test('sin oyentes durante 30 s se descarta', () {
     fakeAsync((async) {

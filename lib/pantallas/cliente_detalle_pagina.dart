@@ -9,9 +9,10 @@ import '../datos/tablas.dart' show EstadoCita, EstadoCitaEtiqueta;
 import '../logica/formato.dart';
 import '../widgets/texto_servicios.dart';
 import '../widgets/avatar_iniciales.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/fila_tarjeta.dart';
-import '../widgets/mensajes.dart';
+import '../widgets/guardado.dart';
 import 'cita_detalle_pagina.dart';
 import 'cita_formulario_pagina.dart';
 
@@ -26,7 +27,8 @@ class ClienteDetallePagina extends StatefulWidget {
   State<ClienteDetallePagina> createState() => _ClienteDetallePaginaState();
 }
 
-class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
+class _ClienteDetallePaginaState extends State<ClienteDetallePagina>
+    with GuardadoEnCurso {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nombre = TextEditingController(
     text: widget.cliente?.nombre ?? '',
@@ -69,25 +71,26 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
     final telefono = _textoOpcional(_telefono.text);
     final notas = _textoOpcional(_notas.text);
 
-    final int id;
-    if (widget.cliente == null) {
-      id = await widget.datos.clientes.crearCliente(
-        nombre: nombre,
-        telefono: telefono,
-        cumpleanos: _cumpleanos,
-        notas: notas,
-      );
-    } else {
-      id = widget.cliente!.id;
-      await widget.datos.clientes.editarCliente(
-        id,
-        nombre: nombre,
-        telefono: telefono,
-        cumpleanos: _cumpleanos,
-        notas: notas,
-      );
-    }
-    if (mounted) Navigator.pop(context, id);
+    var id = widget.cliente?.id ?? 0;
+    final ok = await guardarSeguro(() async {
+      if (widget.cliente == null) {
+        id = await widget.datos.clientes.crearCliente(
+          nombre: nombre,
+          telefono: telefono,
+          cumpleanos: _cumpleanos,
+          notas: notas,
+        );
+      } else {
+        await widget.datos.clientes.editarCliente(
+          id,
+          nombre: nombre,
+          telefono: telefono,
+          cumpleanos: _cumpleanos,
+          notas: notas,
+        );
+      }
+    });
+    if (ok && mounted) Navigator.pop(context, id);
   }
 
   @override
@@ -174,7 +177,7 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
-                    onPressed: _guardar,
+                    onPressed: guardando ? null : _guardar,
                     child: const Text('Guardar'),
                   ),
                 ],
@@ -191,6 +194,13 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
                 builder: (context, snapshot) {
                   if (cargando(snapshot)) {
                     return const EsqueletoLista(filas: 3, avatar: false);
+                  }
+                  if (snapshot.hasError && !snapshot.hasData) {
+                    return ErrorCarga(
+                      error: snapshot.error!,
+                      datos: widget.datos,
+                      compacto: true,
+                    );
                   }
                   final todas = snapshot.data ?? [];
                   final ahora = DateTime.now();
@@ -306,14 +316,8 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
   }
 }
 
-Future<void> _intentar(BuildContext context, Future<void> Function() f) async {
-  try {
-    await f();
-  } on ArgumentError catch (e) {
-    if (!context.mounted) return;
-    mostrarMensaje(context, '${e.message}');
-  }
-}
+Future<void> _intentar(BuildContext context, Future<void> Function() f) =>
+    intentarGuardar(context, f);
 
 // Tarjeta de fidelidad del cliente, con su promoción.
 class _TarjetaFidelidad extends StatelessWidget {
@@ -342,15 +346,23 @@ class _TarjetaFidelidad extends StatelessWidget {
         ],
       ),
     );
-    if (confirmado == true) await datos.fidelidad.reiniciarContador(clienteId);
+    if (confirmado == true) {
+      await _intentar(
+        // ignore: use_build_context_synchronously
+        context,
+        () => datos.fidelidad.reiniciarContador(clienteId),
+      );
+    }
   }
 
   Future<void> _elegir(BuildContext context, ResumenFidelidad r) async {
     final actual = r.promocion;
-    final promos = (await datos.promociones.verPromociones().first)
-        .where((p) => p.id != actual?.id)
-        .toList();
-    if (!context.mounted) return;
+    final todas = await intentarObtener(
+      context,
+      () => datos.promociones.verPromociones().first,
+    );
+    if (todas == null || !context.mounted) return;
+    final promos = todas.where((p) => p.id != actual?.id).toList();
     int? seleccion;
     var conservar = true;
     final res = await showDialog<(int, bool)>(
@@ -546,6 +558,13 @@ class _TarjetaFidelidad extends StatelessWidget {
           stream: datos.fidelidad.verFidelidad(clienteId),
           builder: (context, snapshot) {
             final r = snapshot.data;
+            if (snapshot.hasError && r == null) {
+              return ErrorCarga(
+                error: snapshot.error!,
+                datos: datos,
+                compacto: true,
+              );
+            }
             if (r == null) return const EsqueletoTarjeta(alto: 80);
             return _contenido(context, r);
           },
@@ -563,8 +582,11 @@ class _TarjetaPremios extends StatelessWidget {
   final int clienteId;
 
   Future<void> _reclamar(BuildContext context, Premio premio) async {
-    final citas = await datos.fidelidad.citasParaReclamar(clienteId);
-    if (!context.mounted) return;
+    final citas = await intentarObtener(
+      context,
+      () => datos.fidelidad.citasParaReclamar(clienteId),
+    );
+    if (citas == null || !context.mounted) return;
     final citaId = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -648,6 +670,14 @@ class _TarjetaPremios extends StatelessWidget {
             return StreamBuilder<List<Premio>>(
               stream: datos.fidelidad.verPremios(clienteId),
               builder: (context, snap) {
+                final fallo = (snap.hasError && !snap.hasData)
+                    ? snap.error
+                    : (snapPromos.hasError && !snapPromos.hasData)
+                    ? snapPromos.error
+                    : null;
+                if (fallo != null) {
+                  return ErrorCarga(error: fallo, datos: datos, compacto: true);
+                }
                 if (cargando(snap) || cargando(snapPromos)) {
                   return const EsqueletoTarjeta(alto: 80);
                 }

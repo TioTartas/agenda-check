@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
+
 import 'adjuntos_almacen.dart';
 import 'adjuntos_repo.dart' as adjuntos_repo;
 import 'ajustes_repo.dart' as ajustes_repo;
@@ -8,6 +10,7 @@ import 'bloqueos_repo.dart' as bloqueos_repo;
 import 'citas_repo.dart' as citas_repo;
 import 'clientes_repo.dart' as clientes_repo;
 import 'datos.dart';
+import 'errores_datos.dart';
 import 'disponibilidad_repo.dart' as disponibilidad_repo;
 import 'fidelidad_repo.dart' as fidelidad_repo;
 import 'horarios_repo.dart' as horarios_repo;
@@ -59,6 +62,12 @@ class DatosLocales implements Datos {
 
   @override
   BaseDeDatos get baseLocal => _bd;
+
+  @override
+  ValueListenable<ErrorDatos?> get problema => const SinProblemaDatos();
+
+  @override
+  Future<void> refrescar() => Future<void>.value();
 }
 
 class _ClientesLocales implements DatosClientes {

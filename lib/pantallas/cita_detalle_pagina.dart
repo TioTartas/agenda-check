@@ -15,7 +15,9 @@ import '../logica/formato.dart';
 import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/celebracion.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/guardado.dart';
 import '../widgets/imagenes_cita.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/palomita_animada.dart';
@@ -40,14 +42,8 @@ class CitaDetallePagina extends StatelessWidget {
   // Abre la galería (se inyecta en pruebas).
   final ElegirImagenes elegirImagenes;
 
-  Future<void> _accion(BuildContext context, Future<void> Function() f) async {
-    try {
-      await f();
-    } on ArgumentError catch (e) {
-      if (!context.mounted) return;
-      mostrarMensaje(context, '${e.message}');
-    }
-  }
+  Future<void> _accion(BuildContext context, Future<void> Function() f) =>
+      intentarGuardar(context, f);
 
   Future<void> _cancelar(BuildContext context) async {
     final confirmar = await showDialog<bool>(
@@ -81,8 +77,22 @@ class CitaDetallePagina extends StatelessWidget {
     final completada = estado == EstadoCita.completada;
     var pendientes = 0;
     if (completada) {
-      final resumen = await datos.fidelidad.verFidelidad(d.cliente.id).first;
-      pendientes = resumen.premiosPendientes;
+      try {
+        final resumen = await datos.fidelidad.verFidelidad(d.cliente.id).first;
+        pendientes = resumen.premiosPendientes;
+      } catch (e) {
+        if (context.mounted) {
+          mostrarMensaje(
+            context,
+            textoErrorGuardado(
+              e,
+              generico: 'No se pudo consultar la fidelidad del cliente.',
+            ),
+            error: true,
+          );
+        }
+        return;
+      }
       if (!context.mounted) return;
     }
     var usarPremio = false;
@@ -162,11 +172,15 @@ class CitaDetallePagina extends StatelessWidget {
       if (premio != null) {
         // Premio ganado: solo la celebración (sin segundo diálogo).
         Promocion? promo;
-        final promos = await datos.promociones
-            .verPromociones(soloActivas: false)
-            .first;
-        for (final pr in promos) {
-          if (pr.id == premio.promocionId) promo = pr;
+        try {
+          final promos = await datos.promociones
+              .verPromociones(soloActivas: false)
+              .first;
+          for (final pr in promos) {
+            if (pr.id == premio.promocionId) promo = pr;
+          }
+        } catch (_) {
+          // El premio ya se registró: sin el detalle, el aviso sigue siendo cierto.
         }
         if (!context.mounted) return;
         await mostrarCelebracion(
@@ -272,6 +286,9 @@ class CitaDetallePagina extends StatelessWidget {
         builder: (context, snapshot) {
           if (cargando(snapshot)) {
             return const EsqueletoLista(filas: 4);
+          }
+          if (snapshot.hasError && !snapshot.hasData) {
+            return ErrorCarga(error: snapshot.error!, datos: datos);
           }
           final d = snapshot.data;
           if (d == null) {
@@ -393,7 +410,7 @@ class CitaDetallePagina extends StatelessWidget {
 
 // Sección "Programa de fidelidad" de la ventana de cita completada. Lee el
 // resumen al construirse, es decir, después de marcar, e incluye esta cita.
-class _ResumenFidelidadCita extends StatelessWidget {
+class _ResumenFidelidadCita extends StatefulWidget {
   const _ResumenFidelidadCita({
     required this.datos,
     required this.clienteId,
@@ -405,7 +422,19 @@ class _ResumenFidelidadCita extends StatelessWidget {
   final Promocion? premioUsado;
 
   @override
+  State<_ResumenFidelidadCita> createState() => _ResumenFidelidadCitaState();
+}
+
+class _ResumenFidelidadCitaState extends State<_ResumenFidelidadCita> {
+  late Future<ResumenFidelidad> _futuro = _leer();
+
+  Future<ResumenFidelidad> _leer() =>
+      widget.datos.fidelidad.verFidelidad(widget.clienteId).first;
+
+  @override
   Widget build(BuildContext context) {
+    final datos = widget.datos;
+    final premioUsado = widget.premioUsado;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -416,8 +445,16 @@ class _ResumenFidelidadCita extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         FutureBuilder<ResumenFidelidad>(
-          future: datos.fidelidad.verFidelidad(clienteId).first,
+          future: _futuro,
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return ErrorCarga(
+                error: snapshot.error!,
+                datos: datos,
+                compacto: true,
+                alReintentar: () => setState(() => _futuro = _leer()),
+              );
+            }
             final r = snapshot.data;
             if (r == null) return const Text('...');
             final promo = r.promocion;
@@ -430,7 +467,7 @@ class _ResumenFidelidadCita extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Se usó el premio: ${descripcionPremio(premioUsado!)}',
+                      'Se usó el premio: ${descripcionPremio(premioUsado)}',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),

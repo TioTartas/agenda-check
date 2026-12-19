@@ -12,6 +12,7 @@ import '../logica/formato.dart';
 import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/buscador_pildora.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/imagenes_cita.dart';
 import '../widgets/estado_vacio.dart';
@@ -54,7 +55,7 @@ class CitaFormularioPagina extends StatefulWidget {
 }
 
 class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
-  late final Future<List<Servicio>> _servicios = widget.datos.servicios
+  late Future<List<Servicio>> _servicios = widget.datos.servicios
       .leerServiciosActivos();
   late Future<List<Cliente>> _clientes = _cargarClientes();
   final _notas = TextEditingController();
@@ -234,7 +235,12 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       ),
     );
     if (id == null || !mounted) return;
-    final c = await widget.datos.clientes.leerCliente(id);
+    Cliente? c;
+    try {
+      c = await widget.datos.clientes.leerCliente(id);
+    } catch (_) {
+      // El cliente ya se guardó: sin leerlo, solo se recarga la lista.
+    }
     if (!mounted) return;
     setState(() => _clientes = _cargarClientes());
     if (c != null) _elegirCliente(c);
@@ -445,6 +451,14 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             future: _clientes,
             builder: (context, snapshot) {
               if (cargando(snapshot)) return _esqueleto();
+              if (snapshot.hasError) {
+                return ErrorCarga(
+                  error: snapshot.error!,
+                  datos: widget.datos,
+                  alReintentar: () =>
+                      setState(() => _clientes = _cargarClientes()),
+                );
+              }
               final filtradas = (snapshot.data ?? [])
                   .where(
                     (c) => coincideCliente(
@@ -491,6 +505,15 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       future: _servicios,
       builder: (context, snapshot) {
         if (cargando(snapshot)) return _esqueleto(avatar: false);
+        if (snapshot.hasError) {
+          return ErrorCarga(
+            error: snapshot.error!,
+            datos: widget.datos,
+            alReintentar: () => setState(() {
+              _servicios = widget.datos.servicios.leerServiciosActivos();
+            }),
+          );
+        }
         final servicios = snapshot.data ?? [];
         if (servicios.isEmpty) {
           return const EstadoVacio(
@@ -603,6 +626,14 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     return FutureBuilder<({bool abierto, List<DateTime> horas})>(
       future: futuro,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return ErrorCarga(
+            error: snapshot.error!,
+            datos: widget.datos,
+            compacto: true,
+            alReintentar: () => setState(_recalcular),
+          );
+        }
         if (!snapshot.hasData) return const SizedBox.shrink();
         final (:abierto, :horas) = snapshot.data!;
         if (!abierto) {

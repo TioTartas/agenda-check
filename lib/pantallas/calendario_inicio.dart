@@ -13,6 +13,7 @@ import '../logica/formato.dart';
 import '../logica/tema.dart';
 import '../logica/texto.dart';
 import '../widgets/texto_servicios.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/palomita_animada.dart';
@@ -254,6 +255,9 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
     return StreamBuilder<_Datos>(
       stream: _obtenerFlujo(),
       builder: (context, snap) {
+        if (snap.hasError && !snap.hasData) {
+          return ErrorCarga(error: snap.error!, datos: widget.datos);
+        }
         final carga = cargando(snap);
         final datos = snap.data ?? const _Datos([], [], []);
         final siguiente = _siguienteDe(datos.citas, _ahora)?.cita.id;

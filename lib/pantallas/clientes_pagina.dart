@@ -6,6 +6,7 @@ import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/buscador_pildora.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/error_carga.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_animada.dart';
 import '../widgets/fila_tarjeta.dart';
@@ -77,6 +78,9 @@ class _ClientesPaginaState extends State<ClientesPagina> {
           stream: consulta,
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
+            if (snapshot.hasError && !snapshot.hasData) {
+              return ErrorCarga(error: snapshot.error!, datos: datos);
+            }
             final clientes = snapshot.data ?? [];
             // Idempotente: lo ya marcado como nuevo se conserva entre builds.
             _animar.addAll(_vistos.registrar(clientes.map((c) => c.id)));
@@ -131,6 +135,7 @@ class _ClientesPaginaState extends State<ClientesPagina> {
       stream: datos.fidelidad.verVisitasPorCliente(),
       builder: (context, snapVisitas) {
         final cargandoVisitas = cargando(snapVisitas);
+        final sinVisitas = snapVisitas.hasError && !snapVisitas.hasData;
         final visitas =
             snapVisitas.data ?? const <int, ({int visitas, int? meta})>{};
         final apagado = Theme.of(context).colorScheme.onSurfaceVariant;
@@ -156,6 +161,8 @@ class _ClientesPaginaState extends State<ClientesPagina> {
                       const EsqueletoLatido(
                         child: Esqueleto(ancho: 60, alto: 12),
                       )
+                    else if (sinVisitas)
+                      Text('—', style: TextStyle(color: apagado))
                     else
                       Text(
                         meta != null
