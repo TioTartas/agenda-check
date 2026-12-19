@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show SocketException;
+import 'dart:io' show SocketException, TlsException;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -70,6 +70,7 @@ enum TipoErrorSesion {
   demasiadosIntentos,
   contrasenaDebil,
   sinConexion,
+  conexionInsegura,
   sesionVencida,
   desconocido,
 }
@@ -82,6 +83,12 @@ class ErrorSesion implements Exception {
   final String mensaje;
 
   bool get esSinConexion => tipo == TipoErrorSesion.sinConexion;
+
+  // Sin red o con la conexión segura fallida: en ambos casos no se llegó al
+  // servidor y los datos locales siguen siendo válidos.
+  bool get esProblemaDeRed =>
+      tipo == TipoErrorSesion.sinConexion ||
+      tipo == TipoErrorSesion.conexionInsegura;
 
   @override
   String toString() => 'ErrorSesion($tipo): $mensaje';
@@ -110,6 +117,7 @@ abstract class ServicioSesion {
 // Convierte cualquier error (de Supabase, de red...) en [ErrorSesion].
 ErrorSesion traducirErrorSesion(Object e) {
   if (e is ErrorSesion) return e;
+  if (_esConexionInsegura(e)) return _conexionInsegura;
   if (e is AuthWeakPasswordException) {
     return const ErrorSesion(
       TipoErrorSesion.contrasenaDebil,
@@ -192,6 +200,23 @@ ErrorSesion traducirErrorSesion(Object e) {
   }
   return _desconocido;
 }
+
+// Fallos de certificado o handshake TLS, directos o envueltos (Supabase y
+// http los traen dentro del mensaje de otra excepción).
+bool _esConexionInsegura(Object e) {
+  if (e is TlsException) return true;
+  final texto = e.toString().toLowerCase();
+  return texto.contains('certificate') ||
+      texto.contains('handshakeexception') ||
+      texto.contains('tlsexception') ||
+      texto.contains('handshake error');
+}
+
+const _conexionInsegura = ErrorSesion(
+  TipoErrorSesion.conexionInsegura,
+  'No se pudo establecer una conexión segura. Revisa la fecha y hora del '
+  'dispositivo o la red.',
+);
 
 const _sinConexion = ErrorSesion(
   TipoErrorSesion.sinConexion,

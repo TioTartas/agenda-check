@@ -145,7 +145,7 @@ class _PuertaSesionState extends State<PuertaSesion> {
     } catch (e) {
       if (!mounted || turno != _turno) return;
       final error = traducirErrorSesion(e);
-      if (error.esSinConexion && ultimo != null) {
+      if (error.esProblemaDeRed && ultimo != null) {
         // Los datos aún son locales: se entra con el último negocio conocido.
         _entrarAlNegocio(ultimo);
         return;
@@ -203,7 +203,7 @@ class _PuertaSesionState extends State<PuertaSesion> {
           child: widget.construirApp(context, _negocio!),
         );
       case _Fase.error:
-        final sinRed = _error?.esSinConexion ?? false;
+        final sinRed = _error?.esProblemaDeRed ?? false;
         return MarcoAcceso(
           key: const ValueKey('error'),
           icono: sinRed ? Icons.cloud_off : Icons.error_outline,

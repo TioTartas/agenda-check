@@ -5,6 +5,14 @@ import 'package:agenda_check/datos/sesion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+// Imita a ClientException de package:http (se detecta por nombre de tipo).
+class ClientException implements Exception {
+  ClientException(this.message);
+  final String message;
+  @override
+  String toString() => 'ClientException: $message';
+}
+
 void main() {
   TipoErrorSesion tipo(Object e) => traducirErrorSesion(e).tipo;
 
@@ -89,6 +97,45 @@ void main() {
       tipo(AuthRetryableFetchException(message: 'sin red')),
       TipoErrorSesion.sinConexion,
     );
+  });
+
+  test('conexión insegura (TLS) no se confunde con sin conexión', () {
+    const mensaje =
+        'No se pudo establecer una conexión segura. Revisa la fecha y hora '
+        'del dispositivo o la red.';
+    final e = traducirErrorSesion(const HandshakeException('fallo'));
+    expect(e.tipo, TipoErrorSesion.conexionInsegura);
+    expect(e.mensaje, mensaje);
+    expect(e.esSinConexion, isFalse);
+    expect(e.esProblemaDeRed, isTrue);
+    expect(
+      tipo(const CertificateException('mal')),
+      TipoErrorSesion.conexionInsegura,
+    );
+    expect(
+      tipo(
+        ClientException(
+          'HandshakeException: CERTIFICATE_VERIFY_FAILED: certificate has '
+          'expired',
+        ),
+      ),
+      TipoErrorSesion.conexionInsegura,
+    );
+    expect(
+      tipo(
+        AuthRetryableFetchException(
+          message:
+              'ClientException: Connection failed (OS Error: '
+              'CERTIFICATE_VERIFY_FAILED), uri=https://x.supabase.co',
+        ),
+      ),
+      TipoErrorSesion.conexionInsegura,
+    );
+    expect(
+      tipo(const SocketException('Connection refused')),
+      TipoErrorSesion.sinConexion,
+    );
+    expect(traducirErrorSesion(StateError('raro')).esProblemaDeRed, isFalse);
   });
 
   test('error desconocido y mensajes siempre en español', () {
