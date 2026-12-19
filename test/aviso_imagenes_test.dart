@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/adjuntos_almacen.dart';
 import 'package:agenda_check/datos/adjuntos_repo.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
@@ -73,7 +74,7 @@ void main() {
   Future<void> abrir(WidgetTester t, int id) async {
     await t.pumpWidget(
       MaterialApp(
-        home: CitaDetallePagina(bd: bd, citaId: id),
+        home: CitaDetallePagina(datos: DatosLocales(bd), citaId: id),
       ),
     );
     await _esperar(t);

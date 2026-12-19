@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(8);
 
 -- 11. Inventario: toda tabla de public tiene RLS y anon no tiene permisos.
 select is(
@@ -47,6 +47,16 @@ select ok(
   not has_table_privilege('service_role', 'public.negocios', 'update, truncate')
   and not has_table_privilege('service_role', 'public.miembros', 'update, truncate'),
   'service_role no puede actualizar ni vaciar negocios y miembros'
+);
+
+-- Realtime (fase 25b): solo las 7 tablas del catálogo avisan de sus cambios.
+select is(
+  (select array_agg(tablename::text order by tablename)
+     from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public'),
+  array['ajustes', 'bloqueos', 'clientes', 'horarios_base', 'negocios',
+        'promociones', 'servicios'],
+  'la publicación supabase_realtime contiene exactamente las 7 tablas del catálogo'
 );
 
 select * from finish();

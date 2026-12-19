@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/pantallas/calendario_inicio.dart';
 
@@ -39,7 +40,7 @@ Future<void> _montar(WidgetTester tester, BaseDeDatos bd, int hora) async {
     MaterialApp(
       home: Scaffold(
         body: CalendarioInicio(
-          bd: bd,
+          datos: DatosLocales(bd),
           reloj: () => DateTime(n.year, n.month, n.day, hora),
         ),
       ),

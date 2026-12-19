@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/pantallas/agenda_pagina.dart';
 import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
@@ -36,7 +37,7 @@ void main() {
           .into(bd.clientes)
           .insert(ClientesCompanion.insert(nombre: 'Ana Pérez')),
     );
-    await tester.pumpWidget(_app(ClientesPagina(bd: bd)));
+    await tester.pumpWidget(_app(ClientesPagina(datos: DatosLocales(bd))));
     await _esperar(tester);
     await _esperar(tester);
 
@@ -48,7 +49,7 @@ void main() {
 
   testWidgets('Clientes vacío ofrece agregar el primero', (tester) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
-    await tester.pumpWidget(_app(ClientesPagina(bd: bd)));
+    await tester.pumpWidget(_app(ClientesPagina(datos: DatosLocales(bd))));
     await _esperar(tester);
     await _esperar(tester);
 
@@ -65,7 +66,7 @@ void main() {
     tester,
   ) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
-    await tester.pumpWidget(_app(AgendaPagina(bd: bd)));
+    await tester.pumpWidget(_app(AgendaPagina(datos: DatosLocales(bd))));
     await _esperar(tester);
     await _esperar(tester);
 

@@ -1,3 +1,4 @@
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/sesion.dart';
 import 'package:agenda_check/main.dart';
@@ -360,7 +361,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
     await tester.pumpWidget(
-      AgendaCheckApp(bd: bd, control: ControlSesion(sesion)),
+      AgendaCheckApp(datos: DatosLocales(bd), control: ControlSesion(sesion)),
     );
     await _esperar(tester);
 

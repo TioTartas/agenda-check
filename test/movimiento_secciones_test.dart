@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/bloqueos_repo.dart';
 import 'package:agenda_check/pantallas/agenda_pagina.dart';
@@ -46,7 +47,9 @@ void main() {
             ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 45),
           ),
     );
-    await tester.pumpWidget(MaterialApp(home: ServiciosPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: ServiciosPagina(datos: DatosLocales(bd))),
+    );
     expect(find.byType(EsqueletoLista), findsOneWidget);
     expect(find.text('Manicure'), findsNothing);
     expect(find.textContaining('Todavía no hay servicios'), findsNothing);
@@ -70,7 +73,9 @@ void main() {
             ServiciosCompanion.insert(nombre: 'Manicure', duracionMinutos: 45),
           ),
     );
-    await tester.pumpWidget(MaterialApp(home: ServiciosPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: ServiciosPagina(datos: DatosLocales(bd))),
+    );
     await _datos(tester);
 
     final id = await tester.runAsync(
@@ -109,7 +114,9 @@ void main() {
         motivo: 'Comida',
       ),
     );
-    await tester.pumpWidget(MaterialApp(home: BloqueosPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: BloqueosPagina(datos: DatosLocales(bd))),
+    );
     expect(find.byType(EsqueletoLista), findsOneWidget);
     await _datos(tester);
     expect(find.text('Comida'), findsOneWidget);
@@ -144,14 +151,15 @@ void main() {
 
   group('Héroe de sección', () {
     final destinos = <String, Widget Function(BaseDeDatos)>{
-      'seccion-citas': (bd) => AgendaPagina(bd: bd),
-      'seccion-fidelidad': (bd) => PromocionesPagina(bd: bd),
-      'seccion-servicios': (bd) => ServiciosPagina(bd: bd),
-      'seccion-clientes': (bd) => ClientesPagina(bd: bd),
-      'seccion-disponibilidad': (bd) => DisponibilidadPagina(bd: bd),
-      'seccion-jornada': (bd) => HorarioPagina(bd: bd),
-      'seccion-bloqueos': (bd) => BloqueosPagina(bd: bd),
-      'seccion-respaldo': (bd) => RespaldoPagina(bd: bd),
+      'seccion-citas': (bd) => AgendaPagina(datos: DatosLocales(bd)),
+      'seccion-fidelidad': (bd) => PromocionesPagina(datos: DatosLocales(bd)),
+      'seccion-servicios': (bd) => ServiciosPagina(datos: DatosLocales(bd)),
+      'seccion-clientes': (bd) => ClientesPagina(datos: DatosLocales(bd)),
+      'seccion-disponibilidad': (bd) =>
+          DisponibilidadPagina(datos: DatosLocales(bd)),
+      'seccion-jornada': (bd) => HorarioPagina(datos: DatosLocales(bd)),
+      'seccion-bloqueos': (bd) => BloqueosPagina(datos: DatosLocales(bd)),
+      'seccion-respaldo': (bd) => RespaldoPagina(datos: DatosLocales(bd)),
     };
     for (final e in destinos.entries) {
       testWidgets('${e.key} tiene un solo Hero', (tester) async {

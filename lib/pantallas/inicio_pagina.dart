@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/ajustes_repo.dart';
-import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/tablero_repo.dart';
 import '../logica/formato.dart';
@@ -47,9 +47,9 @@ String _fechaSinAnio(DateTime d) {
 }
 
 class InicioPagina extends StatefulWidget {
-  const InicioPagina({super.key, required this.bd, this.reloj});
+  const InicioPagina({super.key, required this.datos, this.reloj});
 
-  final BaseDeDatos bd;
+  final Datos datos;
   // Reloj del tablero (por defecto la hora real); útil para pruebas.
   final DateTime Function()? reloj;
 
@@ -60,7 +60,8 @@ class InicioPagina extends StatefulWidget {
 class _InicioPaginaState extends State<InicioPagina>
     with WidgetsBindingObserver, RouteAware {
   DateTime _hora() => (widget.reloj ?? DateTime.now)();
-  late final Stream<AjustesNegocio> _ajustes = verAjustesNegocio(widget.bd);
+  late final Stream<AjustesNegocio> _ajustes = widget.datos.ajustes
+      .verAjustesNegocio();
   StreamSubscription<ResumenTablero>? _sub;
   Timer? _reloj;
   ResumenTablero? _resumen;
@@ -71,7 +72,7 @@ class _InicioPaginaState extends State<InicioPagina>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _sub = verTablero(widget.bd, reloj: _hora).listen((r) {
+    _sub = widget.datos.tablero.verTablero(reloj: _hora).listen((r) {
       if (mounted) {
         setState(() {
           _resumen = r;
@@ -113,7 +114,7 @@ class _InicioPaginaState extends State<InicioPagina>
   Future<void> _refrescar() async {
     final ahora = _hora();
     try {
-      final r = await leerTablero(widget.bd, ahora);
+      final r = await widget.datos.tablero.leerTablero(ahora);
       if (mounted) {
         setState(() {
           _resumen = r;
@@ -124,7 +125,7 @@ class _InicioPaginaState extends State<InicioPagina>
       // Se conserva lo último que se mostró.
     }
     try {
-      final e = await leerEstadoRespaldo(widget.bd, ahora);
+      final e = await leerEstadoRespaldo(widget.datos.baseLocal, ahora);
       if (mounted) setState(() => _respaldo = e);
     } catch (_) {
       // Sin aviso si no se pueden leer los ajustes.
@@ -145,7 +146,7 @@ class _InicioPaginaState extends State<InicioPagina>
 
   @override
   Widget build(BuildContext context) {
-    final bd = widget.bd;
+    final datos = widget.datos;
     final r = _resumen;
     final ahora = _ahora;
     final toca = _respaldo?.tocaRespaldar ?? false;
@@ -160,7 +161,7 @@ class _InicioPaginaState extends State<InicioPagina>
       titulo: 'Citas',
       subtitulo: sub((r) => '${r.citasHoy} hoy · ${r.citasSemana} esta semana'),
       principal: true,
-      onTap: () => _abrir((_) => AgendaPagina(bd: bd)),
+      onTap: () => _abrir((_) => AgendaPagina(datos: datos)),
     );
     final fidelidad = _Tarjeta(
       icono: Icons.loyalty,
@@ -176,7 +177,7 @@ class _InicioPaginaState extends State<InicioPagina>
               ),
       ),
       principal: true,
-      onTap: () => _abrir((_) => PromocionesPagina(bd: bd)),
+      onTap: () => _abrir((_) => PromocionesPagina(datos: datos)),
     );
     final servicios = _Tarjeta(
       icono: Icons.design_services,
@@ -184,7 +185,7 @@ class _InicioPaginaState extends State<InicioPagina>
       titulo: 'Servicios',
       subtitulo: sub((r) => plural(r.serviciosActivos, 'activo', 'activos')),
       principal: true,
-      onTap: () => _abrir((_) => ServiciosPagina(bd: bd)),
+      onTap: () => _abrir((_) => ServiciosPagina(datos: datos)),
     );
     final clientes = _Tarjeta(
       icono: Icons.people,
@@ -192,7 +193,7 @@ class _InicioPaginaState extends State<InicioPagina>
       titulo: 'Clientes',
       subtitulo: sub((r) => plural(r.clientes, 'registrado', 'registrados')),
       principal: true,
-      onTap: () => _abrir((_) => ClientesPagina(bd: bd)),
+      onTap: () => _abrir((_) => ClientesPagina(datos: datos)),
     );
     final disponibilidad = _Tarjeta(
       icono: Icons.event_available,
@@ -205,7 +206,7 @@ class _InicioPaginaState extends State<InicioPagina>
             ? '1 hueco libre hoy'
             : '${r.huecosHoy} huecos libres hoy',
       ),
-      onTap: () => _abrir((_) => DisponibilidadPagina(bd: bd)),
+      onTap: () => _abrir((_) => DisponibilidadPagina(datos: datos)),
     );
     final jornada = _Tarjeta(
       icono: Icons.schedule,
@@ -216,7 +217,7 @@ class _InicioPaginaState extends State<InicioPagina>
         if (j == null || !j.abierto) return 'Hoy cerrado';
         return 'Hoy ${horaMinutos(j.horaInicioMinutos)} – ${horaMinutos(j.horaFinMinutos)}';
       }),
-      onTap: () => _abrir((_) => HorarioPagina(bd: bd)),
+      onTap: () => _abrir((_) => HorarioPagina(datos: datos)),
     );
     final bloqueos = _Tarjeta(
       icono: Icons.block,
@@ -228,7 +229,7 @@ class _InicioPaginaState extends State<InicioPagina>
         if (!b.inicio.isAfter(ahora)) return 'Ahora: hasta ${hora(b.fin)}';
         return 'Próximo: ${diaRelativo(b.inicio, ahora)}';
       }),
-      onTap: () => _abrir((_) => BloqueosPagina(bd: bd)),
+      onTap: () => _abrir((_) => BloqueosPagina(datos: datos)),
     );
     final respaldo = _Tarjeta(
       icono: Icons.backup,
@@ -237,9 +238,9 @@ class _InicioPaginaState extends State<InicioPagina>
       subtitulo: _subRespaldo(),
       alerta: toca,
       tooltip: toca ? 'No has hecho tu respaldo de esta semana.' : null,
-      onTap: () => _abrir((_) => RespaldoPagina(bd: bd)),
+      onTap: () => _abrir((_) => RespaldoPagina(datos: datos)),
     );
-    final calendario = CalendarioInicio(bd: bd);
+    final calendario = CalendarioInicio(datos: datos);
 
     const sep = 12.0;
     const margen = 24.0;
@@ -262,17 +263,21 @@ class _InicioPaginaState extends State<InicioPagina>
               stream: _ajustes,
               initialData: const AjustesNegocio(),
               builder: (context, snap) => _Encabezado(
-                bd: bd,
+                datos: datos,
                 nombre: snap.data?.nombre ?? nombreNegocioPorDefecto,
                 ahora: ahora,
                 resumen: r,
                 ancho: ancho,
                 onCita: (d) => _abrir(
-                  (_) =>
-                      CitaDetallePagina(bd: bd, citaId: d.cita.id, inicial: d),
+                  (_) => CitaDetallePagina(
+                    datos: datos,
+                    citaId: d.cita.id,
+                    inicial: d,
+                  ),
                 ),
-                onPremios: () => _abrir((_) => PremiosPendientesPagina(bd: bd)),
-                onAjustes: () => _abrir((_) => AjustesPagina(bd: bd)),
+                onPremios: () =>
+                    _abrir((_) => PremiosPendientesPagina(datos: datos)),
+                onAjustes: () => _abrir((_) => AjustesPagina(datos: datos)),
               ),
             );
             if (ancho) {
@@ -406,7 +411,7 @@ class _Flotante extends StatelessWidget {
 
 class _Encabezado extends StatelessWidget {
   const _Encabezado({
-    required this.bd,
+    required this.datos,
     required this.nombre,
     required this.ahora,
     required this.resumen,
@@ -416,7 +421,7 @@ class _Encabezado extends StatelessWidget {
     required this.onAjustes,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final String nombre;
   final DateTime ahora;
   final ResumenTablero? resumen;
@@ -445,7 +450,7 @@ class _Encabezado extends StatelessWidget {
     final e = tema.colorScheme;
     final r = resumen;
 
-    final logo = LogoNegocio(bd: bd, nombre: nombre);
+    final logo = LogoNegocio(datos: datos, nombre: nombre);
     final textos = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,

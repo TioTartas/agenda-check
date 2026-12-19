@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show TipoPremio, TipoPremioEtiqueta;
@@ -15,9 +16,9 @@ import '../widgets/selector_capsula.dart';
 
 // Lista de promociones activas del catálogo.
 class PromocionesPagina extends StatefulWidget {
-  const PromocionesPagina({super.key, required this.bd});
+  const PromocionesPagina({super.key, required this.datos});
 
-  final BaseDeDatos bd;
+  final Datos datos;
 
   @override
   State<PromocionesPagina> createState() => _PromocionesPaginaState();
@@ -32,7 +33,7 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
       context,
       titulo: promocion == null ? 'Nueva promoción' : 'Editar promoción',
       contenido: (ctx) => PromocionFormulario(
-        bd: widget.bd,
+        datos: widget.datos,
         promocion: promocion,
         alTerminar: () => Navigator.pop(ctx, true),
       ),
@@ -42,9 +43,9 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
 
   @override
   Widget build(BuildContext context) {
-    final bd = widget.bd;
+    final datos = widget.datos;
     return ConBarraLateral(
-      bd: widget.bd,
+      datos: widget.datos,
       seccion: Seccion.fidelidad,
       child: Scaffold(
         appBar: AppBar(
@@ -70,7 +71,7 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
           label: const Text('Nueva promoción'),
         ),
         body: StreamBuilder<List<Promocion>>(
-          stream: verPromociones(bd),
+          stream: datos.promociones.verPromociones(),
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
             final promociones = snapshot.data ?? [];
@@ -120,12 +121,12 @@ class _PromocionesPaginaState extends State<PromocionesPagina> {
 class PromocionFormulario extends StatefulWidget {
   const PromocionFormulario({
     super.key,
-    required this.bd,
+    required this.datos,
     this.promocion,
     required this.alTerminar,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final Promocion? promocion;
   final VoidCallback alTerminar;
 
@@ -172,16 +173,14 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
 
     try {
       if (widget.promocion == null) {
-        await crearPromocion(
-          widget.bd,
+        await widget.datos.promociones.crearPromocion(
           nombre: nombre,
           visitasNecesarias: visitas,
           tipoPremio: _tipo,
           descuentoPorcentaje: porcentaje,
         );
       } else {
-        await editarPromocion(
-          widget.bd,
+        await widget.datos.promociones.editarPromocion(
           widget.promocion!.id,
           nombre: nombre,
           visitasNecesarias: visitas,
@@ -219,7 +218,7 @@ class _PromocionFormularioState extends State<PromocionFormulario> {
     if (confirmar != true) return;
 
     try {
-      await quitarPromocion(widget.bd, widget.promocion!.id);
+      await widget.datos.promociones.quitarPromocion(widget.promocion!.id);
     } on ArgumentError catch (e) {
       if (mounted) _avisar(e);
       return;

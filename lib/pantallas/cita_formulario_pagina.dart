@@ -1,14 +1,13 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/adjuntos_almacen.dart';
 import '../datos/adjuntos_repo.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
-import '../datos/disponibilidad_repo.dart';
 import '../logica/formato.dart';
 import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
@@ -29,7 +28,7 @@ enum _Paso { cliente, servicio, dia, hora }
 class CitaFormularioPagina extends StatefulWidget {
   const CitaFormularioPagina({
     super.key,
-    required this.bd,
+    required this.datos,
     this.fechaInicial,
     this.reprogramar,
     this.horaInicial,
@@ -37,7 +36,7 @@ class CitaFormularioPagina extends StatefulWidget {
     this.elegirImagenes = elegirImagenesDeGaleria,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final DateTime? fechaInicial;
   final CitaDetalle? reprogramar;
   // Hora sugerida (solo se usan hora y minuto; el día es [fechaInicial]).
@@ -55,11 +54,8 @@ class CitaFormularioPagina extends StatefulWidget {
 }
 
 class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
-  late final Future<List<Servicio>> _servicios =
-      (widget.bd.select(widget.bd.servicios)
-            ..where((t) => t.activo.equals(true))
-            ..orderBy([(t) => OrderingTerm(expression: t.nombre)]))
-          .get();
+  late final Future<List<Servicio>> _servicios = widget.datos.servicios
+      .leerServiciosActivos();
   late Future<List<Cliente>> _clientes = _cargarClientes();
   final _notas = TextEditingController();
   // Rutas temporales de las imágenes elegidas (aún no están en el almacén).
@@ -129,9 +125,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   }
 
   Future<List<Cliente>> _cargarClientes() {
-    return (widget.bd.select(
-      widget.bd.clientes,
-    )..orderBy([(t) => OrderingTerm(expression: t.nombre)])).get();
+    return widget.datos.clientes.leerClientes();
   }
 
   int? get _duracion => _reprogramando
@@ -175,11 +169,10 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       return;
     }
     _horas = () async {
-      final horario = await (widget.bd.select(
-        widget.bd.horariosBase,
-      )..where((t) => t.diaSemana.equals(_fecha.weekday))).getSingleOrNull();
-      final horas = await horasDisponibles(
-        widget.bd,
+      final horario = await widget.datos.horarios.leerHorarioDia(
+        _fecha.weekday,
+      );
+      final horas = await widget.datos.citas.horasDisponibles(
         fecha: _fecha,
         duracionMinutos: dur,
         excluirCitaId: widget.reprogramar?.cita.id,
@@ -236,12 +229,12 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   Future<void> _crearCliente() async {
     final id = await Navigator.push<int>(
       context,
-      MaterialPageRoute(builder: (_) => ClienteDetallePagina(bd: widget.bd)),
+      MaterialPageRoute(
+        builder: (_) => ClienteDetallePagina(datos: widget.datos),
+      ),
     );
     if (id == null || !mounted) return;
-    final c = await (widget.bd.select(
-      widget.bd.clientes,
-    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    final c = await widget.datos.clientes.leerCliente(id);
     if (!mounted) return;
     setState(() => _clientes = _cargarClientes());
     if (c != null) _elegirCliente(c);
@@ -266,7 +259,10 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     setState(() => _guardando = true);
     try {
       if (_reprogramando) {
-        await reprogramarCita(widget.bd, widget.reprogramar!.cita.id, inicio);
+        await widget.datos.citas.reprogramarCita(
+          widget.reprogramar!.cita.id,
+          inicio,
+        );
       } else {
         // Primero se copian las imágenes al almacén; si crearCita falla se borran.
         final nombres = <String>[];
@@ -274,8 +270,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
           for (final ruta in _imagenes) {
             nombres.add(await almacenAdjuntos.guardar(ruta));
           }
-          await crearCita(
-            widget.bd,
+          await widget.datos.citas.crearCita(
             clienteId: _cliente!.id,
             servicioIds: [for (final s in _seleccion) s.id],
             inicio: inicio,

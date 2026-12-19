@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/adjuntos_almacen.dart';
 import 'package:agenda_check/datos/adjuntos_repo.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
@@ -111,7 +112,7 @@ void main() {
     await t.pumpWidget(
       MaterialApp(
         home: CitaFormularioPagina(
-          bd: bd,
+          datos: DatosLocales(bd),
           fechaInicial: manana,
           horaInicial: DateTime(manana.year, manana.month, manana.day, 9),
           elegirImagenes: e,
@@ -226,7 +227,7 @@ void main() {
       }))!;
       await tester.pumpWidget(
         MaterialApp(
-          home: CitaFormularioPagina(bd: bd, reprogramar: d),
+          home: CitaFormularioPagina(datos: DatosLocales(bd), reprogramar: d),
         ),
       );
       await _esperar(tester);
@@ -253,7 +254,11 @@ void main() {
     Future<void> abrir(WidgetTester t, int id, ElegirImagenes e) async {
       await t.pumpWidget(
         MaterialApp(
-          home: CitaDetallePagina(bd: bd, citaId: id, elegirImagenes: e),
+          home: CitaDetallePagina(
+            datos: DatosLocales(bd),
+            citaId: id,
+            elegirImagenes: e,
+          ),
         ),
       );
       await _esperar(t);

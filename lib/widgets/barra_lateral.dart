@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/ajustes_repo.dart';
-import '../datos/base_de_datos.dart';
 import '../pantallas/agenda_pagina.dart';
 import '../pantallas/ajustes_pagina.dart';
 import '../pantallas/bloqueos_pagina.dart';
@@ -31,15 +31,15 @@ enum Seccion {
   final IconData icono;
 
   /// Construye la página de la sección.
-  Widget pagina(BaseDeDatos bd) => switch (this) {
-    Seccion.citas => AgendaPagina(bd: bd),
-    Seccion.fidelidad => PromocionesPagina(bd: bd),
-    Seccion.servicios => ServiciosPagina(bd: bd),
-    Seccion.clientes => ClientesPagina(bd: bd),
-    Seccion.disponibilidad => DisponibilidadPagina(bd: bd),
-    Seccion.jornada => HorarioPagina(bd: bd),
-    Seccion.bloqueos => BloqueosPagina(bd: bd),
-    Seccion.respaldo => RespaldoPagina(bd: bd),
+  Widget pagina(Datos datos) => switch (this) {
+    Seccion.citas => AgendaPagina(datos: datos),
+    Seccion.fidelidad => PromocionesPagina(datos: datos),
+    Seccion.servicios => ServiciosPagina(datos: datos),
+    Seccion.clientes => ClientesPagina(datos: datos),
+    Seccion.disponibilidad => DisponibilidadPagina(datos: datos),
+    Seccion.jornada => HorarioPagina(datos: datos),
+    Seccion.bloqueos => BloqueosPagina(datos: datos),
+    Seccion.respaldo => RespaldoPagina(datos: datos),
   };
 }
 
@@ -55,12 +55,12 @@ bool usaBarraLateral(BuildContext context) =>
 class ConBarraLateral extends StatelessWidget {
   const ConBarraLateral({
     super.key,
-    required this.bd,
+    required this.datos,
     required this.seccion,
     required this.child,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final Seccion seccion;
   final Widget child;
 
@@ -74,7 +74,7 @@ class ConBarraLateral extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            BarraLateral(bd: bd, actual: seccion),
+            BarraLateral(datos: datos, actual: seccion),
             Expanded(child: child),
           ],
         ),
@@ -89,16 +89,16 @@ const _sombra = [
 
 /// Barra fija con el logo (regresa al inicio), las 8 secciones y Ajustes.
 class BarraLateral extends StatelessWidget {
-  const BarraLateral({super.key, required this.bd, required this.actual});
+  const BarraLateral({super.key, required this.datos, required this.actual});
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final Seccion actual;
 
   void _ir(BuildContext context, Seccion destino) {
     if (destino == actual) return;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => destino.pagina(bd)),
+      MaterialPageRoute(builder: (_) => destino.pagina(datos)),
     );
   }
 
@@ -120,7 +120,7 @@ class BarraLateral extends StatelessWidget {
           child: Column(
             children: [
               _Logo(
-                bd: bd,
+                datos: datos,
                 onTap: () => Navigator.popUntil(context, (r) => r.isFirst),
               ),
               const SizedBox(height: 10),
@@ -149,7 +149,9 @@ class BarraLateral extends StatelessWidget {
               _BotonAjustes(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => AjustesPagina(bd: bd)),
+                  MaterialPageRoute(
+                    builder: (_) => AjustesPagina(datos: datos),
+                  ),
                 ),
               ),
             ],
@@ -161,9 +163,9 @@ class BarraLateral extends StatelessWidget {
 }
 
 class _Logo extends StatefulWidget {
-  const _Logo({required this.bd, required this.onTap});
+  const _Logo({required this.datos, required this.onTap});
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final VoidCallback onTap;
 
   @override
@@ -171,7 +173,8 @@ class _Logo extends StatefulWidget {
 }
 
 class _LogoState extends State<_Logo> {
-  late final Stream<AjustesNegocio> _ajustes = verAjustesNegocio(widget.bd);
+  late final Stream<AjustesNegocio> _ajustes = widget.datos.ajustes
+      .verAjustesNegocio();
 
   @override
   Widget build(BuildContext context) {
@@ -196,7 +199,7 @@ class _LogoState extends State<_Logo> {
                     stream: _ajustes,
                     initialData: const AjustesNegocio(),
                     builder: (context, snap) => LogoNegocio(
-                      bd: widget.bd,
+                      datos: widget.datos,
                       nombre: snap.data?.nombre ?? nombreNegocioPorDefecto,
                     ),
                   ),

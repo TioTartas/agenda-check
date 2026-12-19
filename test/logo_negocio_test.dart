@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/adjuntos_almacen.dart';
 import 'package:agenda_check/datos/ajustes_repo.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
@@ -135,7 +136,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: LogoNegocio(bd: bd, nombre: 'Salón Luna'),
+            body: LogoNegocio(datos: DatosLocales(bd), nombre: 'Salón Luna'),
           ),
         ),
       );
@@ -155,7 +156,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: LogoNegocio(bd: bd, nombre: 'Salón Luna'),
+            body: LogoNegocio(datos: DatosLocales(bd), nombre: 'Salón Luna'),
           ),
         ),
       );
@@ -177,12 +178,16 @@ void main() {
         await guardarLogoNegocio(bd, await _png(40, 40));
       });
 
-      await tester.pumpWidget(MaterialApp(home: InicioPagina(bd: bd)));
+      await tester.pumpWidget(
+        MaterialApp(home: InicioPagina(datos: DatosLocales(bd))),
+      );
       await _esperar(tester);
       expect(find.byKey(_claveImagen), findsOneWidget);
       expect(find.text('AC'), findsNothing);
 
-      await tester.pumpWidget(MaterialApp(home: ClientesPagina(bd: bd)));
+      await tester.pumpWidget(
+        MaterialApp(home: ClientesPagina(datos: DatosLocales(bd))),
+      );
       await _esperar(tester);
       expect(
         find.descendant(
@@ -210,7 +215,10 @@ void main() {
       }))!;
       await tester.pumpWidget(
         MaterialApp(
-          home: AjustesPagina(bd: bd, elegirImagenes: (_) async => [ruta]),
+          home: AjustesPagina(
+            datos: DatosLocales(bd),
+            elegirImagenes: (_) async => [ruta],
+          ),
         ),
       );
       await _esperar(tester);

@@ -1,8 +1,7 @@
-import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
-import '../datos/fidelidad_repo.dart';
 import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/buscador_pildora.dart';
@@ -16,9 +15,9 @@ import 'cliente_detalle_pagina.dart';
 
 // Lista de clientes ordenada por nombre, con buscador.
 class ClientesPagina extends StatefulWidget {
-  const ClientesPagina({super.key, required this.bd});
+  const ClientesPagina({super.key, required this.datos});
 
-  final BaseDeDatos bd;
+  final Datos datos;
 
   @override
   State<ClientesPagina> createState() => _ClientesPaginaState();
@@ -38,17 +37,18 @@ class _ClientesPaginaState extends State<ClientesPagina> {
 
   void _nueva() => Navigator.push(
     context,
-    MaterialPageRoute(builder: (_) => ClienteDetallePagina(bd: widget.bd)),
+    MaterialPageRoute(
+      builder: (_) => ClienteDetallePagina(datos: widget.datos),
+    ),
   );
 
   @override
   Widget build(BuildContext context) {
-    final bd = widget.bd;
-    final consulta = bd.select(bd.clientes)
-      ..orderBy([(t) => OrderingTerm(expression: t.nombre)]);
+    final datos = widget.datos;
+    final consulta = datos.clientes.verClientes();
 
     return ConBarraLateral(
-      bd: widget.bd,
+      datos: widget.datos,
       seccion: Seccion.clientes,
       child: Scaffold(
         appBar: AppBar(
@@ -74,7 +74,7 @@ class _ClientesPaginaState extends State<ClientesPagina> {
           label: const Text('Nuevo cliente'),
         ),
         body: StreamBuilder<List<Cliente>>(
-          stream: consulta.watch(),
+          stream: consulta,
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
             final clientes = snapshot.data ?? [];
@@ -126,9 +126,9 @@ class _ClientesPaginaState extends State<ClientesPagina> {
   }
 
   Widget _lista(List<Cliente> clientes) {
-    final bd = widget.bd;
+    final datos = widget.datos;
     return StreamBuilder<Map<int, ({int visitas, int? meta})>>(
-      stream: verVisitasPorCliente(bd),
+      stream: datos.fidelidad.verVisitasPorCliente(),
       builder: (context, snapVisitas) {
         final cargandoVisitas = cargando(snapVisitas);
         final visitas =
@@ -170,7 +170,8 @@ class _ClientesPaginaState extends State<ClientesPagina> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ClienteDetallePagina(bd: bd, cliente: c),
+                    builder: (_) =>
+                        ClienteDetallePagina(datos: datos, cliente: c),
                   ),
                 ),
               ),

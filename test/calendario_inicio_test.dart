@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/tablas.dart' show EstadoCita;
 import 'package:agenda_check/pantallas/calendario_inicio.dart';
@@ -98,7 +99,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: CalendarioInicio(bd: bd)),
+          home: Scaffold(body: CalendarioInicio(datos: DatosLocales(bd))),
         ),
       );
       await _esperar(tester);
@@ -130,7 +131,7 @@ void main() {
     ))!;
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: CalendarioInicio(bd: bd)),
+        home: Scaffold(body: CalendarioInicio(datos: DatosLocales(bd))),
       ),
     );
     await _esperar(tester);
@@ -145,7 +146,9 @@ void main() {
     final bd = (await tester.runAsync(
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
-    await tester.pumpWidget(MaterialApp(home: InicioPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: InicioPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
     expect(find.text('Citas'), findsOneWidget);
     expect(find.text('Respaldo'), findsOneWidget);
@@ -217,7 +220,7 @@ Future<void> _montarTablero(WidgetTester tester, BaseDeDatos bd) async {
     MaterialApp(
       home: Scaffold(
         body: CalendarioInicio(
-          bd: bd,
+          datos: DatosLocales(bd),
           reloj: () => DateTime(n.year, n.month, n.day, 12),
         ),
       ),

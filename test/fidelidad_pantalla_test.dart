@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/tablas.dart' show EstadoCita;
 import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
@@ -49,7 +50,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClienteDetallePagina(bd: bd, cliente: cliente),
+        home: ClienteDetallePagina(datos: DatosLocales(bd), cliente: cliente),
       ),
     );
     await tester.runAsync(
@@ -80,7 +81,9 @@ void main() {
     final bd = BaseDeDatos(NativeDatabase.memory());
     await tester.runAsync(() => _preparar(bd));
 
-    await tester.pumpWidget(MaterialApp(home: ClientesPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: ClientesPagina(datos: DatosLocales(bd))),
+    );
     await tester.runAsync(
       () => Future.delayed(const Duration(milliseconds: 300)),
     );

@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/pantallas/cliente_detalle_pagina.dart';
 import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
@@ -43,7 +44,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClienteDetallePagina(bd: bd, cliente: cliente),
+        home: ClienteDetallePagina(datos: DatosLocales(bd), cliente: cliente),
       ),
     );
     await tester.runAsync(
@@ -74,7 +75,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClienteDetallePagina(bd: bd, cliente: cliente),
+        home: ClienteDetallePagina(datos: DatosLocales(bd), cliente: cliente),
       ),
     );
     await tester.runAsync(

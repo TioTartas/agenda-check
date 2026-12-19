@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart'
-    show OrderingTerm, ComparableExpr, BooleanExpressionOperators;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/fidelidad_repo.dart';
@@ -54,9 +53,9 @@ class _Datos {
 
 // Calendario de citas del menú principal: vista día y vista semana.
 class CalendarioInicio extends StatefulWidget {
-  const CalendarioInicio({super.key, required this.bd, this.reloj});
+  const CalendarioInicio({super.key, required this.datos, this.reloj});
 
-  final BaseDeDatos bd;
+  final Datos datos;
   // Reloj para pruebas; por defecto la hora real.
   final DateTime Function()? reloj;
 
@@ -110,7 +109,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
       context,
       MaterialPageRoute(
         builder: (_) => CitaFormularioPagina(
-          bd: widget.bd,
+          datos: widget.datos,
           fechaInicial: dia,
           horaInicial: hora,
         ),
@@ -143,7 +142,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
   }
 
   Stream<_Datos> _flujo() {
-    final bd = widget.bd;
+    final datos = widget.datos;
     final desde = _vista == _Vista.dia ? _fecha : _lunesDe(_fecha);
     final desdeD = desde;
     final hastaD = DateTime(
@@ -151,17 +150,9 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
       desde.month,
       desde.day + (_vista == _Vista.dia ? 1 : 7),
     );
-    final citas = verCitasEntre(bd, desdeD, hastaD);
-    final bloqueos =
-        (bd.select(bd.bloqueos)
-              ..where(
-                (t) =>
-                    t.inicio.isSmallerThanValue(hastaD) &
-                    t.fin.isBiggerThanValue(desdeD),
-              )
-              ..orderBy([(t) => OrderingTerm(expression: t.inicio)]))
-            .watch();
-    final horarios = bd.select(bd.horariosBase).watch();
+    final citas = datos.citas.verCitasEntre(desdeD, hastaD);
+    final bloqueos = datos.bloqueos.verBloqueosEntre(desdeD, hastaD);
+    final horarios = datos.horarios.verHorarios();
     return _combinar(citas, bloqueos, horarios);
   }
 
@@ -250,8 +241,11 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            CitaDetallePagina(bd: widget.bd, citaId: d.cita.id, inicial: d),
+        builder: (_) => CitaDetallePagina(
+          datos: widget.datos,
+          citaId: d.cita.id,
+          inicial: d,
+        ),
       ),
     );
   }
@@ -265,9 +259,9 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
         final siguiente = _siguienteDe(datos.citas, _ahora)?.cita.id;
         if (_vista == _Vista.dia) {
           return _VistaDia(
-            bd: widget.bd,
+            datos: widget.datos,
             fecha: _fecha,
-            datos: datos,
+            periodo: datos,
             cargando: carga,
             animarCheck: _animarCheck,
             ahora: _ahora,
@@ -422,9 +416,9 @@ double _minutosDelDia(DateTime t, DateTime dia) =>
 
 class _VistaDia extends StatefulWidget {
   const _VistaDia({
-    required this.bd,
-    required this.fecha,
     required this.datos,
+    required this.fecha,
+    required this.periodo,
     required this.cargando,
     required this.animarCheck,
     required this.ahora,
@@ -434,9 +428,9 @@ class _VistaDia extends StatefulWidget {
     required this.onHueco,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final DateTime fecha;
-  final _Datos datos;
+  final _Datos periodo;
   // true mientras no llegan los datos del periodo (sin textos de "vacío").
   final bool cargando;
   final Set<int> animarCheck;
@@ -503,7 +497,7 @@ class _VistaDiaState extends State<_VistaDia> {
     if (m < h.horaInicioMinutos || m >= h.horaFinMinutos) return;
     final t = DateTime(dia.year, dia.month, dia.day, 0, m);
     final tBruto = DateTime(dia.year, dia.month, dia.day, 0, bruto.floor());
-    for (final b in widget.datos.bloqueos) {
+    for (final b in widget.periodo.bloqueos) {
       if (!tBruto.isBefore(b.inicio) && tBruto.isBefore(b.fin)) return;
     }
     widget.onHueco(t);
@@ -513,20 +507,20 @@ class _VistaDiaState extends State<_VistaDia> {
   Widget build(BuildContext context) {
     final colores = Theme.of(context).colorScheme;
     final dia = widget.fecha;
-    final h = _horarioDe(widget.datos.horarios, dia);
+    final h = _horarioDe(widget.periodo.horarios, dia);
     final sinJornada =
         h == null || !h.abierto || h.horaFinMinutos <= h.horaInicioMinutos;
     var ini = sinJornada ? 9 * 60 : h.horaInicioMinutos;
     var fin = sinJornada ? 19 * 60 : h.horaFinMinutos;
 
-    final citas = widget.datos.citas
+    final citas = widget.periodo.citas
         .where(
           (d) =>
               d.cita.estado != EstadoCita.cancelada &&
               _soloFecha(d.cita.inicio) == dia,
         )
         .toList();
-    final bloqueos = widget.datos.bloqueos;
+    final bloqueos = widget.periodo.bloqueos;
 
     // Ampliar el eje si hay citas fuera de la jornada.
     for (final d in citas) {
@@ -623,7 +617,7 @@ class _VistaDiaState extends State<_VistaDia> {
                   padding: const EdgeInsets.only(bottom: 2),
                   child: _BloqueCita(
                     key: ValueKey(d.cita.id),
-                    bd: widget.bd,
+                    datos: widget.datos,
                     detalle: d,
                     alto: alto - 2,
                     siguiente: d.cita.id == widget.siguienteId,
@@ -778,7 +772,7 @@ class _VistaDiaState extends State<_VistaDia> {
 class _BloqueCita extends StatefulWidget {
   const _BloqueCita({
     super.key,
-    required this.bd,
+    required this.datos,
     required this.detalle,
     required this.alto,
     required this.siguiente,
@@ -786,7 +780,7 @@ class _BloqueCita extends StatefulWidget {
     required this.onTap,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final CitaDetalle detalle;
   final double alto;
   final bool siguiente;
@@ -814,7 +808,7 @@ class _BloqueCitaState extends State<_BloqueCita> {
     }
     final id = widget.detalle.cliente.id;
     if (_fidelidad == null || _clienteFid != id) {
-      _fidelidad = verFidelidad(widget.bd, id);
+      _fidelidad = widget.datos.fidelidad.verFidelidad(id);
       _clienteFid = id;
     }
   }

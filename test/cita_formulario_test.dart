@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/citas_repo.dart';
 import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
@@ -98,7 +99,7 @@ void main() {
   ) async {
     final bd = await _crearBd(tester, manana);
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
     );
     await _esperar(tester);
     expect(find.text('Paso 1 de 4 · Cliente'), findsOneWidget);
@@ -140,7 +141,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         CitaFormularioPagina(
-          bd: bd,
+          datos: DatosLocales(bd),
           fechaInicial: manana,
           horaInicial: DateTime(manana.year, manana.month, manana.day, 10),
         ),
@@ -171,7 +172,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         CitaFormularioPagina(
-          bd: bd,
+          datos: DatosLocales(bd),
           fechaInicial: manana,
           horaInicial: DateTime(manana.year, manana.month, manana.day, 12),
         ),
@@ -205,7 +206,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         CitaFormularioPagina(
-          bd: bd,
+          datos: DatosLocales(bd),
           fechaInicial: manana,
           horaInicial: DateTime(manana.year, manana.month, manana.day, 12),
         ),
@@ -232,7 +233,7 @@ void main() {
   testWidgets('Atrás regresa y conserva lo elegido', (tester) async {
     final bd = await _crearBd(tester, manana);
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
     );
     await _esperar(tester);
     await _hastaHora(tester);
@@ -276,8 +277,10 @@ void main() {
               resultado = await Navigator.push<bool>(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      CitaFormularioPagina(bd: bd, fechaInicial: manana),
+                  builder: (_) => CitaFormularioPagina(
+                    datos: DatosLocales(bd),
+                    fechaInicial: manana,
+                  ),
                 ),
               );
             },
@@ -317,7 +320,7 @@ void main() {
     final bd = await _crearBd(tester, manana);
     final detalle = (await tester.runAsync(() => leerCita(bd, 1)))!;
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, reprogramar: detalle)),
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), reprogramar: detalle)),
     );
     await _esperar(tester);
 
@@ -349,7 +352,7 @@ void main() {
   ) async {
     final bd = await _crearBd(tester, manana);
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
     );
     await _esperar(tester);
     await _elegirCliente(tester);
@@ -385,7 +388,7 @@ void main() {
   testWidgets('las horas libres usan la suma de los servicios', (tester) async {
     final bd = await _crearBd(tester, manana);
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
     );
     await _esperar(tester);
     await _elegirCliente(tester);
@@ -431,7 +434,7 @@ void main() {
       }
     });
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
     );
     await _esperar(tester);
     await _elegirCliente(tester);
@@ -473,7 +476,7 @@ void main() {
     addTearDown(tester.view.reset);
     final bd = await _crearBd(tester, manana);
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, fechaInicial: manana)),
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
     );
     await _esperar(tester);
     await _elegirCliente(tester);
@@ -515,7 +518,7 @@ void main() {
       () => bd.select(bd.clientes).getSingle(),
     ))!;
     await tester.pumpWidget(
-      _app(CitaFormularioPagina(bd: bd, clienteInicial: ana)),
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), clienteInicial: ana)),
     );
     await _esperar(tester);
 

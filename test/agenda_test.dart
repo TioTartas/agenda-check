@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/pantallas/agenda_pagina.dart';
 import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
@@ -51,7 +52,7 @@ void main() {
       );
     });
 
-    await tester.pumpWidget(_app(AgendaPagina(bd: bd)));
+    await tester.pumpWidget(_app(AgendaPagina(datos: DatosLocales(bd))));
     await _esperar(tester);
 
     expect(find.textContaining('Marta Pérez'), findsWidgets);
@@ -71,7 +72,9 @@ void main() {
           .insert(ClientesCompanion.insert(nombre: 'Beatriz'));
     });
 
-    await tester.pumpWidget(_app(CitaFormularioPagina(bd: bd)));
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
 
     expect(find.text('Paso 1 de 4 · Cliente'), findsOneWidget);

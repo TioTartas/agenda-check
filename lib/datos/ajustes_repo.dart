@@ -94,6 +94,32 @@ double _luminancia(int argb) {
       0.0722 * canal(argb & 0xFF);
 }
 
+// Claves de ajustes que también usa la implementación en la nube.
+const claveAjusteNombre = _claveNombre;
+const claveAjusteModo = _claveModo;
+const claveAjustePrincipal = _clavePrincipal;
+const claveAjusteTextoClaro = _claveTextoClaro;
+const claveAjusteTextoOscuro = _claveTextoOscuro;
+
+// Arma los ajustes a partir de un mapa clave -> valor (lo comparten la base
+// local y la nube).
+AjustesNegocio ajustesDesdeMapa(Map<String, String> m) => _desdeMapa(m);
+
+// Quita espacios y valida el nombre del negocio; lanza ArgumentError si no
+// sirve. Devuelve el nombre ya limpio.
+String limpiarNombreNegocio(String nombre) {
+  final limpio = nombre.trim();
+  if (limpio.isEmpty) {
+    throw ArgumentError('El nombre del negocio no puede estar vacío.');
+  }
+  if (limpio.length > largoMaximoNombreNegocio) {
+    throw ArgumentError(
+      'El nombre del negocio no puede pasar de $largoMaximoNombreNegocio caracteres.',
+    );
+  }
+  return limpio;
+}
+
 AjustesNegocio _desdeMapa(Map<String, String> m) {
   final modo = m[_claveModo];
   final fondoAntiguo = hexAColor(m[_claveFondoAntigua] ?? '');
@@ -135,16 +161,7 @@ Future<void> _guardar(BaseDeDatos bd, String clave, String valor) => bd
     );
 
 Future<void> guardarNombreNegocio(BaseDeDatos bd, String nombre) async {
-  final limpio = nombre.trim();
-  if (limpio.isEmpty) {
-    throw ArgumentError('El nombre del negocio no puede estar vacío.');
-  }
-  if (limpio.length > largoMaximoNombreNegocio) {
-    throw ArgumentError(
-      'El nombre del negocio no puede pasar de $largoMaximoNombreNegocio caracteres.',
-    );
-  }
-  await _guardar(bd, _claveNombre, limpio);
+  await _guardar(bd, _claveNombre, limpiarNombreNegocio(nombre));
 }
 
 Future<void> guardarModoOscuro(BaseDeDatos bd, bool oscuro) =>

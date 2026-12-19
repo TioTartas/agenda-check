@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/promociones_repo.dart';
 import 'package:agenda_check/datos/tablas.dart';
@@ -90,7 +91,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: PremiosPendientesPagina(
-          bd: bd,
+          datos: DatosLocales(bd),
           reloj: () => DateTime(2026, 12, 9),
         ),
       ),
@@ -119,7 +120,9 @@ void main() {
     final bd = (await tester.runAsync(
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
-    await tester.pumpWidget(MaterialApp(home: PremiosPendientesPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: PremiosPendientesPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
     expect(find.text('No hay premios por entregar'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

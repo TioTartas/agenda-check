@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/logica/formato.dart';
 import 'package:agenda_check/pantallas/respaldo_pagina.dart';
@@ -15,7 +16,9 @@ Future<BaseDeDatos> _abrir(
   final bd = (await tester.runAsync(
     () async => BaseDeDatos(NativeDatabase.memory()),
   ))!;
-  await tester.pumpWidget(MaterialApp(home: RespaldoPagina(bd: bd)));
+  await tester.pumpWidget(
+    MaterialApp(home: RespaldoPagina(datos: DatosLocales(bd))),
+  );
   await tester.runAsync(
     () => Future.delayed(const Duration(milliseconds: 300)),
   );
@@ -155,7 +158,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: RespaldoPagina(
-          bd: bd,
+          datos: DatosLocales(bd),
           copiaAutomatica: (prefijo) async => copias.add(prefijo),
         ),
       ),

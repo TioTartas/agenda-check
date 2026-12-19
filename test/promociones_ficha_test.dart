@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/promociones_repo.dart';
 import 'package:agenda_check/datos/tablas.dart' show EstadoCita, TipoPremio;
@@ -80,7 +81,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClienteDetallePagina(bd: bd, cliente: cliente),
+        home: ClienteDetallePagina(datos: DatosLocales(bd), cliente: cliente),
       ),
     );
     await _esperar(tester);
@@ -128,7 +129,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: ClienteDetallePagina(bd: bd, cliente: cliente),
+        home: ClienteDetallePagina(datos: DatosLocales(bd), cliente: cliente),
       ),
     );
     await _esperar(tester);
@@ -181,7 +182,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: CitaDetallePagina(bd: bd, citaId: citaId),
+        home: CitaDetallePagina(datos: DatosLocales(bd), citaId: citaId),
       ),
     );
     await _esperar(tester);
@@ -233,7 +234,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: CitaDetallePagina(bd: bd, citaId: citaId),
+        home: CitaDetallePagina(datos: DatosLocales(bd), citaId: citaId),
       ),
     );
     await _esperar(tester);

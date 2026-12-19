@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
-import '../datos/bloqueos_repo.dart';
 import '../logica/formato.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
@@ -43,9 +43,9 @@ String textoHorasBloqueo(Bloqueo b) {
 
 // Lista de bloqueos desde hoy en adelante.
 class BloqueosPagina extends StatefulWidget {
-  const BloqueosPagina({super.key, required this.bd});
+  const BloqueosPagina({super.key, required this.datos});
 
-  final BaseDeDatos bd;
+  final Datos datos;
 
   @override
   State<BloqueosPagina> createState() => _BloqueosPaginaState();
@@ -64,7 +64,7 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
   ]);
 
   Future<void> _borrar(Bloqueo b) async {
-    final bd = widget.bd;
+    final datos = widget.datos;
     if (b.serieId == null) {
       final confirmar = await showDialog<bool>(
         context: context,
@@ -85,7 +85,7 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
       );
       if (confirmar != true || !mounted) return;
       await _salir([b.id]);
-      await borrarBloqueo(bd, b.id);
+      await datos.bloqueos.borrarBloqueo(b.id);
       return;
     }
 
@@ -113,13 +113,13 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
     if (!mounted) return;
     if (opcion == 'uno') {
       await _salir([b.id]);
-      await borrarBloqueo(bd, b.id);
+      await datos.bloqueos.borrarBloqueo(b.id);
     } else if (opcion == 'serie') {
       await _salir([
         for (final x in _actuales)
           if (x.serieId == b.serieId && !x.inicio.isBefore(b.inicio)) x.id,
       ]);
-      await borrarSerieDesde(bd, b.serieId!, b.inicio);
+      await datos.bloqueos.borrarSerieDesde(b.serieId!, b.inicio);
     }
   }
 
@@ -129,7 +129,7 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
       titulo: 'Nuevo bloqueo',
       alta: true,
       contenido: (ctx) => BloqueoFormulario(
-        bd: widget.bd,
+        datos: widget.datos,
         alTerminar: (m) => Navigator.pop(ctx, m ?? ''),
       ),
     );
@@ -140,10 +140,10 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
 
   @override
   Widget build(BuildContext context) {
-    final bd = widget.bd;
+    final datos = widget.datos;
     final hoy = _soloFecha(DateTime.now());
     return ConBarraLateral(
-      bd: widget.bd,
+      datos: widget.datos,
       seccion: Seccion.bloqueos,
       child: Scaffold(
         appBar: AppBar(
@@ -169,7 +169,7 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
           label: const Text('Nuevo bloqueo'),
         ),
         body: StreamBuilder<List<Bloqueo>>(
-          stream: verBloqueosDesde(bd, hoy),
+          stream: datos.bloqueos.verBloqueosDesde(hoy),
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
             final bloqueos = snapshot.data ?? [];
@@ -229,11 +229,11 @@ class _BloqueosPaginaState extends State<BloqueosPagina> {
 class BloqueoFormulario extends StatefulWidget {
   const BloqueoFormulario({
     super.key,
-    required this.bd,
+    required this.datos,
     required this.alTerminar,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final void Function(String? mensaje) alTerminar;
 
   @override
@@ -354,8 +354,7 @@ class _BloqueoFormularioState extends State<BloqueoFormulario> {
     }
 
     if (_repetir && !_todoElDia) {
-      final n = await crearSerieBloqueos(
-        widget.bd,
+      final n = await widget.datos.bloqueos.crearSerieBloqueos(
         desde: _fechaInicio,
         hasta: _repetirHasta!,
         diasSemana: _dias,
@@ -376,8 +375,7 @@ class _BloqueoFormularioState extends State<BloqueoFormulario> {
       return;
     } else {
       final d = _fechaInicio;
-      await crearBloqueo(
-        widget.bd,
+      await widget.datos.bloqueos.crearBloqueo(
         inicio: _todoElDia
             ? d
             : DateTime(

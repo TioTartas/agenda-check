@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/tablas.dart';
 import 'package:agenda_check/main.dart';
@@ -31,7 +32,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(AgendaCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(datos: DatosLocales(bd)));
     await _esperar(tester);
 
     expect(find.textContaining('Agenda Check'), findsWidgets);
@@ -58,7 +59,9 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(MaterialApp(home: InicioPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: InicioPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
 
     expect(find.text('Nunca · toca respaldar'), findsOneWidget);
@@ -82,7 +85,9 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(MaterialApp(home: InicioPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: InicioPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
 
     expect(find.textContaining('toca respaldar'), findsNothing);
@@ -148,7 +153,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: InicioPagina(bd: bd, reloj: () => fijo),
+        home: InicioPagina(datos: DatosLocales(bd), reloj: () => fijo),
       ),
     );
     await _esperar(tester);

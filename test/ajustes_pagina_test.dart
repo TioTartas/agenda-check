@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/ajustes_repo.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/main.dart';
@@ -31,7 +32,7 @@ void main() {
         () async => BaseDeDatos(NativeDatabase.memory()),
       ))!;
 
-      await tester.pumpWidget(AgendaCheckApp(bd: bd));
+      await tester.pumpWidget(AgendaCheckApp(datos: DatosLocales(bd)));
       await _esperar(tester);
       expect(find.textContaining('Agenda Check'), findsWidgets);
 
@@ -64,7 +65,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(AgendaCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(datos: DatosLocales(bd)));
     await _esperar(tester);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pump(const Duration(seconds: 1));
@@ -96,7 +97,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(AgendaCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(datos: DatosLocales(bd)));
     await _esperar(tester);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pump(const Duration(seconds: 1));
@@ -132,7 +133,7 @@ void main() {
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
 
-    await tester.pumpWidget(AgendaCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(datos: DatosLocales(bd)));
     await _esperar(tester);
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pump(const Duration(seconds: 1));
@@ -167,7 +168,7 @@ void main() {
       return b;
     }))!;
 
-    await tester.pumpWidget(AgendaCheckApp(bd: bd));
+    await tester.pumpWidget(AgendaCheckApp(datos: DatosLocales(bd)));
     await _esperar(tester);
     await tester.pump(const Duration(seconds: 1));
 

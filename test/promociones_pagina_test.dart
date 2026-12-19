@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/pantallas/bloqueos_pagina.dart';
 import 'package:agenda_check/pantallas/promociones_pagina.dart';
@@ -26,7 +27,9 @@ void main() {
   ) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
 
-    await tester.pumpWidget(MaterialApp(home: PromocionesPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: PromocionesPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
     expect(find.textContaining('Todavía no hay promociones'), findsOneWidget);
 
@@ -75,7 +78,9 @@ void main() {
     tester,
   ) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
-    await tester.pumpWidget(MaterialApp(home: ServiciosPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: ServiciosPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
     expect(find.text('Aún no tienes servicios'), findsOneWidget);
 
@@ -111,7 +116,9 @@ void main() {
     tester,
   ) async {
     final bd = BaseDeDatos(NativeDatabase.memory());
-    await tester.pumpWidget(MaterialApp(home: BloqueosPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: BloqueosPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
     expect(find.textContaining('No hay bloqueos'), findsOneWidget);
 

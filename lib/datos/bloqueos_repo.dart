@@ -129,6 +129,22 @@ Stream<List<Bloqueo>> verBloqueosDesde(BaseDeDatos bd, DateTime desde) {
   return consulta.watch();
 }
 
+// Bloqueos que se cruzan con el rango [desde, hasta) (si solo tocan el borde
+// no cuentan), ordenados por inicio.
+Stream<List<Bloqueo>> verBloqueosEntre(
+  BaseDeDatos bd,
+  DateTime desde,
+  DateTime hasta,
+) {
+  final consulta = bd.select(bd.bloqueos)
+    ..where(
+      (t) =>
+          t.inicio.isSmallerThanValue(hasta) & t.fin.isBiggerThanValue(desde),
+    )
+    ..orderBy([(t) => OrderingTerm(expression: t.inicio)]);
+  return consulta.watch();
+}
+
 String? _limpiar(String? motivo) {
   final m = motivo?.trim();
   return (m == null || m.isEmpty) ? null : m;

@@ -9,6 +9,13 @@ Stream<List<HorarioDia>> verHorarios(BaseDeDatos bd) {
   return consulta.watch();
 }
 
+// Horario de un día (1 = lunes ... 7 = domingo); null si no hay registro.
+Future<HorarioDia?> leerHorarioDia(BaseDeDatos bd, int diaSemana) {
+  return (bd.select(
+    bd.horariosBase,
+  )..where((t) => t.diaSemana.equals(diaSemana))).getSingleOrNull();
+}
+
 Future<void> _guardarSinValidar(
   BaseDeDatos bd, {
   required int diaSemana,

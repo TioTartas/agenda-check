@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/pantallas/clientes_pagina.dart';
 import 'package:agenda_check/pantallas/servicios_pagina.dart';
@@ -36,7 +37,9 @@ class _Home extends StatelessWidget {
       child: TextButton(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => ClientesPagina(bd: bd)),
+          MaterialPageRoute(
+            builder: (_) => ClientesPagina(datos: DatosLocales(bd)),
+          ),
         ),
         child: const Text('Abrir'),
       ),

@@ -9,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../datos/ajustes_respaldo.dart';
-import '../datos/base_de_datos.dart';
+import '../datos/datos.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
@@ -37,9 +37,9 @@ String _haceCuanto(DateTime fecha, DateTime ahora) {
 }
 
 class RespaldoPagina extends StatefulWidget {
-  const RespaldoPagina({super.key, required this.bd, this.copiaAutomatica});
+  const RespaldoPagina({super.key, required this.datos, this.copiaAutomatica});
 
-  final BaseDeDatos bd;
+  final Datos datos;
 
   /// Guarda la copia automática previa; recibe el prefijo del archivo.
   /// Si es null se guarda en la carpeta de documentos de la app.
@@ -63,7 +63,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
 
   Future<void> _cargar() async {
     final ajustes = await AjustesRespaldo.cargar();
-    final efectiva = await ajustes.horaEfectiva(widget.bd);
+    final efectiva = await ajustes.horaEfectiva(widget.datos.baseLocal);
     if (!mounted) return;
     setState(() {
       _ajustes = ajustes;
@@ -96,7 +96,11 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
       final version = '${info.version}+${info.buildNumber}';
       final ahora = DateTime.now();
       final texto = respaldoATexto(
-        await exportarRespaldo(widget.bd, versionApp: version, ahora: ahora),
+        await exportarRespaldo(
+          widget.datos.baseLocal,
+          versionApp: version,
+          ahora: ahora,
+        ),
       );
       final nombre = 'AgendaCheck_respaldo_${_marcaArchivo(ahora)}.json';
       final bytes = utf8.encode(texto);
@@ -123,7 +127,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
       }
       if (hecho) {
         await ajustes.guardarUltimoRespaldo(ahora);
-        await reprogramarRecordatorio(widget.bd);
+        await reprogramarRecordatorio(widget.datos.baseLocal);
         _mensaje('Respaldo guardado.');
       }
     } catch (e) {
@@ -146,14 +150,14 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
     final ajustes = _ajustes;
     if (dia == null || ajustes == null) return;
     await ajustes.guardarRecordatorio(dia, null);
-    final efectiva = await ajustes.horaEfectiva(widget.bd);
+    final efectiva = await ajustes.horaEfectiva(widget.datos.baseLocal);
     if (mounted) {
       setState(() {
         _minutos = efectiva.minutos;
         _esFinDeJornada = efectiva.esFinDeJornada;
       });
     }
-    await reprogramarRecordatorio(widget.bd);
+    await reprogramarRecordatorio(widget.datos.baseLocal);
     await _avisarPermiso();
   }
 
@@ -177,7 +181,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
         _esFinDeJornada = false;
       });
     }
-    await reprogramarRecordatorio(widget.bd);
+    await reprogramarRecordatorio(widget.datos.baseLocal);
     await _avisarPermiso();
   }
 
@@ -192,7 +196,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
       final texto = utf8.decode(bytes);
       final resumen = leerResumen(
         texto,
-        versionBaseDeDatosActual: widget.bd.schemaVersion,
+        versionBaseDeDatosActual: widget.datos.baseLocal.schemaVersion,
       );
       if (!mounted) return;
       final confirmado = await showDialog<bool>(
@@ -226,13 +230,13 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
       if (confirmado != true) return;
       setState(() => _ocupado = true);
       await _hacerCopia('antes_de_importar');
-      await importarRespaldo(widget.bd, texto);
+      await importarRespaldo(widget.datos.baseLocal, texto);
       final creado = resumen.creadoEl;
       if (creado != null) {
         final ajustes = await AjustesRespaldo.cargar();
         await ajustes.guardarUltimoSiMasReciente(creado);
       }
-      await reprogramarRecordatorio(widget.bd);
+      await reprogramarRecordatorio(widget.datos.baseLocal);
       await _cargar();
       _mensaje('Respaldo importado.');
     } catch (e) {
@@ -259,7 +263,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
 
   Future<void> _borrarTodo() async {
     try {
-      final resumen = await resumenActual(widget.bd);
+      final resumen = await resumenActual(widget.datos.baseLocal);
       if (!mounted) return;
       final confirmado = await showDialog<bool>(
         context: context,
@@ -268,8 +272,8 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
       if (confirmado != true) return;
       setState(() => _ocupado = true);
       await _hacerCopia('antes_de_borrar');
-      await borrarTodosLosDatos(widget.bd);
-      await reprogramarRecordatorio(widget.bd);
+      await borrarTodosLosDatos(widget.datos.baseLocal);
+      await reprogramarRecordatorio(widget.datos.baseLocal);
       await _cargar();
       _mensaje('Se borraron todos los datos.');
     } catch (e) {
@@ -316,8 +320,8 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
       if (confirmado != true) return;
       setState(() => _ocupado = true);
       await _hacerCopia('antes_de_datos_ejemplo');
-      await cargarDatosDeEjemplo(widget.bd);
-      await reprogramarRecordatorio(widget.bd);
+      await cargarDatosDeEjemplo(widget.datos.baseLocal);
+      await reprogramarRecordatorio(widget.datos.baseLocal);
       await _cargar();
       _mensaje('Datos de ejemplo cargados.');
     } catch (e) {
@@ -332,7 +336,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
     final info = await PackageInfo.fromPlatform();
     final texto = respaldoATexto(
       await exportarRespaldo(
-        widget.bd,
+        widget.datos.baseLocal,
         versionApp: '${info.version}+${info.buildNumber}',
         ahora: ahora,
       ),
@@ -597,7 +601,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
   Widget build(BuildContext context) {
     final ajustes = _ajustes;
     return ConBarraLateral(
-      bd: widget.bd,
+      datos: widget.datos,
       seccion: Seccion.respaldo,
       child: Scaffold(
         appBar: AppBar(

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/ajustes_respaldo.dart';
 import '../datos/base_de_datos.dart';
-import '../datos/horarios_repo.dart';
 import '../logica/formato.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/barra_lateral.dart';
@@ -23,9 +23,9 @@ const _finPorDefecto = 21 * 60;
 
 // Configuración de la jornada laboral de cada día de la semana.
 class HorarioPagina extends StatelessWidget {
-  const HorarioPagina({super.key, required this.bd});
+  const HorarioPagina({super.key, required this.datos});
 
-  final BaseDeDatos bd;
+  final Datos datos;
 
   void _aviso(BuildContext context, String texto) {
     mostrarMensaje(context, texto);
@@ -58,14 +58,13 @@ class HorarioPagina extends StatelessWidget {
       _aviso(context, 'La hora de fin debe ser después de la de inicio');
       return;
     }
-    await guardarHorarioDia(
-      bd,
+    await datos.horarios.guardarHorarioDia(
       diaSemana: dia,
       abierto: abierto,
       inicioMinutos: inicio,
       finMinutos: fin,
     );
-    await reprogramarRecordatorio(bd);
+    await reprogramarRecordatorio(datos.baseLocal);
   }
 
   Future<void> _cambiarHora(
@@ -129,14 +128,17 @@ class HorarioPagina extends StatelessWidget {
       ),
     );
     if (confirmar != true) return;
-    await aplicarATodosLosDias(bd, inicioMinutos: ini, finMinutos: fi);
-    await reprogramarRecordatorio(bd);
+    await datos.horarios.aplicarATodosLosDias(
+      inicioMinutos: ini,
+      finMinutos: fi,
+    );
+    await reprogramarRecordatorio(datos.baseLocal);
   }
 
   @override
   Widget build(BuildContext context) {
     return ConBarraLateral(
-      bd: bd,
+      datos: datos,
       seccion: Seccion.jornada,
       child: Scaffold(
         appBar: AppBar(
@@ -160,7 +162,7 @@ class HorarioPagina extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 700),
             child: StreamBuilder<List<HorarioDia>>(
-              stream: verHorarios(bd),
+              stream: datos.horarios.verHorarios(),
               builder: (context, snapshot) {
                 if (cargando(snapshot)) return const EsqueletoLista(filas: 7);
                 final porDia = {

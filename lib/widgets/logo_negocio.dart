@@ -3,8 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
-import '../datos/ajustes_repo.dart';
-import '../datos/base_de_datos.dart';
+import '../datos/datos.dart';
 import '../logica/texto.dart';
 
 // Último logo conocido de cada base de datos. Sirve de valor inicial para que
@@ -15,13 +14,13 @@ class _Conocido {
 
 final _conocidos = Expando<_Conocido>('logo');
 
-/// Último logo leído de [bd] (null si no hay o aún no se ha leído).
-Uint8List? logoConocido(BaseDeDatos bd) => _conocidos[bd]?.bytes;
+/// Último logo leído de [datos] (null si no hay o aún no se ha leído).
+Uint8List? logoConocido(Datos datos) => _conocidos[datos.baseLocal]?.bytes;
 
 /// Lee el logo y lo deja como valor inicial; llamar antes de `runApp`.
-Future<void> precargarLogo(BaseDeDatos bd) async {
+Future<void> precargarLogo(Datos datos) async {
   try {
-    _recordar(bd, await leerLogoNegocio(bd));
+    _recordar(datos, await datos.logo.leerLogoNegocio());
   } catch (_) {
     // Sin logo precargado se verán las iniciales hasta que llegue el stream.
   }
@@ -29,8 +28,8 @@ Future<void> precargarLogo(BaseDeDatos bd) async {
 
 // Guarda el logo y devuelve la instancia ya conocida si los bytes son iguales,
 // para que Image.memory no lo vuelva a decodificar ni parpadee.
-Uint8List? _recordar(BaseDeDatos bd, Uint8List? bytes) {
-  final c = _conocidos[bd] ??= _Conocido();
+Uint8List? _recordar(Datos datos, Uint8List? bytes) {
+  final c = _conocidos[datos.baseLocal] ??= _Conocido();
   final previo = c.bytes;
   if (previo != null && bytes != null && listEquals(previo, bytes)) {
     return previo;
@@ -40,8 +39,8 @@ Uint8List? _recordar(BaseDeDatos bd, Uint8List? bytes) {
 }
 
 /// Stream del logo que además mantiene el valor inicial para las pantallas.
-Stream<Uint8List?> flujoLogoNegocio(BaseDeDatos bd) =>
-    verLogoNegocio(bd).map((b) => _recordar(bd, b));
+Stream<Uint8List?> flujoLogoNegocio(Datos datos) =>
+    datos.logo.verLogoNegocio().map((b) => _recordar(datos, b));
 
 /// Cuadro del negocio: su logo (sobre fondo blanco) o, sin logo, las iniciales
 /// del [nombre]. Mide [tamano] x [tamano] (52 por defecto) con esquinas
@@ -49,12 +48,12 @@ Stream<Uint8List?> flujoLogoNegocio(BaseDeDatos bd) =>
 class LogoNegocio extends StatefulWidget {
   const LogoNegocio({
     super.key,
-    required this.bd,
+    required this.datos,
     required this.nombre,
     this.tamano = 52,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final String nombre;
   final double tamano;
 
@@ -63,7 +62,7 @@ class LogoNegocio extends StatefulWidget {
 }
 
 class _LogoNegocioState extends State<LogoNegocio> {
-  late final Stream<Uint8List?> _flujo = flujoLogoNegocio(widget.bd);
+  late final Stream<Uint8List?> _flujo = flujoLogoNegocio(widget.datos);
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +73,7 @@ class _LogoNegocioState extends State<LogoNegocio> {
     final px = (t * MediaQuery.devicePixelRatioOf(context)).round();
     return StreamBuilder<Uint8List?>(
       stream: _flujo,
-      initialData: logoConocido(widget.bd),
+      initialData: logoConocido(widget.datos),
       builder: (context, snap) {
         final logo = snap.data;
         if (logo != null) {

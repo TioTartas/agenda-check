@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../datos/base_de_datos.dart';
+import '../datos/datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/tablas.dart';
 import '../logica/formato.dart';
@@ -19,9 +19,9 @@ DateTime _soloFecha(DateTime d) => DateTime(d.year, d.month, d.day);
 
 // Agenda: citas del día elegido y resumen de los próximos 7 días.
 class AgendaPagina extends StatefulWidget {
-  const AgendaPagina({super.key, required this.bd});
+  const AgendaPagina({super.key, required this.datos});
 
-  final BaseDeDatos bd;
+  final Datos datos;
 
   @override
   State<AgendaPagina> createState() => _AgendaPaginaState();
@@ -50,7 +50,8 @@ class _AgendaPaginaState extends State<AgendaPagina> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => CitaDetallePagina(bd: widget.bd, citaId: d.cita.id),
+        builder: (_) =>
+            CitaDetallePagina(datos: widget.datos, citaId: d.cita.id),
       ),
     );
   }
@@ -61,7 +62,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
       context,
       MaterialPageRoute(
         builder: (_) => CitaFormularioPagina(
-          bd: widget.bd,
+          datos: widget.datos,
           fechaInicial: _dia.isBefore(hoy) ? hoy : _dia,
         ),
       ),
@@ -106,7 +107,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
   Widget _listaDia() {
     final fin = DateTime(_dia.year, _dia.month, _dia.day + 1);
     return StreamBuilder<List<CitaDetalle>>(
-      stream: verCitasEntre(widget.bd, _dia, fin),
+      stream: widget.datos.citas.verCitasEntre(_dia, fin),
       builder: (context, snapshot) {
         if (cargando(snapshot)) return const EsqueletoLista();
         final citas = snapshot.data ?? [];
@@ -159,7 +160,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
     final hoy = _soloFecha(DateTime.now());
     final hasta = DateTime(hoy.year, hoy.month, hoy.day + 7);
     return StreamBuilder<List<CitaDetalle>>(
-      stream: verCitasEntre(widget.bd, hoy, hasta),
+      stream: widget.datos.citas.verCitasEntre(hoy, hasta),
       builder: (context, snapshot) {
         final esperando = cargando(snapshot);
         final citas = (snapshot.data ?? [])
@@ -200,7 +201,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
   @override
   Widget build(BuildContext context) {
     return ConBarraLateral(
-      bd: widget.bd,
+      datos: widget.datos,
       seccion: Seccion.citas,
       child: Scaffold(
         appBar: AppBar(

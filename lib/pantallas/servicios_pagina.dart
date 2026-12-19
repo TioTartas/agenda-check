@@ -1,6 +1,6 @@
-import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
@@ -21,9 +21,9 @@ double? leerPrecio(String texto) {
 
 // Lista de servicios activos.
 class ServiciosPagina extends StatefulWidget {
-  const ServiciosPagina({super.key, required this.bd});
+  const ServiciosPagina({super.key, required this.datos});
 
-  final BaseDeDatos bd;
+  final Datos datos;
 
   @override
   State<ServiciosPagina> createState() => _ServiciosPaginaState();
@@ -38,7 +38,7 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
       context,
       titulo: servicio == null ? 'Nuevo servicio' : 'Editar servicio',
       contenido: (ctx) => ServicioFormulario(
-        bd: widget.bd,
+        datos: widget.datos,
         servicio: servicio,
         alTerminar: () => Navigator.pop(ctx, true),
       ),
@@ -48,13 +48,11 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
 
   @override
   Widget build(BuildContext context) {
-    final bd = widget.bd;
-    final consulta = bd.select(bd.servicios)
-      ..where((t) => t.activo.equals(true))
-      ..orderBy([(t) => OrderingTerm(expression: t.nombre)]);
+    final datos = widget.datos;
+    final consulta = datos.servicios.verServiciosActivos();
 
     return ConBarraLateral(
-      bd: widget.bd,
+      datos: widget.datos,
       seccion: Seccion.servicios,
       child: Scaffold(
         appBar: AppBar(
@@ -80,7 +78,7 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
           label: const Text('Nuevo servicio'),
         ),
         body: StreamBuilder<List<Servicio>>(
-          stream: consulta.watch(),
+          stream: consulta,
           builder: (context, snapshot) {
             if (cargando(snapshot)) return const EsqueletoLista();
             final servicios = snapshot.data ?? [];
@@ -132,12 +130,12 @@ class _ServiciosPaginaState extends State<ServiciosPagina> {
 class ServicioFormulario extends StatefulWidget {
   const ServicioFormulario({
     super.key,
-    required this.bd,
+    required this.datos,
     this.servicio,
     required this.alTerminar,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final Servicio? servicio;
   final VoidCallback alTerminar;
 
@@ -174,24 +172,17 @@ class _ServicioFormularioState extends State<ServicioFormulario> {
     final precio = precioTexto.isEmpty ? null : leerPrecio(precioTexto);
 
     if (widget.servicio == null) {
-      await widget.bd
-          .into(widget.bd.servicios)
-          .insert(
-            ServiciosCompanion.insert(
-              nombre: nombre,
-              duracionMinutos: duracion,
-              precio: Value(precio),
-            ),
-          );
+      await widget.datos.servicios.crearServicio(
+        nombre: nombre,
+        duracionMinutos: duracion,
+        precio: precio,
+      );
     } else {
-      await (widget.bd.update(
-        widget.bd.servicios,
-      )..where((t) => t.id.equals(widget.servicio!.id))).write(
-        ServiciosCompanion(
-          nombre: Value(nombre),
-          duracionMinutos: Value(duracion),
-          precio: Value(precio),
-        ),
+      await widget.datos.servicios.editarServicio(
+        widget.servicio!.id,
+        nombre: nombre,
+        duracionMinutos: duracion,
+        precio: precio,
       );
     }
     if (mounted) widget.alTerminar();
@@ -219,9 +210,7 @@ class _ServicioFormularioState extends State<ServicioFormulario> {
     );
     if (confirmar != true) return;
 
-    await (widget.bd.update(widget.bd.servicios)
-          ..where((t) => t.id.equals(widget.servicio!.id)))
-        .write(const ServiciosCompanion(activo: Value(false)));
+    await widget.datos.servicios.desactivarServicio(widget.servicio!.id);
     if (mounted) widget.alTerminar();
   }
 

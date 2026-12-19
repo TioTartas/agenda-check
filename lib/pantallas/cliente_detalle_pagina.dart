@@ -1,6 +1,6 @@
-import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/fidelidad_repo.dart';
@@ -17,9 +17,9 @@ import 'cita_formulario_pagina.dart';
 
 // Ficha de un cliente: crear (si no se pasa cliente) o editar, con su historial de citas.
 class ClienteDetallePagina extends StatefulWidget {
-  const ClienteDetallePagina({super.key, required this.bd, this.cliente});
+  const ClienteDetallePagina({super.key, required this.datos, this.cliente});
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final Cliente? cliente;
 
   @override
@@ -71,27 +71,20 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
 
     final int id;
     if (widget.cliente == null) {
-      id = await widget.bd
-          .into(widget.bd.clientes)
-          .insert(
-            ClientesCompanion.insert(
-              nombre: nombre,
-              telefono: Value(telefono),
-              cumpleanos: Value(_cumpleanos),
-              notas: Value(notas),
-            ),
-          );
+      id = await widget.datos.clientes.crearCliente(
+        nombre: nombre,
+        telefono: telefono,
+        cumpleanos: _cumpleanos,
+        notas: notas,
+      );
     } else {
       id = widget.cliente!.id;
-      await (widget.bd.update(
-        widget.bd.clientes,
-      )..where((t) => t.id.equals(widget.cliente!.id))).write(
-        ClientesCompanion(
-          nombre: Value(nombre),
-          telefono: Value(telefono),
-          cumpleanos: Value(_cumpleanos),
-          notas: Value(notas),
-        ),
+      await widget.datos.clientes.editarCliente(
+        id,
+        nombre: nombre,
+        telefono: telefono,
+        cumpleanos: _cumpleanos,
+        notas: notas,
       );
     }
     if (mounted) Navigator.pop(context, id);
@@ -189,12 +182,12 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
             ),
             if (editando) ...[
               const SizedBox(height: 32),
-              _TarjetaFidelidad(bd: widget.bd, clienteId: cliente.id),
+              _TarjetaFidelidad(datos: widget.datos, clienteId: cliente.id),
               const SizedBox(height: 24),
-              _TarjetaPremios(bd: widget.bd, clienteId: cliente.id),
+              _TarjetaPremios(datos: widget.datos, clienteId: cliente.id),
               const SizedBox(height: 24),
               StreamBuilder<List<CitaDetalle>>(
-                stream: verCitasDeCliente(widget.bd, cliente.id),
+                stream: widget.datos.citas.verCitasDeCliente(cliente.id),
                 builder: (context, snapshot) {
                   if (cargando(snapshot)) {
                     return const EsqueletoLista(filas: 3, avatar: false);
@@ -246,8 +239,10 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            CitaFormularioPagina(bd: widget.bd, clienteInicial: widget.cliente),
+        builder: (_) => CitaFormularioPagina(
+          datos: widget.datos,
+          clienteInicial: widget.cliente,
+        ),
       ),
     );
   }
@@ -302,7 +297,8 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina> {
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => CitaDetallePagina(bd: widget.bd, citaId: c.cita.id),
+            builder: (_) =>
+                CitaDetallePagina(datos: widget.datos, citaId: c.cita.id),
           ),
         ),
       ),
@@ -321,9 +317,9 @@ Future<void> _intentar(BuildContext context, Future<void> Function() f) async {
 
 // Tarjeta de fidelidad del cliente, con su promoción.
 class _TarjetaFidelidad extends StatelessWidget {
-  const _TarjetaFidelidad({required this.bd, required this.clienteId});
+  const _TarjetaFidelidad({required this.datos, required this.clienteId});
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final int clienteId;
 
   Future<void> _reiniciar(BuildContext context) async {
@@ -346,14 +342,14 @@ class _TarjetaFidelidad extends StatelessWidget {
         ],
       ),
     );
-    if (confirmado == true) await reiniciarContador(bd, clienteId);
+    if (confirmado == true) await datos.fidelidad.reiniciarContador(clienteId);
   }
 
   Future<void> _elegir(BuildContext context, ResumenFidelidad r) async {
     final actual = r.promocion;
-    final promos = (await verPromociones(
-      bd,
-    ).first).where((p) => p.id != actual?.id).toList();
+    final promos = (await datos.promociones.verPromociones().first)
+        .where((p) => p.id != actual?.id)
+        .toList();
     if (!context.mounted) return;
     int? seleccion;
     var conservar = true;
@@ -439,7 +435,11 @@ class _TarjetaFidelidad extends StatelessWidget {
     if (res == null || !context.mounted) return;
     await _intentar(
       context,
-      () => suscribir(bd, clienteId, res.$1, conservarVisitas: res.$2),
+      () => datos.fidelidad.suscribir(
+        clienteId,
+        res.$1,
+        conservarVisitas: res.$2,
+      ),
     );
   }
 
@@ -462,7 +462,7 @@ class _TarjetaFidelidad extends StatelessWidget {
       ),
     );
     if (ok == true && context.mounted) {
-      await _intentar(context, () => desuscribir(bd, clienteId));
+      await _intentar(context, () => datos.fidelidad.desuscribir(clienteId));
     }
   }
 
@@ -543,7 +543,7 @@ class _TarjetaFidelidad extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: StreamBuilder<ResumenFidelidad>(
-          stream: verFidelidad(bd, clienteId),
+          stream: datos.fidelidad.verFidelidad(clienteId),
           builder: (context, snapshot) {
             final r = snapshot.data;
             if (r == null) return const EsqueletoTarjeta(alto: 80);
@@ -557,13 +557,13 @@ class _TarjetaFidelidad extends StatelessWidget {
 
 // Premios ganados por el cliente, con opción de marcarlos como reclamados.
 class _TarjetaPremios extends StatelessWidget {
-  const _TarjetaPremios({required this.bd, required this.clienteId});
+  const _TarjetaPremios({required this.datos, required this.clienteId});
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final int clienteId;
 
   Future<void> _reclamar(BuildContext context, Premio premio) async {
-    final citas = await citasParaReclamar(bd, clienteId);
+    final citas = await datos.fidelidad.citasParaReclamar(clienteId);
     if (!context.mounted) return;
     final citaId = await showDialog<int>(
       context: context,
@@ -597,7 +597,10 @@ class _TarjetaPremios extends StatelessWidget {
       ),
     );
     if (citaId == null || !context.mounted) return;
-    await _intentar(context, () => reclamarPremio(bd, premio.id, citaId));
+    await _intentar(
+      context,
+      () => datos.fidelidad.reclamarPremio(premio.id, citaId),
+    );
   }
 
   Widget _fila(BuildContext context, Premio p, Map<int, Promocion> promos) {
@@ -637,13 +640,13 @@ class _TarjetaPremios extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: StreamBuilder<List<Promocion>>(
-          stream: verPromociones(bd, soloActivas: false),
+          stream: datos.promociones.verPromociones(soloActivas: false),
           builder: (context, snapPromos) {
             final promos = {
               for (final p in snapPromos.data ?? <Promocion>[]) p.id: p,
             };
             return StreamBuilder<List<Premio>>(
-              stream: verPremios(bd, clienteId),
+              stream: datos.fidelidad.verPremios(clienteId),
               builder: (context, snap) {
                 if (cargando(snap) || cargando(snapPromos)) {
                   return const EsqueletoTarjeta(alto: 80);

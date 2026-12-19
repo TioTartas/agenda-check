@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/horarios_repo.dart';
 import 'package:agenda_check/pantallas/horario_pagina.dart';
@@ -77,7 +78,9 @@ void main() {
   });
 
   testWidgets('muestra los días cerrados con la bd vacía', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: HorarioPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: HorarioPagina(datos: DatosLocales(bd))),
+    );
     await tester.pump();
     expect(find.text('Lunes'), findsOneWidget);
     expect(find.text('Cerrado'), findsWidgets);

@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/citas_repo.dart';
 import 'package:agenda_check/datos/promociones_repo.dart';
@@ -77,7 +78,9 @@ void main() {
     final bd = (await tester.runAsync(
       () async => BaseDeDatos(NativeDatabase.memory()),
     ))!;
-    await tester.pumpWidget(MaterialApp(home: InicioPagina(bd: bd)));
+    await tester.pumpWidget(
+      MaterialApp(home: InicioPagina(datos: DatosLocales(bd))),
+    );
     await _esperar(tester);
     expect(
       find.byWidgetPredicate((w) => w is Hero && w.tag == 'seccion-citas'),
@@ -99,7 +102,7 @@ void main() {
     }))!;
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: CalendarioInicio(bd: bd)),
+        home: Scaffold(body: CalendarioInicio(datos: DatosLocales(bd))),
       ),
     );
     await _esperar(tester);
@@ -129,7 +132,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: CitaDetallePagina(
-          bd: bd,
+          datos: DatosLocales(bd),
           citaId: inicial.cita.id,
           inicial: inicial,
         ),
@@ -153,7 +156,7 @@ void main() {
     final id = (await tester.runAsync(() => _cita(bd, premio: true)))!;
     await tester.pumpWidget(
       MaterialApp(
-        home: CitaDetallePagina(bd: bd, citaId: id),
+        home: CitaDetallePagina(datos: DatosLocales(bd), citaId: id),
       ),
     );
     await _esperar(tester);
@@ -176,7 +179,7 @@ void main() {
     final id = (await tester.runAsync(() => _cita(bd)))!;
     await tester.pumpWidget(
       MaterialApp(
-        home: CitaDetallePagina(bd: bd, citaId: id),
+        home: CitaDetallePagina(datos: DatosLocales(bd), citaId: id),
       ),
     );
     await _esperar(tester);

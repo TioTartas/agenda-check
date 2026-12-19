@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../datos/base_de_datos.dart';
+import '../datos/datos.dart';
 import '../datos/promociones_repo.dart';
 import '../logica/formato.dart';
 import '../widgets/avatar_iniciales.dart';
@@ -12,9 +12,9 @@ import 'cliente_detalle_pagina.dart';
 
 // Clientes con premios por entregar, los que más esperan primero.
 class PremiosPendientesPagina extends StatefulWidget {
-  const PremiosPendientesPagina({super.key, required this.bd, this.reloj});
+  const PremiosPendientesPagina({super.key, required this.datos, this.reloj});
 
-  final BaseDeDatos bd;
+  final Datos datos;
   // Reloj para "hace N días"; por defecto la hora real.
   final DateTime Function()? reloj;
 
@@ -29,12 +29,12 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
 
   @override
   Widget build(BuildContext context) {
-    final bd = widget.bd;
+    final datos = widget.datos;
     final reloj = widget.reloj;
     return Scaffold(
       appBar: AppBar(title: const Text('Premios por entregar')),
       body: StreamBuilder<List<PremiosDeCliente>>(
-        stream: verPremiosPendientes(bd),
+        stream: datos.fidelidad.verPremiosPendientes(),
         builder: (context, snap) {
           if (cargando(snap)) return const EsqueletoLista();
           final lista = snap.data;
@@ -61,8 +61,10 @@ class _PremiosPendientesPaginaState extends State<PremiosPendientesPagina> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        ClienteDetallePagina(bd: bd, cliente: lista[i].cliente),
+                    builder: (_) => ClienteDetallePagina(
+                      datos: datos,
+                      cliente: lista[i].cliente,
+                    ),
                   ),
                 ),
               ),

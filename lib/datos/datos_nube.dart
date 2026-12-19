@@ -1,0 +1,165 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'avisos_cambios.dart';
+import 'base_de_datos.dart';
+import 'contexto_nube.dart';
+import 'datos.dart';
+import 'datos_locales.dart';
+import 'nube_catalogo.dart';
+import 'nube_otros.dart';
+import 'sesion.dart';
+
+// Implementación de [Datos] sobre Supabase para un negocio.
+//
+// Fase 25b: el catálogo (clientes, servicios, horarios, bloqueos, promociones y
+// ajustes) es real. Las citas llegan en la fase 26 y el logo y las imágenes en
+// la 27: por ahora citas y fidelidad dan resultados vacíos o avisan que no
+// están disponibles, y logo y adjuntos siguen en la base local.
+class DatosNube implements DatosConCierre {
+  DatosNube({
+    required this.cliente,
+    required this.negocio,
+    required this.baseLocal,
+    bool escucharServidor = true,
+    AvisosCambios? avisos,
+  }) : avisos = avisos ?? AvisosCambios() {
+    final contexto = ContextoNube(
+      cliente: cliente,
+      negocioId: negocio.id,
+      avisos: this.avisos,
+    );
+    final horarios = HorariosNube(contexto);
+    final bloqueos = BloqueosNube(contexto);
+    this.horarios = horarios;
+    this.bloqueos = bloqueos;
+    clientes = ClientesNube(contexto);
+    servicios = ServiciosNube(contexto);
+    promociones = PromocionesNube(contexto);
+    ajustes = AjustesNube(contexto);
+    citas = CitasNube(horarios, bloqueos);
+    fidelidad = FidelidadNube(contexto);
+    tablero = TableroNube(contexto, horarios, bloqueos);
+    _local = DatosLocales(baseLocal);
+    if (escucharServidor) _escucharServidor();
+  }
+
+  final SupabaseClient cliente;
+  final NegocioActivo negocio;
+  final AvisosCambios avisos;
+
+  @override
+  final BaseDeDatos baseLocal;
+
+  late final DatosLocales _local;
+  RealtimeChannel? _canal;
+  bool _yaSuscrito = false;
+  bool _cerrado = false;
+
+  @override
+  late final DatosClientes clientes;
+  @override
+  late final DatosServicios servicios;
+  @override
+  late final DatosHorarios horarios;
+  @override
+  late final DatosBloqueos bloqueos;
+  @override
+  late final DatosPromociones promociones;
+  @override
+  late final DatosAjustes ajustes;
+  @override
+  late final DatosCitas citas;
+  @override
+  late final DatosFidelidad fidelidad;
+  @override
+  late final DatosTablero tablero;
+
+  // Fase 27: por ahora siguen en la base local.
+  @override
+  DatosLogo get logo => _local.logo;
+  @override
+  DatosAdjuntos get adjuntos => _local.adjuntos;
+
+  // Un canal por negocio. Los eventos solo avisan de la tabla que cambió (no se
+  // usa su contenido): la app vuelve a leer. Un fallo de Realtime nunca rompe
+  // la app: sin avisos en vivo, las escrituras propias siguen avisando.
+  void _escucharServidor() {
+    try {
+      final canal = cliente.channel('catalogo-negocio-${negocio.id}');
+      void alta(String tabla, String columna) {
+        final filtro = PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: columna,
+          value: negocio.id,
+        );
+        for (final evento in [
+          PostgresChangeEvent.insert,
+          PostgresChangeEvent.update,
+        ]) {
+          canal.onPostgresChanges(
+            event: evento,
+            schema: 'public',
+            table: tabla,
+            filter: filtro,
+            callback: (_) => _avisarSeguro(tabla),
+          );
+        }
+      }
+
+      alta('negocios', 'id');
+      for (final tabla in [
+        'clientes',
+        'servicios',
+        'horarios_base',
+        'bloqueos',
+        'promociones',
+        'ajustes',
+      ]) {
+        alta(tabla, 'negocio_id');
+      }
+      // Los borrados no se pueden filtrar por negocio (solo traen la llave):
+      // se escuchan sin filtro y únicamente donde se borra de verdad.
+      for (final tabla in ['bloqueos', 'ajustes']) {
+        canal.onPostgresChanges(
+          event: PostgresChangeEvent.delete,
+          schema: 'public',
+          table: tabla,
+          callback: (_) => _avisarSeguro(tabla),
+        );
+      }
+      canal.subscribe((estado, _) {
+        if (estado != RealtimeSubscribeStatus.subscribed || _cerrado) return;
+        // Al suscribirse (y al reconectar) se relee todo para recuperar lo que
+        // pasó sin avisos. La primera vez no se repiten las lecturas en curso.
+        final primera = !_yaSuscrito;
+        _yaSuscrito = true;
+        unawaited(avisos.refrescarTodo(omitirEnCurso: primera));
+      });
+      _canal = canal;
+    } catch (_) {
+      // Sin avisos en vivo la app sigue funcionando.
+    }
+  }
+
+  void _avisarSeguro(String tabla) {
+    try {
+      avisos.avisar({tabla});
+    } catch (_) {}
+  }
+
+  @override
+  void cerrar() {
+    if (_cerrado) return;
+    _cerrado = true;
+    avisos.cerrar();
+    final canal = _canal;
+    _canal = null;
+    if (canal != null) {
+      try {
+        unawaited(cliente.removeChannel(canal).then((_) {}, onError: (_) {}));
+      } catch (_) {}
+    }
+  }
+}

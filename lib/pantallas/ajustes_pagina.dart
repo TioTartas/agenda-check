@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/adjuntos_almacen.dart';
 import '../datos/ajustes_repo.dart';
-import '../datos/base_de_datos.dart';
 import '../datos/sesion.dart';
 import '../logica/tema.dart';
 import '../widgets/logo_negocio.dart';
@@ -18,11 +18,11 @@ import 'elige_contrasena_pagina.dart';
 class AjustesPagina extends StatefulWidget {
   const AjustesPagina({
     super.key,
-    required this.bd,
+    required this.datos,
     this.elegirImagenes = elegirUnaImagenDeGaleria,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   // Abre la galería para elegir el logo (se sustituye en pruebas).
   final ElegirImagenes elegirImagenes;
 
@@ -32,14 +32,15 @@ class AjustesPagina extends StatefulWidget {
 
 class _AjustesPaginaState extends State<AjustesPagina> {
   final _nombre = TextEditingController();
-  late final Stream<AjustesNegocio> _flujo = verAjustesNegocio(widget.bd);
-  late final Stream<Uint8List?> _flujoLogo = flujoLogoNegocio(widget.bd);
+  late final Stream<AjustesNegocio> _flujo = widget.datos.ajustes
+      .verAjustesNegocio();
+  late final Stream<Uint8List?> _flujoLogo = flujoLogoNegocio(widget.datos);
   bool _nombreCargado = false;
 
   @override
   void initState() {
     super.initState();
-    leerAjustesNegocio(widget.bd).then((a) {
+    widget.datos.ajustes.leerAjustesNegocio().then((a) {
       if (!mounted || _nombreCargado) return;
       _nombreCargado = true;
       _nombre.text = a.nombre;
@@ -62,7 +63,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
 
   Future<void> _guardarNombre() async {
     try {
-      await guardarNombreNegocio(widget.bd, _nombre.text);
+      await widget.datos.ajustes.guardarNombreNegocio(_nombre.text);
       _nombreCargado = true;
       _nombre.text = _nombre.text.trim();
       _mensaje('Nombre guardado.');
@@ -82,7 +83,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
         MaterialPageRoute(builder: (_) => AjustarLogoPagina(bytes: bytes)),
       );
       if (png == null) return;
-      await guardarLogoNegocio(widget.bd, png);
+      await widget.datos.logo.guardarLogoNegocio(png);
       _mensaje('Logo guardado.');
     } catch (e) {
       _mensaje(_textoError(e));
@@ -109,7 +110,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     );
     if (ok != true) return;
     try {
-      await quitarLogoNegocio(widget.bd);
+      await widget.datos.logo.quitarLogoNegocio();
       _mensaje('Logo quitado.');
     } catch (e) {
       _mensaje(_textoError(e));
@@ -200,7 +201,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     );
     if (ok != true) return;
     try {
-      await restablecerApariencia(widget.bd);
+      await widget.datos.ajustes.restablecerApariencia();
       _mensaje('Colores restablecidos.');
     } catch (e) {
       _mensaje(_textoError(e));
@@ -317,13 +318,13 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                           const SizedBox(height: 12),
                           StreamBuilder<Uint8List?>(
                             stream: _flujoLogo,
-                            initialData: logoConocido(widget.bd),
+                            initialData: logoConocido(widget.datos),
                             builder: (context, snapLogo) {
                               final hayLogo = snapLogo.data != null;
                               return Row(
                                 children: [
                                   LogoNegocio(
-                                    bd: widget.bd,
+                                    datos: widget.datos,
                                     nombre: a.nombre,
                                     tamano: 64,
                                   ),
@@ -383,7 +384,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                                 ],
                                 valor: a.oscuro,
                                 onChanged: (v) =>
-                                    guardarModoOscuro(widget.bd, v),
+                                    widget.datos.ajustes.guardarModoOscuro(v),
                               ),
                             ],
                           ),
@@ -391,15 +392,21 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                           _filaColor(
                             'Color principal',
                             a.colorPrincipal,
-                            (c) => guardarColores(widget.bd, principal: c),
+                            (c) => widget.datos.ajustes.guardarColores(
+                              principal: c,
+                            ),
                             _paleta,
                           ),
                           _filaColor(
                             'Color del texto',
                             a.colorTexto,
                             (c) => a.oscuro
-                                ? guardarColores(widget.bd, textoOscuro: c)
-                                : guardarColores(widget.bd, textoClaro: c),
+                                ? widget.datos.ajustes.guardarColores(
+                                    textoOscuro: c,
+                                  )
+                                : widget.datos.ajustes.guardarColores(
+                                    textoClaro: c,
+                                  ),
                             _paletaTexto,
                           ),
                           if (contraste(

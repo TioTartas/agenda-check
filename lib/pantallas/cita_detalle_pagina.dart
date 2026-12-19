@@ -3,6 +3,7 @@ import 'dart:io' show File;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/adjuntos_almacen.dart';
 import '../datos/adjuntos_repo.dart';
 import '../datos/base_de_datos.dart';
@@ -26,13 +27,13 @@ import 'visor_imagenes_pagina.dart';
 class CitaDetallePagina extends StatelessWidget {
   const CitaDetallePagina({
     super.key,
-    required this.bd,
+    required this.datos,
     required this.citaId,
     this.inicial,
     this.elegirImagenes = elegirImagenesDeGaleria,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final int citaId;
   // Detalle ya cargado (viene del calendario) para pintar el primer frame.
   final CitaDetalle? inicial;
@@ -67,7 +68,7 @@ class CitaDetallePagina extends StatelessWidget {
       ),
     );
     if (confirmar == true && context.mounted) {
-      await _accion(context, () => cancelarCita(bd, citaId));
+      await _accion(context, () => datos.citas.cancelarCita(citaId));
     }
   }
 
@@ -80,7 +81,7 @@ class CitaDetallePagina extends StatelessWidget {
     final completada = estado == EstadoCita.completada;
     var pendientes = 0;
     if (completada) {
-      final resumen = await verFidelidad(bd, d.cliente.id).first;
+      final resumen = await datos.fidelidad.verFidelidad(d.cliente.id).first;
       pendientes = resumen.premiosPendientes;
       if (!context.mounted) return;
     }
@@ -135,18 +136,23 @@ class CitaDetallePagina extends StatelessWidget {
     await _accion(context, () async {
       if (usarPremio) {
         // Se reclama el pendiente más antiguo (el último de la lista).
-        final pend = (await verPremios(
-          bd,
-          d.cliente.id,
-        ).first).where((p) => p.reclamadoEl == null).toList();
+        final pend = (await datos.fidelidad.verPremios(d.cliente.id).first)
+            .where((p) => p.reclamadoEl == null)
+            .toList();
         if (pend.isNotEmpty) {
-          final promos = await verPromociones(bd, soloActivas: false).first;
+          final promos = await datos.promociones
+              .verPromociones(soloActivas: false)
+              .first;
           for (final pr in promos) {
             if (pr.id == pend.last.promocionId) usado = pr;
           }
         }
       }
-      ganado = await marcarEstado(bd, citaId, estado, usarPremio: usarPremio);
+      ganado = await datos.citas.marcarEstado(
+        citaId,
+        estado,
+        usarPremio: usarPremio,
+      );
       ok = true;
     });
     if (!ok || !context.mounted) return;
@@ -156,7 +162,9 @@ class CitaDetallePagina extends StatelessWidget {
       if (premio != null) {
         // Premio ganado: solo la celebración (sin segundo diálogo).
         Promocion? promo;
-        final promos = await verPromociones(bd, soloActivas: false).first;
+        final promos = await datos.promociones
+            .verPromociones(soloActivas: false)
+            .first;
         for (final pr in promos) {
           if (pr.id == premio.promocionId) promo = pr;
         }
@@ -185,7 +193,7 @@ class CitaDetallePagina extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               _ResumenFidelidadCita(
-                bd: bd,
+                datos: datos,
                 clienteId: d.cliente.id,
                 premioUsado: usado,
               ),
@@ -259,7 +267,7 @@ class CitaDetallePagina extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Cita')),
       body: StreamBuilder<CitaDetalle?>(
-        stream: verCita(bd, citaId),
+        stream: datos.citas.verCita(citaId),
         initialData: inicial,
         builder: (context, snapshot) {
           if (cargando(snapshot)) {
@@ -306,7 +314,7 @@ class CitaDetallePagina extends StatelessWidget {
                     _fila(Icons.notes, 'Notas', c.notas!),
                   const SizedBox(height: 8),
                   _SeccionImagenes(
-                    bd: bd,
+                    datos: datos,
                     citaId: citaId,
                     elegirImagenes: elegirImagenes,
                     avisoBorrado: c.estado == EstadoCita.programada
@@ -325,8 +333,10 @@ class CitaDetallePagina extends StatelessWidget {
                           onPressed: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  CitaFormularioPagina(bd: bd, reprogramar: d),
+                              builder: (_) => CitaFormularioPagina(
+                                datos: datos,
+                                reprogramar: d,
+                              ),
                             ),
                           ),
                         ),
@@ -385,12 +395,12 @@ class CitaDetallePagina extends StatelessWidget {
 // resumen al construirse, es decir, después de marcar, e incluye esta cita.
 class _ResumenFidelidadCita extends StatelessWidget {
   const _ResumenFidelidadCita({
-    required this.bd,
+    required this.datos,
     required this.clienteId,
     this.premioUsado,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final int clienteId;
   final Promocion? premioUsado;
 
@@ -406,7 +416,7 @@ class _ResumenFidelidadCita extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         FutureBuilder<ResumenFidelidad>(
-          future: verFidelidad(bd, clienteId).first,
+          future: datos.fidelidad.verFidelidad(clienteId).first,
           builder: (context, snapshot) {
             final r = snapshot.data;
             if (r == null) return const Text('...');
@@ -452,13 +462,13 @@ class _ResumenFidelidadCita extends StatelessWidget {
 // visor) quitar. Se ve en cualquier estado de la cita.
 class _SeccionImagenes extends StatelessWidget {
   const _SeccionImagenes({
-    required this.bd,
+    required this.datos,
     required this.citaId,
     required this.elegirImagenes,
     this.avisoBorrado,
   });
 
-  final BaseDeDatos bd;
+  final Datos datos;
   final int citaId;
   final ElegirImagenes elegirImagenes;
   // Fecha en que se borrarán las imágenes; null si la cita sigue programada.
@@ -468,7 +478,7 @@ class _SeccionImagenes extends StatelessWidget {
     try {
       final rutas = await elegirImagenes(maxAdjuntosPorCita - actuales);
       if (rutas.isEmpty) return;
-      await agregarAdjuntos(bd, almacenAdjuntos, citaId, rutas);
+      await datos.adjuntos.agregarAdjuntos(citaId, rutas);
     } on ArgumentError catch (e) {
       if (!context.mounted) return;
       mostrarMensaje(context, '${e.message}', error: true);
@@ -488,7 +498,7 @@ class _SeccionImagenes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<CitaAdjunto>>(
-      stream: verAdjuntos(bd, citaId),
+      stream: datos.adjuntos.verAdjuntos(citaId),
       builder: (context, snapshot) {
         final lista = snapshot.data ?? const <CitaAdjunto>[];
         final archivos = [
@@ -538,7 +548,7 @@ class _SeccionImagenes extends StatelessWidget {
                 (a) => almacenAdjuntos.archivo(a.archivo).path == archivo.path,
               );
               if (fila.isNotEmpty) {
-                await quitarAdjunto(bd, almacenAdjuntos, fila.first.id);
+                await datos.adjuntos.quitarAdjunto(fila.first.id);
               }
             },
           ),

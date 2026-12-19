@@ -1,8 +1,7 @@
-import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/datos.dart';
 import '../datos/base_de_datos.dart';
-import '../datos/disponibilidad_repo.dart';
 import '../logica/formato.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/barra_lateral.dart';
@@ -10,20 +9,17 @@ import '../widgets/icono_redondeado.dart';
 
 // Consulta de horas libres según servicio y fecha (solo lectura por ahora).
 class DisponibilidadPagina extends StatefulWidget {
-  const DisponibilidadPagina({super.key, required this.bd});
+  const DisponibilidadPagina({super.key, required this.datos});
 
-  final BaseDeDatos bd;
+  final Datos datos;
 
   @override
   State<DisponibilidadPagina> createState() => _DisponibilidadPaginaState();
 }
 
 class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
-  late final Future<List<Servicio>> _servicios =
-      (widget.bd.select(widget.bd.servicios)
-            ..where((t) => t.activo.equals(true))
-            ..orderBy([(t) => OrderingTerm(expression: t.nombre)]))
-          .get();
+  late final Future<List<Servicio>> _servicios = widget.datos.servicios
+      .leerServiciosActivos();
   late final DateTime _hoy = DateTime(
     DateTime.now().year,
     DateTime.now().month,
@@ -45,11 +41,8 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
   Future<({bool abierto, List<DateTime> horas})> _calcular(
     Servicio servicio,
   ) async {
-    final horario = await (widget.bd.select(
-      widget.bd.horariosBase,
-    )..where((t) => t.diaSemana.equals(_fecha.weekday))).getSingleOrNull();
-    final horas = await horasDisponibles(
-      widget.bd,
+    final horario = await widget.datos.horarios.leerHorarioDia(_fecha.weekday);
+    final horas = await widget.datos.citas.horasDisponibles(
       fecha: _fecha,
       duracionMinutos: servicio.duracionMinutos,
     );
@@ -84,7 +77,7 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
   @override
   Widget build(BuildContext context) {
     return ConBarraLateral(
-      bd: widget.bd,
+      datos: widget.datos,
       seccion: Seccion.disponibilidad,
       child: Scaffold(
         appBar: AppBar(
