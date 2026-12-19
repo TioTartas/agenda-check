@@ -6,11 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/adjuntos_almacen.dart';
 import '../datos/ajustes_repo.dart';
 import '../datos/base_de_datos.dart';
+import '../datos/sesion.dart';
 import '../logica/tema.dart';
 import '../widgets/logo_negocio.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/selector_capsula.dart';
+import '../widgets/sesion_scope.dart';
 import 'ajustar_logo_pagina.dart';
+import 'elige_contrasena_pagina.dart';
 
 class AjustesPagina extends StatefulWidget {
   const AjustesPagina({
@@ -113,6 +116,49 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     }
   }
 
+  Future<void> _cambiarContrasena(ControlSesion control) async {
+    final cambio = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            EligeContrasenaPagina(sesion: control.servicio, obligatorio: false),
+      ),
+    );
+    if (cambio == true) _mensaje('Contraseña cambiada.');
+  }
+
+  Future<void> _cerrarSesion(ControlSesion control) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text(
+          'Tus datos guardados en este dispositivo no se borran. Para volver '
+          'a entrar necesitarás tu correo y tu contraseña.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final navegador = Navigator.of(context);
+    try {
+      await control.servicio.salir();
+      // La puerta vuelve a Entrar sola; aquí se cierran las páginas apiladas.
+      navegador.popUntil((r) => r.isFirst);
+    } catch (e) {
+      _mensaje(e is ErrorSesion ? e.mensaje : _textoError(e));
+    }
+  }
+
   Future<void> _elegirColor(
     String titulo,
     int actual,
@@ -180,6 +226,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final control = SesionScope.maybeDe(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
       body: Center(
@@ -193,6 +240,53 @@ class _AjustesPaginaState extends State<AjustesPagina> {
               return ListView(
                 padding: const EdgeInsets.all(24),
                 children: [
+                  if (control != null) ...[
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Cuenta', style: tema.textTheme.titleMedium),
+                            const SizedBox(height: 8),
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.mail_outline),
+                              title: const Text('Correo'),
+                              subtitle: Text(
+                                control.servicio.usuarioActual?.correo ?? '',
+                              ),
+                            ),
+                            if (control.negocio != null)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.storefront_outlined),
+                                title: const Text('Negocio activo'),
+                                subtitle: Text(control.negocio!.nombre),
+                              ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 8,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () => _cambiarContrasena(control),
+                                  icon: const Icon(Icons.lock_outline),
+                                  label: const Text('Cambiar contraseña'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () => _cerrarSesion(control),
+                                  icon: const Icon(Icons.logout),
+                                  label: const Text('Cerrar sesión'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),

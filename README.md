@@ -150,10 +150,21 @@ tool/            Generador de los íconos de la app
 
 Requiere Flutter (canal estable) y el SDK de Android.
 
+La app pide iniciar sesión con una cuenta del servidor (Supabase). Para ello hace falta crear `config/supabase.dev.json` (no se sube al repositorio) con la dirección y la llave pública de tu proyecto:
+
+```json
+{
+  "SUPABASE_URL": "https://<ref>.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_..."
+}
+```
+
 ```
 flutter pub get
-flutter run
+flutter run --dart-define-from-file=config/supabase.dev.json
 ```
+
+Sin ese archivo la app abre con el aviso "Falta la configuración del servidor".
 
 ### Pruebas
 
@@ -164,7 +175,7 @@ flutter test
 ### Generar el APK
 
 ```
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=config/supabase.dev.json
 ```
 
 - Si existe `android/key.properties`, el APK se firma con la llave oficial. Si no existe, se firma con la llave de depuración, así que cualquiera puede compilar el proyecto.

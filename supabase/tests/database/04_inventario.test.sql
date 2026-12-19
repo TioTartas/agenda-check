@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(7);
 
 -- 11. Inventario: toda tabla de public tiene RLS y anon no tiene permisos.
 select is(
@@ -31,6 +31,22 @@ select is(
 select ok(
   not has_schema_privilege('anon', 'privado', 'usage'),
   'anon no puede usar el esquema privado'
+);
+
+-- service_role (Edge Function invitar-negocio): solo lo necesario.
+select ok(
+  has_table_privilege('service_role', 'public.negocios', 'select')
+  and has_table_privilege('service_role', 'public.negocios', 'insert')
+  and has_table_privilege('service_role', 'public.negocios', 'delete')
+  and has_table_privilege('service_role', 'public.miembros', 'select')
+  and has_table_privilege('service_role', 'public.miembros', 'insert')
+  and has_table_privilege('service_role', 'public.miembros', 'delete'),
+  'service_role puede leer, insertar y borrar en negocios y miembros'
+);
+select ok(
+  not has_table_privilege('service_role', 'public.negocios', 'update, truncate')
+  and not has_table_privilege('service_role', 'public.miembros', 'update, truncate'),
+  'service_role no puede actualizar ni vaciar negocios y miembros'
 );
 
 select * from finish();

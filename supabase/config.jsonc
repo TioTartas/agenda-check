@@ -465,6 +465,13 @@
     // },
   },
 
+  // La protege el token de administrador (x-admin-token), no un JWT.
+  "functions": {
+    "admin-cuentas": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,
