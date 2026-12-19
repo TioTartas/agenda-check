@@ -26,7 +26,8 @@ abstract class Datos {
   DatosCitas get citas;
   DatosFidelidad get fidelidad;
   DatosTablero get tablero;
-  DatosAdjuntos get adjuntos;
+  // Imágenes de las citas. Null si no están disponibles (nube, hasta la fase 27).
+  DatosAdjuntos? get adjuntos;
 
   // Subida de un respaldo a la nube. Null con datos locales.
   DatosSubida? get subida;

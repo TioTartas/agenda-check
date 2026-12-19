@@ -5,6 +5,7 @@ import 'package:agenda_check/datos/adjuntos_almacen.dart';
 import 'package:agenda_check/datos/adjuntos_repo.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/citas_repo.dart';
+import 'package:agenda_check/datos/datos.dart' show DatosAdjuntos;
 import 'package:agenda_check/pantallas/cita_detalle_pagina.dart';
 import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
 import 'package:drift/native.dart';
@@ -21,6 +22,14 @@ Future<void> _esperar(WidgetTester tester) async {
     );
     await tester.pump(const Duration(milliseconds: 200));
   }
+}
+
+// Datos como los de la nube: sin imágenes de citas.
+class _DatosSinImagenes extends DatosLocales {
+  _DatosSinImagenes(super.bd);
+
+  @override
+  DatosAdjuntos? get adjuntos => null;
 }
 
 void main() {
@@ -212,6 +221,29 @@ void main() {
       await cerrar(tester);
     });
 
+    testWidgets('sin imágenes disponibles (nube) no se ofrecen', (
+      tester,
+    ) async {
+      await preparar(tester);
+      final rutas = await crearOrigenes(tester, 2);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CitaFormularioPagina(
+            datos: _DatosSinImagenes(bd),
+            fechaInicial: manana,
+            horaInicial: DateTime(manana.year, manana.month, manana.day, 9),
+            elegirImagenes: falsa(rutas),
+          ),
+        ),
+      );
+      await _esperar(tester);
+      await hastaHora(tester);
+      expect(find.text('Notas (opcional)'), findsOneWidget);
+      expect(find.textContaining('Imágenes'), findsNothing);
+      expect(find.text('Agregar'), findsNothing);
+      await cerrar(tester);
+    });
+
     testWidgets('al reprogramar no aparece la sección', (tester) async {
       await preparar(tester);
       final d = (await tester.runAsync(() async {
@@ -265,6 +297,27 @@ void main() {
       await _esperar(t);
       await _esperar(t);
     }
+
+    testWidgets('sin imágenes disponibles (nube) no hay sección', (
+      tester,
+    ) async {
+      await preparar(tester);
+      final id = await citaConDetalle(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CitaDetallePagina(
+            datos: _DatosSinImagenes(bd),
+            citaId: id,
+            elegirImagenes: falsa(const []),
+          ),
+        ),
+      );
+      await _esperar(tester);
+      await _esperar(tester);
+      expect(find.text('Estado'), findsOneWidget);
+      expect(find.textContaining('Imágenes'), findsNothing);
+      await cerrar(tester);
+    });
 
     testWidgets('agregar muestra miniaturas y contador; con 5 no hay Agregar', (
       tester,

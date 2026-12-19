@@ -1,5 +1,6 @@
 import 'ajustes_repo.dart';
 import 'base_de_datos.dart';
+import 'citas_repo.dart' show CitaDetalle, ServicioDeCita;
 import 'tablas.dart';
 
 // Funciones puras entre el JSON de Supabase (snake_case) y los datos de la
@@ -85,6 +86,49 @@ Promocion promocionDeJson(Map<String, dynamic> j) => Promocion(
   descuentoPorcentaje: _enteroONulo(j['descuento_porcentaje']),
   activa: j['activa'] as bool,
   creadaEn: instanteDeJson(j['creada_en']),
+);
+
+Cita citaDeJson(Map<String, dynamic> j) => Cita(
+  id: _entero(j['id']),
+  clienteId: _entero(j['cliente_id']),
+  inicio: instanteDeJson(j['inicio']),
+  fin: instanteDeJson(j['fin']),
+  estado: EstadoCita.values.byName(j['estado'] as String),
+  notas: j['notas'] as String?,
+);
+
+// Cita con su cliente (embed 'clientes') y sus servicios (embed
+// 'cita_servicios' con 'servicios(nombre)'). Los servicios van por 'orden'; la
+// duración y el precio son los de la cita, el nombre el del catálogo.
+CitaDetalle citaDetalleDeJson(Map<String, dynamic> j) {
+  final filas = [
+    for (final s in (j['cita_servicios'] as List? ?? const []))
+      s as Map<String, dynamic>,
+  ]..sort((a, b) => _entero(a['orden']).compareTo(_entero(b['orden'])));
+  return CitaDetalle(
+    cita: citaDeJson(j),
+    cliente: clienteDeJson(j['clientes'] as Map<String, dynamic>),
+    servicios: [
+      for (final s in filas)
+        ServicioDeCita(
+          servicioId: _entero(s['servicio_id']),
+          nombre: (s['servicios'] as Map<String, dynamic>)['nombre'] as String,
+          duracionMinutos: _entero(s['duracion_minutos']),
+          precio: _decimalONulo(s['precio']),
+        ),
+    ],
+  );
+}
+
+Premio premioDeJson(Map<String, dynamic> j) => Premio(
+  id: _entero(j['id']),
+  clienteId: _entero(j['cliente_id']),
+  promocionId: _entero(j['promocion_id']),
+  ganadoEl: instanteDeJson(j['ganado_el']),
+  citaGanadaId: _enteroONulo(j['cita_ganada_id']),
+  cicloDesdeAnterior: instanteONuloDeJson(j['ciclo_desde_anterior']),
+  reclamadoEl: instanteONuloDeJson(j['reclamado_el']),
+  citaReclamoId: _enteroONulo(j['cita_reclamo_id']),
 );
 
 // Nombre (negocios.nombre) y filas clave/valor de la tabla ajustes.

@@ -332,7 +332,8 @@ select is((select nombre from public.negocios where id = 9021), 'Negocio 9021', 
 -- 11. Volumen: 5000 citas dentro del límite de tiempo.
 select lives_ok($$insert into _arch select 'res_volumen', pg_temp.subir('volumen', 9020)$$, 'subir 5000 citas con un servicio cada una');
 select is((select d ->> 'citas' from _arch where k = 'res_volumen'), '5000', 'devuelve 5000 citas');
-select is((select count(*) from public.citas ci join public.cita_servicios cs on cs.cita_id = ci.id and cs.negocio_id = ci.negocio_id where ci.negocio_id = 9020), 5000::bigint, 'cada cita quedó con su servicio');
+-- Sin join a propósito (RLS por fila lo vuelve lentísimo); la llave foránea garantiza que la cita existe.
+select is((select count(distinct cs.cita_id) from public.cita_servicios cs where cs.negocio_id = 9020), 5000::bigint, 'cada cita quedó con su servicio');
 
 -- 12. Sin sesión (anon) no se puede ejecutar.
 reset role;

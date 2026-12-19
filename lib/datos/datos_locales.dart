@@ -33,7 +33,7 @@ class DatosLocales implements Datos {
       citas = _CitasLocales(_bd),
       fidelidad = _FidelidadLocal(_bd),
       tablero = _TableroLocal(_bd),
-      adjuntos = _AdjuntosLocales(_bd);
+      _adjuntos = _AdjuntosLocales(_bd);
 
   final BaseDeDatos _bd;
 
@@ -57,8 +57,9 @@ class DatosLocales implements Datos {
   final DatosFidelidad fidelidad;
   @override
   final DatosTablero tablero;
+  final DatosAdjuntos _adjuntos;
   @override
-  final DatosAdjuntos adjuntos;
+  DatosAdjuntos? get adjuntos => _adjuntos;
 
   @override
   DatosSubida? get subida => null;

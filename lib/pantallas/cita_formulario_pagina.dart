@@ -737,13 +737,16 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             maxLines: 5,
             decoration: const InputDecoration(labelText: 'Notas (opcional)'),
           ),
-          const SizedBox(height: 24),
-          ImagenesCita(
-            archivos: [for (final r in _imagenes) File(r)],
-            onAbrir: _abrirVisor,
-            onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
-            onAgregar: _agregarImagenes,
-          ),
+          // Sin imágenes disponibles (nube) no se ofrecen.
+          if (widget.datos.adjuntos != null) ...[
+            const SizedBox(height: 24),
+            ImagenesCita(
+              archivos: [for (final r in _imagenes) File(r)],
+              onAbrir: _abrirVisor,
+              onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
+              onAgregar: _agregarImagenes,
+            ),
+          ],
         ],
       ],
     );

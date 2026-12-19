@@ -1,18 +1,17 @@
 import '../logica/disponibilidad.dart';
 import 'ajustes_repo.dart' show AjustesNegocio, limpiarNombreNegocio;
 import 'base_de_datos.dart';
-import 'citas_repo.dart' show CitaDetalle;
 import 'contexto_nube.dart';
 import 'datos.dart';
 import 'errores_datos.dart';
 import 'fidelidad_repo.dart' show ResumenFidelidad;
 import 'mapeos.dart';
 import 'nube_catalogo.dart';
+import 'nube_citas.dart' show textoPremiosNoDisponibles;
 import 'promociones_repo.dart' show PremiosDeCliente;
-import 'tablas.dart';
 import 'tablero_repo.dart' show ResumenTablero;
 
-// Ajustes, citas (fase 26), fidelidad y tablero sobre Supabase.
+// Ajustes, fidelidad y tablero sobre Supabase.
 
 class AjustesNube implements DatosAjustes {
   AjustesNube(this._c);
@@ -99,79 +98,6 @@ class AjustesNube implements DatosAjustes {
           ).keys,
         ]);
   });
-}
-
-const textoCitasNoDisponibles =
-    'Las citas en la nube todavía no están disponibles.';
-
-// Las citas llegan en la fase 26: por ahora no hay ninguna.
-class CitasNube implements DatosCitas {
-  CitasNube(this._horarios, this._bloqueos);
-  final HorariosNube _horarios;
-  final BloqueosNube _bloqueos;
-
-  @override
-  Future<int> crearCita({
-    required int clienteId,
-    required List<int> servicioIds,
-    required DateTime inicio,
-    String? notas,
-    List<String> adjuntos = const [],
-  }) => Future.error(ErrorDatos(textoCitasNoDisponibles));
-
-  @override
-  Future<void> reprogramarCita(int citaId, DateTime nuevoInicio) =>
-      Future.error(ErrorDatos(textoCitasNoDisponibles));
-
-  @override
-  Future<void> cancelarCita(int citaId) =>
-      Future.error(ErrorDatos(textoCitasNoDisponibles));
-
-  @override
-  Future<Premio?> marcarEstado(
-    int citaId,
-    EstadoCita estado, {
-    bool usarPremio = false,
-  }) => Future.error(ErrorDatos(textoCitasNoDisponibles));
-
-  @override
-  Stream<List<CitaDetalle>> verCitasEntre(DateTime desde, DateTime hasta) =>
-      Stream.value(const <CitaDetalle>[]);
-
-  @override
-  Stream<List<CitaDetalle>> verCitasDeCliente(int clienteId) =>
-      Stream.value(const <CitaDetalle>[]);
-
-  @override
-  Stream<CitaDetalle?> verCita(int citaId) => Stream.value(null);
-
-  // Con la jornada y los bloqueos de la nube; todavía sin citas.
-  @override
-  Future<List<DateTime>> horasDisponibles({
-    required DateTime fecha,
-    required int duracionMinutos,
-    int? excluirCitaId,
-  }) async {
-    final inicioDia = DateTime(fecha.year, fecha.month, fecha.day);
-    final finDia = DateTime(fecha.year, fecha.month, fecha.day + 1);
-    final horario = await _horarios.leerHorarioDia(fecha.weekday);
-    final bloqueos = await _bloqueos.leerEntre(inicioDia, finDia);
-    return calcularHorasDisponibles(
-      fecha: fecha,
-      duracionMinutos: duracionMinutos,
-      jornada: horario == null
-          ? null
-          : JornadaDia(
-              abierto: horario.abierto,
-              inicioMinutos: horario.horaInicioMinutos,
-              finMinutos: horario.horaFinMinutos,
-            ),
-      ocupados: [
-        for (final b in bloqueos) Intervalo(inicio: b.inicio, fin: b.fin),
-      ],
-      ahora: DateTime.now(),
-    );
-  }
 }
 
 class FidelidadNube implements DatosFidelidad {
@@ -301,7 +227,7 @@ class FidelidadNube implements DatosFidelidad {
 
   @override
   Future<void> reclamarPremio(int premioId, int citaId) =>
-      Future.error(ErrorDatos(textoCitasNoDisponibles));
+      Future.error(ErrorDatos(textoPremiosNoDisponibles));
 }
 
 class TableroNube implements DatosTablero {

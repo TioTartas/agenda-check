@@ -330,14 +330,16 @@ class CitaDetallePagina extends StatelessWidget {
                   if (c.notas != null && c.notas!.isNotEmpty)
                     _fila(Icons.notes, 'Notas', c.notas!),
                   const SizedBox(height: 8),
-                  _SeccionImagenes(
-                    datos: datos,
-                    citaId: citaId,
-                    elegirImagenes: elegirImagenes,
-                    avisoBorrado: c.estado == EstadoCita.programada
-                        ? null
-                        : fechaBorradoImagenes(c.fin),
-                  ),
+                  // Sin imágenes disponibles (nube) la sección no se muestra.
+                  if (datos.adjuntos != null)
+                    _SeccionImagenes(
+                      adjuntos: datos.adjuntos!,
+                      citaId: citaId,
+                      elegirImagenes: elegirImagenes,
+                      avisoBorrado: c.estado == EstadoCita.programada
+                          ? null
+                          : fechaBorradoImagenes(c.fin),
+                    ),
                   const SizedBox(height: 16),
                   if (c.estado == EstadoCita.programada)
                     Wrap(
@@ -499,13 +501,13 @@ class _ResumenFidelidadCitaState extends State<_ResumenFidelidadCita> {
 // visor) quitar. Se ve en cualquier estado de la cita.
 class _SeccionImagenes extends StatelessWidget {
   const _SeccionImagenes({
-    required this.datos,
+    required this.adjuntos,
     required this.citaId,
     required this.elegirImagenes,
     this.avisoBorrado,
   });
 
-  final Datos datos;
+  final DatosAdjuntos adjuntos;
   final int citaId;
   final ElegirImagenes elegirImagenes;
   // Fecha en que se borrarán las imágenes; null si la cita sigue programada.
@@ -515,7 +517,7 @@ class _SeccionImagenes extends StatelessWidget {
     try {
       final rutas = await elegirImagenes(maxAdjuntosPorCita - actuales);
       if (rutas.isEmpty) return;
-      await datos.adjuntos.agregarAdjuntos(citaId, rutas);
+      await adjuntos.agregarAdjuntos(citaId, rutas);
     } on ArgumentError catch (e) {
       if (!context.mounted) return;
       mostrarMensaje(context, '${e.message}', error: true);
@@ -535,7 +537,7 @@ class _SeccionImagenes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<CitaAdjunto>>(
-      stream: datos.adjuntos.verAdjuntos(citaId),
+      stream: adjuntos.verAdjuntos(citaId),
       builder: (context, snapshot) {
         final lista = snapshot.data ?? const <CitaAdjunto>[];
         final archivos = [
@@ -585,7 +587,7 @@ class _SeccionImagenes extends StatelessWidget {
                 (a) => almacenAdjuntos.archivo(a.archivo).path == archivo.path,
               );
               if (fila.isNotEmpty) {
-                await datos.adjuntos.quitarAdjunto(fila.first.id);
+                await adjuntos.quitarAdjunto(fila.first.id);
               }
             },
           ),

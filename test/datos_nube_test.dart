@@ -598,36 +598,13 @@ void main() {
   });
 
   group('citas y fidelidad todavía sin servidor', () {
-    test('citas: vacías y las escrituras avisan', () async {
-      expect(
-        await datos.citas.verCitasEntre(DateTime(2026), DateTime(2027)).first,
-        isEmpty,
-      );
-      expect(await datos.citas.verCita(1).first, isNull);
-      expect(await datos.citas.verCitasDeCliente(1).first, isEmpty);
+    test('premios: vacíos y reclamar avisa que no está disponible', () async {
       final esperado = throwsA(
         isA<ErrorDatos>().having(
           (e) => e.message,
           'message',
-          'Las citas en la nube todavía no están disponibles.',
+          'Los premios en la nube todavía no están disponibles.',
         ),
-      );
-      await expectLater(
-        datos.citas.crearCita(
-          clienteId: 1,
-          servicioIds: [1],
-          inicio: DateTime(2026, 12, 20, 10),
-        ),
-        esperado,
-      );
-      await expectLater(datos.citas.cancelarCita(1), esperado);
-      await expectLater(
-        datos.citas.reprogramarCita(1, DateTime(2026, 12, 20, 10)),
-        esperado,
-      );
-      await expectLater(
-        datos.citas.marcarEstado(1, EstadoCita.completada),
-        esperado,
       );
       await expectLater(datos.fidelidad.reclamarPremio(1, 1), esperado);
       expect(await datos.fidelidad.verPremios(1).first, isEmpty);
@@ -770,8 +747,9 @@ void main() {
     });
   });
 
-  test('el logo y los adjuntos siguen en la base local', () async {
+  test('el logo sigue en la base local y no hay adjuntos', () async {
     expect(await datos.logo.leerLogoNegocio(), isNull);
+    expect(datos.adjuntos, isNull);
     expect(identical(datos.baseLocal, bd), isTrue);
     expect(servidor.peticiones, isEmpty);
   });

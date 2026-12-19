@@ -49,14 +49,15 @@ select ok(
   'service_role no puede actualizar ni vaciar negocios y miembros'
 );
 
--- Realtime (fase 25b): solo las 7 tablas del catálogo avisan de sus cambios.
+-- Realtime (fases 25b y 26a): solo las 9 tablas del catálogo, citas y premios
+-- avisan de sus cambios.
 select is(
   (select array_agg(tablename::text order by tablename)
      from pg_publication_tables
     where pubname = 'supabase_realtime' and schemaname = 'public'),
-  array['ajustes', 'bloqueos', 'clientes', 'horarios_base', 'negocios',
-        'promociones', 'servicios'],
-  'la publicación supabase_realtime contiene exactamente las 7 tablas del catálogo'
+  array['ajustes', 'bloqueos', 'citas', 'clientes', 'horarios_base', 'negocios',
+        'premios', 'promociones', 'servicios'],
+  'la publicación supabase_realtime contiene exactamente las 9 tablas de catálogo, citas y premios'
 );
 
 select * from finish();

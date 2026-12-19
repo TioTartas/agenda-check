@@ -10,16 +10,18 @@ import 'datos.dart';
 import 'datos_locales.dart';
 import 'errores_datos.dart';
 import 'nube_catalogo.dart';
+import 'nube_citas.dart';
 import 'nube_otros.dart';
 import 'nube_subida.dart';
 import 'sesion.dart';
 
 // Implementación de [Datos] sobre Supabase para un negocio.
 //
-// Fase 25b: el catálogo (clientes, servicios, horarios, bloqueos, promociones y
-// ajustes) es real. Las citas llegan en la fase 26 y el logo y las imágenes en
-// la 27: por ahora citas y fidelidad dan resultados vacíos o avisan que no
-// están disponibles, y logo y adjuntos siguen en la base local.
+// El catálogo (clientes, servicios, horarios, bloqueos, promociones y ajustes) y
+// las citas son reales. Quedan pendientes la fidelidad y los premios (26b), el
+// tablero (26c) y el logo y las imágenes (27): fidelidad y tablero dan
+// resultados parciales o avisan que no están disponibles, el logo sigue en la
+// base local y las imágenes de las citas no están disponibles (adjuntos null).
 class DatosNube implements DatosConCierre {
   DatosNube({
     required this.cliente,
@@ -46,7 +48,7 @@ class DatosNube implements DatosConCierre {
     servicios = ServiciosNube(contexto);
     promociones = PromocionesNube(contexto);
     ajustes = AjustesNube(contexto);
-    citas = CitasNube(horarios, bloqueos);
+    citas = CitasNube(contexto, horarios, bloqueos);
     fidelidad = FidelidadNube(contexto);
     tablero = TableroNube(contexto, horarios, bloqueos);
     subida = SubidaNube(contexto, tiempo: tiempoSubida);
@@ -93,11 +95,12 @@ class DatosNube implements DatosConCierre {
   @override
   Future<void> refrescar() => avisos.refrescarTodo();
 
-  // Fase 27: por ahora siguen en la base local.
+  // Fase 27: el logo sigue en la base local y las imágenes no están
+  // disponibles (los ids de las citas de la nube no son los locales).
   @override
   DatosLogo get logo => _local.logo;
   @override
-  DatosAdjuntos get adjuntos => _local.adjuntos;
+  DatosAdjuntos? get adjuntos => null;
 
   // Un canal por negocio. Los eventos solo avisan de la tabla que cambió (no se
   // usa su contenido): la app vuelve a leer. Un fallo de Realtime nunca rompe
@@ -133,12 +136,14 @@ class DatosNube implements DatosConCierre {
         'bloqueos',
         'promociones',
         'ajustes',
+        'citas',
+        'premios',
       ]) {
         alta(tabla, 'negocio_id');
       }
       // Los borrados no se pueden filtrar por negocio (solo traen la llave):
       // se escuchan sin filtro y únicamente donde se borra de verdad.
-      for (final tabla in ['bloqueos', 'ajustes']) {
+      for (final tabla in ['bloqueos', 'ajustes', 'premios']) {
         canal.onPostgresChanges(
           event: PostgresChangeEvent.delete,
           schema: 'public',
