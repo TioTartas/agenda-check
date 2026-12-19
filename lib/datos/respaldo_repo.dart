@@ -89,6 +89,13 @@ ResumenRespaldo leerResumen(
   required int versionBaseDeDatosActual,
 }) => _leer(texto, versionBaseDeDatosActual).$1;
 
+// Como [leerResumen], pero devuelve también las tablas ya normalizadas (para
+// subir el respaldo a la nube).
+(ResumenRespaldo, Map<String, dynamic>) leerRespaldoNormalizado(
+  String texto, {
+  required int versionBaseDeDatosActual,
+}) => _leer(texto, versionBaseDeDatosActual);
+
 // Compatibilidad: los respaldos anteriores a la versión 7 usan la clave
 // 'clientas' y el campo 'clientaId'; se pasan a 'clientes' y 'clienteId'.
 Map<String, dynamic> _normalizarTablas(Map<String, dynamic> original) {

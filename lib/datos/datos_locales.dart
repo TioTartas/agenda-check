@@ -61,6 +61,9 @@ class DatosLocales implements Datos {
   final DatosAdjuntos adjuntos;
 
   @override
+  DatosSubida? get subida => null;
+
+  @override
   BaseDeDatos get baseLocal => _bd;
 
   @override

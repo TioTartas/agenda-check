@@ -8,6 +8,7 @@ import 'citas_repo.dart' show CitaDetalle;
 import 'errores_datos.dart' show ErrorDatos;
 import 'fidelidad_repo.dart' show ResumenFidelidad;
 import 'promociones_repo.dart' show PremiosDeCliente;
+import 'subida_respaldo.dart' show SubidaPreparada;
 import 'tablas.dart';
 import 'tablero_repo.dart' show ResumenTablero;
 
@@ -26,6 +27,9 @@ abstract class Datos {
   DatosFidelidad get fidelidad;
   DatosTablero get tablero;
   DatosAdjuntos get adjuntos;
+
+  // Subida de un respaldo a la nube. Null con datos locales.
+  DatosSubida? get subida;
 
   // Base local de Drift. Solo para respaldo, importación y recordatorio
   // (funciones que trabajan sobre la base completa); las pantallas no deben
@@ -220,6 +224,12 @@ abstract class DatosFidelidad {
 abstract class DatosTablero {
   Stream<ResumenTablero> verTablero({DateTime Function()? reloj});
   Future<ResumenTablero> leerTablero(DateTime ahora);
+}
+
+abstract class DatosSubida {
+  // Sube el respaldo a un negocio vacío de la nube. Si no se pudo, lanza un
+  // ErrorDatos con el mensaje en español y no se guarda nada.
+  Future<void> subir(SubidaPreparada s);
 }
 
 abstract class DatosAdjuntos {

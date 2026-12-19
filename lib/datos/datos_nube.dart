@@ -11,6 +11,7 @@ import 'datos_locales.dart';
 import 'errores_datos.dart';
 import 'nube_catalogo.dart';
 import 'nube_otros.dart';
+import 'nube_subida.dart';
 import 'sesion.dart';
 
 // Implementación de [Datos] sobre Supabase para un negocio.
@@ -28,6 +29,7 @@ class DatosNube implements DatosConCierre {
     AvisosCambios? avisos,
     Duration tiempoLectura = const Duration(seconds: 20),
     Duration tiempoEscritura = const Duration(seconds: 20),
+    Duration tiempoSubida = SubidaNube.tiempoSubida,
   }) : avisos = avisos ?? AvisosCambios() {
     final contexto = ContextoNube(
       cliente: cliente,
@@ -47,6 +49,7 @@ class DatosNube implements DatosConCierre {
     citas = CitasNube(horarios, bloqueos);
     fidelidad = FidelidadNube(contexto);
     tablero = TableroNube(contexto, horarios, bloqueos);
+    subida = SubidaNube(contexto, tiempo: tiempoSubida);
     _local = DatosLocales(baseLocal);
     if (escucharServidor) _escucharServidor();
   }
@@ -81,6 +84,8 @@ class DatosNube implements DatosConCierre {
   late final DatosFidelidad fidelidad;
   @override
   late final DatosTablero tablero;
+  @override
+  late final DatosSubida subida;
 
   @override
   ValueListenable<ErrorDatos?> get problema => avisos.problema;

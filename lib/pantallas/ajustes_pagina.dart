@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -7,7 +8,10 @@ import '../datos/datos.dart';
 import '../datos/adjuntos_almacen.dart';
 import '../datos/ajustes_repo.dart';
 import '../datos/sesion.dart';
+import '../datos/subida_respaldo.dart';
+import '../logica/formato.dart';
 import '../logica/tema.dart';
+import '../servicios/archivo_respaldo.dart';
 import '../widgets/guardado.dart';
 import '../widgets/logo_negocio.dart';
 import '../widgets/mensajes.dart';
@@ -21,11 +25,15 @@ class AjustesPagina extends StatefulWidget {
     super.key,
     required this.datos,
     this.elegirImagenes = elegirUnaImagenDeGaleria,
+    this.elegirRespaldo = elegirArchivoDeRespaldo,
   });
 
   final Datos datos;
   // Abre la galería para elegir el logo (se sustituye en pruebas).
   final ElegirImagenes elegirImagenes;
+  // Abre el selector de archivos para subir un respaldo (se sustituye en
+  // pruebas).
+  final ElegirRespaldo elegirRespaldo;
 
   @override
   State<AjustesPagina> createState() => _AjustesPaginaState();
@@ -38,6 +46,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
   late final Stream<Uint8List?> _flujoLogo = flujoLogoNegocio(widget.datos);
   bool _nombreCargado = false;
   bool _guardandoNombre = false;
+  bool _subiendo = false;
 
   @override
   void initState() {
@@ -136,6 +145,87 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       ),
     );
     if (cambio == true) _mensaje('Contraseña cambiada.');
+  }
+
+  // Elegir archivo, mostrar el resumen y subir el respaldo a la nube.
+  Future<void> _subirRespaldo(ControlSesion control) async {
+    final subida = widget.datos.subida;
+    if (subida == null || _subiendo) return;
+    setState(() => _subiendo = true);
+    try {
+      final texto = await widget.elegirRespaldo();
+      if (texto == null || !mounted) return;
+      final preparada = prepararSubida(
+        texto,
+        versionBaseDeDatosActual: widget.datos.baseLocal.schemaVersion,
+      );
+      if (preparada.hayEncimadas) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => _DialogoEncimadas(subida: preparada),
+        );
+        return;
+      }
+      final confirmado = await showDialog<bool>(
+        context: context,
+        builder: (_) => _DialogoSubida(
+          subida: preparada,
+          negocio: control.negocio?.nombre ?? '',
+        ),
+      );
+      if (confirmado != true || !mounted) return;
+      // Progreso que no se puede cerrar hasta que termine la subida.
+      final navegador = Navigator.of(context, rootNavigator: true);
+      unawaited(
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const PopScope(
+            canPop: false,
+            child: AlertDialog(
+              content: Row(
+                children: [
+                  SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(),
+                  ),
+                  SizedBox(width: 16),
+                  Expanded(child: Text('Subiendo el respaldo…')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      try {
+        await subida.subir(preparada);
+      } finally {
+        navegador.pop();
+      }
+      if (!mounted) return;
+      final nuevo = preparada.nombreNegocio;
+      if (nuevo != null) {
+        _nombreCargado = true;
+        _nombre.text = nuevo;
+      }
+      final r = preparada.conteos;
+      _mensaje(
+        'Respaldo subido: ${r['clientes']} clientes, ${r['citas']} citas, '
+        '${r['servicios']} servicios, ${r['promociones']} promociones, '
+        '${r['premios']} premios, ${r['bloqueos']} bloqueos.',
+      );
+    } catch (e) {
+      _mensaje(
+        textoErrorGuardado(
+          e,
+          generico: 'No se pudo subir el respaldo. Inténtalo de nuevo.',
+        ),
+        error: true,
+      );
+    } finally {
+      if (mounted) setState(() => _subiendo = false);
+    }
   }
 
   Future<void> _cerrarSesion(ControlSesion control) async {
@@ -290,6 +380,19 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                                   icon: const Icon(Icons.logout),
                                   label: const Text('Cerrar sesión'),
                                 ),
+                                if (widget.datos.subida != null &&
+                                    control.negocio?.esDueno == true)
+                                  OutlinedButton.icon(
+                                    onPressed: _subiendo
+                                        ? null
+                                        : () => _subirRespaldo(control),
+                                    icon: const Icon(
+                                      Icons.cloud_upload_outlined,
+                                    ),
+                                    label: const Text(
+                                      'Subir respaldo a la nube',
+                                    ),
+                                  ),
                               ],
                             ),
                           ],
@@ -381,10 +484,13 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                           Text('Colores', style: tema.textTheme.titleMedium),
                           const SizedBox(height: 4),
                           const SizedBox(height: 8),
-                          Row(
+                          // Wrap: en un teléfono angosto el selector baja de renglón.
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               const Text('Modo'),
-                              const SizedBox(width: 16),
                               SelectorCapsula<bool>(
                                 opciones: const [
                                   (false, 'Claro'),
@@ -514,6 +620,113 @@ class _AjustesPaginaState extends State<AjustesPagina> {
           ),
         ),
       ),
+    );
+  }
+}
+
+// Resumen de lo que se va a subir, con Cancelar y Subir.
+class _DialogoSubida extends StatelessWidget {
+  const _DialogoSubida({required this.subida, required this.negocio});
+
+  final SubidaPreparada subida;
+  final String negocio;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = subida.resumen;
+    final c = r.creadoEl;
+    final cuando = c == null
+        ? 'Respaldo'
+        : 'Respaldo del ${fechaCorta(c)} ${hora(c)}';
+    final nuevoNombre = subida.nombreNegocio;
+    return AlertDialog(
+      title: const Text('Subir respaldo a la nube'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$cuando: ${r.clientes} clientes, ${r.citas} citas, '
+              '${r.servicios} servicios, ${r.promociones} promociones, '
+              '${r.premios} premios, ${r.bloqueos} bloqueos.',
+            ),
+            const SizedBox(height: 12),
+            Text('Negocio de destino: $negocio'),
+            if (nuevoNombre != null && nuevoNombre != negocio) ...[
+              const SizedBox(height: 4),
+              Text('El negocio se llamará "$nuevoNombre".'),
+            ],
+            const SizedBox(height: 12),
+            const Text('Solo funciona si el negocio de la nube está vacío.'),
+            const SizedBox(height: 4),
+            const Text(
+              'El logo y las imágenes de las citas no se suben todavía.',
+            ),
+            const SizedBox(height: 4),
+            const Text('Tus datos de este dispositivo no se modifican.'),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Subir'),
+        ),
+      ],
+    );
+  }
+}
+
+// Citas encimadas del respaldo: no se puede subir hasta corregirlas.
+class _DialogoEncimadas extends StatelessWidget {
+  const _DialogoEncimadas({required this.subida});
+
+  final SubidaPreparada subida;
+
+  static const _maximo = 20;
+
+  String _linea(CitaEncimada c) {
+    final cliente = c.cliente.isEmpty ? 'Sin nombre' : c.cliente;
+    return '$cliente, ${fechaCorta(c.inicio)} ${hora(c.inicio)} a ${hora(c.fin)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pares = subida.encimadas.take(_maximo).toList();
+    final restantes = subida.totalEncimadas - pares.length;
+    return AlertDialog(
+      title: const Text('El respaldo tiene citas encimadas'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'En la nube no puede haber dos citas a la misma hora. Corrige '
+              'estas citas en la app, haz un respaldo nuevo y vuelve a '
+              'intentarlo. No se subió nada.',
+            ),
+            const SizedBox(height: 12),
+            for (final p in pares)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('${_linea(p.primera)}\n${_linea(p.segunda)}'),
+              ),
+            if (restantes > 0) Text('y $restantes más'),
+          ],
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Entendido'),
+        ),
+      ],
     );
   }
 }

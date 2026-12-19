@@ -17,6 +17,7 @@ import '../datos/datos_ejemplo.dart';
 import '../datos/respaldo_repo.dart';
 import '../logica/formato.dart';
 import '../logica/recordatorio.dart';
+import '../servicios/archivo_respaldo.dart';
 import '../servicios/notificaciones.dart';
 import '../widgets/mensajes.dart';
 
@@ -187,13 +188,8 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
 
   Future<void> _importar() async {
     try {
-      final elegidos = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['json'],
-      );
-      if (elegidos.isEmpty) return;
-      final bytes = await elegidos.first.readAsBytes();
-      final texto = utf8.decode(bytes);
+      final texto = await elegirArchivoDeRespaldo();
+      if (texto == null) return;
       final resumen = leerResumen(
         texto,
         versionBaseDeDatosActual: widget.datos.baseLocal.schemaVersion,

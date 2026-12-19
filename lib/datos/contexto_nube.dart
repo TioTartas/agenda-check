@@ -46,13 +46,15 @@ class ContextoNube {
   // Escritura protegida: si sale bien, avisa de las [tablas] afectadas. Sin
   // respuesta en [tiempoEscritura] no se sabe si se guardó: avisa igualmente
   // para que las tablas se relean y lanza un error de red.
+  // [tiempo] sustituye a [tiempoEscritura] en operaciones largas.
   Future<T> escribir<T>(
     Iterable<String> tablas,
-    Future<T> Function() accion,
-  ) async {
+    Future<T> Function() accion, {
+    Duration? tiempo,
+  }) async {
     final T resultado;
     try {
-      resultado = await accion().timeout(tiempoEscritura);
+      resultado = await accion().timeout(tiempo ?? tiempoEscritura);
     } on TimeoutException {
       avisos.avisar(tablas);
       throw ErrorDatos(textoSinRespuesta, esProblemaDeRed: true);
