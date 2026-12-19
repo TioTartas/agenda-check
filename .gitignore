@@ -50,6 +50,9 @@ app.*.map.json
 # Claude Code: ajustes locales
 .claude/settings.local.json
 
+# Conexión a Supabase (URL y clave pública de cada proyecto; no se publican)
+config/
+
 # Notas internas de trabajo (no se publican)
 context.md
 plan_*.md
