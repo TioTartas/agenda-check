@@ -625,34 +625,72 @@ class _TarjetaPremios extends StatelessWidget {
     );
   }
 
+  // Ancho de la tarjeta desde el que chip y botón van a la derecha del texto.
+  static const _anchoAmplio = 520.0;
+
   Widget _fila(BuildContext context, Premio p, Map<int, Promocion> promos) {
     final promo = promos[p.promocionId];
     final pendiente = p.reclamadoEl == null;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(promo == null ? 'Premio' : descripcionPremio(promo)),
-      subtitle: Text('Ganado el ${fechaCorta(p.ganadoEl)}'),
-      trailing: Wrap(
-        spacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Chip(
-            label: Text(
-              pendiente
-                  ? 'Pendiente'
-                  : 'Reclamado el ${fechaCorta(p.reclamadoEl!)}',
-            ),
-            backgroundColor: pendiente
-                ? Theme.of(context).colorScheme.primaryContainer
-                : null,
-          ),
-          if (pendiente)
-            OutlinedButton(
-              onPressed: () => _reclamar(context, p),
-              child: const Text('Marcar como reclamado'),
-            ),
-        ],
+    final titulo = Text(promo == null ? 'Premio' : descripcionPremio(promo));
+    final subtitulo = Text('Ganado el ${fechaCorta(p.ganadoEl)}');
+    final acciones = <Widget>[
+      Chip(
+        label: Text(
+          pendiente
+              ? 'Pendiente'
+              : 'Reclamado el ${fechaCorta(p.reclamadoEl!)}',
+        ),
+        backgroundColor: pendiente
+            ? Theme.of(context).colorScheme.primaryContainer
+            : null,
       ),
+      if (pendiente)
+        OutlinedButton(
+          onPressed: () => _reclamar(context, p),
+          child: const Text('Marcar como reclamado'),
+        ),
+    ];
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth >= _anchoAmplio) {
+          return ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: titulo,
+            subtitle: subtitulo,
+            trailing: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: acciones,
+            ),
+          );
+        }
+        // Angosto: texto a todo el ancho y las acciones debajo.
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DefaultTextStyle.merge(
+                style: Theme.of(context).textTheme.bodyLarge,
+                child: titulo,
+              ),
+              DefaultTextStyle.merge(
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                child: subtitulo,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: acciones,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

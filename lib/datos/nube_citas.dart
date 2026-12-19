@@ -116,17 +116,22 @@ class CitasNube implements DatosCitas {
     return filas.map(citaDetalleDeJson).toList();
   });
 
+  // Lectura directa de las citas con inicio en [desde, hasta) (también la usa
+  // el tablero).
+  Future<List<CitaDetalle>> leerEntre(DateTime desde, DateTime hasta) =>
+      _leerLista(
+        (q) => q
+            .gte('inicio', instanteAJson(desde))
+            .lt('inicio', instanteAJson(hasta)),
+        recientesPrimero: false,
+      );
+
   @override
   Stream<List<CitaDetalle>> verCitasEntre(DateTime desde, DateTime hasta) =>
       _c.avisos.ver(
         'citas_entre:${instanteAJson(desde)}:${instanteAJson(hasta)}',
         {'citas', 'clientes', 'servicios'},
-        () => _leerLista(
-          (q) => q
-              .gte('inicio', instanteAJson(desde))
-              .lt('inicio', instanteAJson(hasta)),
-          recientesPrimero: false,
-        ),
+        () => leerEntre(desde, hasta),
       );
 
   @override

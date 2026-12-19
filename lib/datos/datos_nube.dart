@@ -18,11 +18,9 @@ import 'sesion.dart';
 
 // Implementación de [Datos] sobre Supabase para un negocio.
 //
-// El catálogo (clientes, servicios, horarios, bloqueos, promociones y ajustes),
-// las citas, la fidelidad y los premios son reales. Quedan pendientes el
-// tablero (26c) y el logo y las imágenes (27): el tablero da resultados
-// parciales, el logo sigue en la base local y las imágenes de las citas no
-// están disponibles (adjuntos null).
+// Todo es real (catálogo, citas, fidelidad, premios y tablero) salvo el logo y
+// las imágenes de las citas (27): el logo sigue en la base local y las
+// imágenes no están disponibles (adjuntos null).
 class DatosNube implements DatosConCierre {
   DatosNube({
     required this.cliente,
@@ -49,9 +47,10 @@ class DatosNube implements DatosConCierre {
     servicios = ServiciosNube(contexto);
     promociones = PromocionesNube(contexto);
     ajustes = AjustesNube(contexto);
-    citas = CitasNube(contexto, horarios, bloqueos);
+    final citasNube = CitasNube(contexto, horarios, bloqueos);
+    citas = citasNube;
     fidelidad = FidelidadNube(contexto);
-    tablero = TableroNube(contexto, horarios, bloqueos);
+    tablero = TableroNube(contexto, horarios, bloqueos, citasNube);
     subida = SubidaNube(contexto, tiempo: tiempoSubida);
     _local = DatosLocales(baseLocal);
     if (escucharServidor) _escucharServidor();

@@ -623,27 +623,190 @@ void main() {
   });
 
   group('tablero y disponibilidad', () {
-    test('tablero: citas en 0 y conteos del catálogo reales', () async {
+    // Miércoles 25 de diciembre de 2030, 10:00. La semana va del lunes 23
+    // al lunes 30 (sin incluir).
+    final ahora = DateTime(2030, 12, 25, 10);
+
+    String utc(int d, int h, [int m = 0]) =>
+        DateTime(2030, 12, d, h, m).toUtc().toIso8601String();
+
+    Map<String, dynamic> cita(
+      int id,
+      String estado,
+      int dia,
+      int h, [
+      int m = 0,
+      int minutos = 30,
+    ]) => {
+      'id': id,
+      'negocio_id': 5,
+      'cliente_id': 3,
+      'inicio': utc(dia, h, m),
+      'fin': DateTime(2030, 12, dia, h, m + minutos).toUtc().toIso8601String(),
+      'estado': estado,
+      'notas': null,
+      'clientes': {
+        'id': 3,
+        'negocio_id': 5,
+        'nombre': 'Ana',
+        'telefono': null,
+        'cumpleanos': null,
+        'notas': null,
+        'fidelidad_desde': null,
+        'promocion_id': null,
+        'creada_en': '2026-01-01T00:00:00+00:00',
+      },
+      'cita_servicios': [
+        {
+          'servicio_id': 1,
+          'orden': 0,
+          'duracion_minutos': minutos,
+          'precio': null,
+          'servicios': {'nombre': 'Corte'},
+        },
+      ],
+    };
+
+    // Responde cada ruta del tablero con lo dado.
+    void servidorTablero({
+      required List<Map<String, dynamic>> citas,
+      List<Map<String, dynamic>> bloqueos = const [],
+      int premios = 0,
+    }) {
       servidor.responder = (r) {
+        final ruta = r.url.path;
         if (r.method == 'HEAD') {
-          final total = r.url.path.endsWith('/servicios') ? 4 : 9;
+          final total = ruta.endsWith('/servicios')
+              ? 4
+              : ruta.endsWith('/premios')
+              ? premios
+              : 9;
           return http.Response('', 200, headers: {'content-range': '*/$total'});
+        }
+        if (ruta.endsWith('/citas')) return _Servidor.json(citas);
+        if (ruta.endsWith('/bloqueos')) return _Servidor.json(bloqueos);
+        if (ruta.endsWith('/horarios_base')) {
+          return _Servidor.json({
+            'id': 1,
+            'dia_semana': 3,
+            'hora_inicio_minutos': 540,
+            'hora_fin_minutos': 1080,
+            'abierto': true,
+          });
+        }
+        if (ruta.endsWith('/servicios')) {
+          return _Servidor.json({'duracion_minutos': 60});
         }
         return _Servidor.json([]);
       };
-      final t = await datos.tablero.leerTablero(DateTime(2030, 12, 23, 10));
-      expect(t.citasHoy, 0);
-      expect(t.citasSemana, 0);
-      expect(t.premiosPendientes, 0);
-      expect(t.siguienteCita, isNull);
+    }
+
+    final bloqueoTarde = {
+      'id': 77,
+      'inicio': utc(25, 16),
+      'fin': utc(25, 17),
+      'motivo': null,
+      'serie_id': null,
+      'todo_el_dia': false,
+    };
+
+    test('tablero: conteos, siguiente cita, huecos y premios', () async {
+      servidorTablero(
+        premios: 3,
+        bloqueos: [bloqueoTarde],
+        citas: [
+          cita(1, 'completada', 23, 9), // semana, no hoy
+          cita(2, 'programada', 25, 0), // borde: hoy a medianoche, ya terminó
+          cita(3, 'programada', 25, 9, 30, 60), // en curso: es la siguiente
+          cita(4, 'programada', 25, 11),
+          cita(5, 'completada', 25, 12, 0, 60),
+          cita(6, 'noAsistio', 25, 14), // cuenta, pero no ocupa tiempo
+          cita(7, 'cancelada', 25, 15), // no cuenta
+          cita(
+            8,
+            'programada',
+            29,
+            23,
+            30,
+          ), // borde: último momento de la semana
+        ],
+      );
+      final t = await datos.tablero.leerTablero(ahora);
+      expect(t.citasHoy, 5);
+      expect(t.completadasHoy, 1);
+      expect(t.citasSemana, 7);
+      expect(t.siguienteCita!.cita.id, 3);
+      expect(t.siguienteCita!.nombresServicios, ['Corte']);
+      expect(t.premiosPendientes, 3);
       expect(t.serviciosActivos, 4);
       expect(t.clientes, 9);
-      expect(t.jornadaHoy, isNull);
-      expect(t.proximoBloqueo, isNull);
+      expect(t.jornadaHoy!.diaSemana, 3);
+      expect(t.proximoBloqueo!.id, 77);
+      // Jornada 9:00-18:00, mínimo 60 min, desde las 10:00: libres 13:00-16:00
+      // y 17:00-18:00. La cita que no asistió no ocupa (con ella serían 3).
+      expect(t.huecosHoy, 2);
+    });
+
+    test('tablero: filtros y orden de las consultas', () async {
+      servidorTablero(citas: []);
+      await datos.tablero.leerTablero(ahora);
       for (final p in servidor.peticiones) {
-        final q = p.url.queryParameters;
-        expect(q['negocio_id'], 'eq.5');
+        expect(p.url.queryParameters['negocio_id'], 'eq.5');
       }
+      final citas = servidor.peticiones.singleWhere(
+        (p) => p.url.path.endsWith('/citas'),
+      );
+      expect(citas.method, 'GET');
+      expect(citas.url.queryParametersAll['inicio'], [
+        'gte.${DateTime(2030, 12, 23).toUtc().toIso8601String()}',
+        'lt.${DateTime(2030, 12, 30).toUtc().toIso8601String()}',
+      ]);
+      expect(
+        citas.url.queryParameters['order'],
+        'inicio.asc.nullslast,id.asc.nullslast',
+      );
+      expect(citas.url.queryParameters['select'], contains('clientes(*)'));
+      final premios = servidor.peticiones.singleWhere(
+        (p) => p.url.path.endsWith('/premios'),
+      );
+      expect(premios.method, 'HEAD');
+      expect(premios.url.queryParameters['reclamado_el'], 'is.null');
+    });
+
+    test(
+      'tablero: la siguiente cita no es una terminada ni completada',
+      () async {
+        servidorTablero(
+          citas: [
+            cita(1, 'programada', 25, 8), // terminó a las 8:30
+            cita(2, 'completada', 25, 11),
+            cita(3, 'noAsistio', 25, 12),
+          ],
+        );
+        final t = await datos.tablero.leerTablero(ahora);
+        expect(t.siguienteCita, isNull);
+        expect(t.citasHoy, 3);
+        expect(t.completadasHoy, 1);
+      },
+    );
+
+    test('tablero: avisar citas o premios hace releer verTablero', () async {
+      servidorTablero(citas: []);
+      final sub = datos.tablero.verTablero().listen((_) {});
+      await esperarAvisos();
+      int lecturas(String ruta) =>
+          servidor.peticiones.where((p) => p.url.path.endsWith(ruta)).length;
+      expect(lecturas('/citas'), 1);
+      expect(lecturas('/premios'), 1);
+
+      datos.avisos.avisar({'citas'});
+      await esperarAvisos();
+      expect(lecturas('/citas'), 2);
+
+      datos.avisos.avisar({'premios'});
+      await esperarAvisos();
+      expect(lecturas('/premios'), 3);
+      await sub.cancel();
     });
 
     test('horas disponibles con la jornada y los bloqueos de la nube', () async {

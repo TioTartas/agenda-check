@@ -1,11 +1,14 @@
 import '../logica/disponibilidad.dart';
 import 'ajustes_repo.dart' show AjustesNegocio, limpiarNombreNegocio;
 import 'base_de_datos.dart';
+import 'citas_repo.dart' show CitaDetalle;
 import 'contexto_nube.dart';
 import 'datos.dart';
 import 'errores_datos.dart';
 import 'mapeos.dart';
 import 'nube_catalogo.dart';
+import 'nube_citas.dart' show CitasNube;
+import 'tablas.dart';
 import 'tablero_repo.dart' show ResumenTablero;
 
 // Ajustes y tablero sobre Supabase.
@@ -98,10 +101,11 @@ class AjustesNube implements DatosAjustes {
 }
 
 class TableroNube implements DatosTablero {
-  TableroNube(this._c, this._horarios, this._bloqueos);
+  TableroNube(this._c, this._horarios, this._bloqueos, this._citas);
   final ContextoNube _c;
   final HorariosNube _horarios;
   final BloqueosNube _bloqueos;
+  final CitasNube _citas;
 
   @override
   Stream<ResumenTablero> verTablero({DateTime Function()? reloj}) =>
@@ -110,13 +114,21 @@ class TableroNube implements DatosTablero {
         'servicios',
         'horarios_base',
         'bloqueos',
+        'citas',
+        'premios',
       }, () => leerTablero((reloj ?? DateTime.now)()));
 
-  // Citas y premios en 0 hasta la fase 26; el catálogo es real.
+  // Mismo cálculo que tablero_repo.leerTablero.
   @override
   Future<ResumenTablero> leerTablero(DateTime ahora) => _c.proteger(() async {
     final hoy = DateTime(ahora.year, ahora.month, ahora.day);
     final manana = DateTime(ahora.year, ahora.month, ahora.day + 1);
+    final lunes = DateTime(
+      ahora.year,
+      ahora.month,
+      ahora.day - (ahora.weekday - 1),
+    );
+    final lunesSig = DateTime(lunes.year, lunes.month, lunes.day + 7);
     final r = await Future.wait<Object?>([
       _c.cliente
           .from('servicios')
@@ -143,6 +155,12 @@ class TableroNube implements DatosTablero {
           .order('duracion_minutos', ascending: true)
           .limit(1)
           .maybeSingle(),
+      _citas.leerEntre(lunes, lunesSig),
+      _c.cliente
+          .from('premios')
+          .count()
+          .eq('negocio_id', _c.negocioId)
+          .isFilter('reclamado_el', null),
     ]);
     final jornadaHoy = r[2] as HorarioDia?;
     final bloqueosHoy = r[3] as List<Bloqueo>;
@@ -150,7 +168,23 @@ class TableroNube implements DatosTablero {
     final minimo = r[5] == null
         ? null
         : ((r[5] as Map<String, dynamic>)['duracion_minutos'] as num).toInt();
-    final huecos = jornadaHoy == null || minimo == null
+    // Citas de la semana sin canceladas, y las de hoy.
+    final semana = [
+      for (final d in r[6] as List<CitaDetalle>)
+        if (d.cita.estado != EstadoCita.cancelada) d,
+    ];
+    final delDia = [
+      for (final d in semana)
+        if (!d.cita.inicio.isBefore(hoy) && d.cita.inicio.isBefore(manana)) d,
+    ];
+    CitaDetalle? siguiente;
+    for (final d in delDia) {
+      if (d.cita.estado == EstadoCita.programada && d.cita.fin.isAfter(ahora)) {
+        siguiente = d;
+        break;
+      }
+    }
+    final huecos = jornadaHoy == null || minimo == null || minimo <= 0
         ? 0
         : contarHuecos(
             fecha: hoy,
@@ -162,16 +196,22 @@ class TableroNube implements DatosTablero {
             ocupados: [
               for (final b in bloqueosHoy)
                 Intervalo(inicio: b.inicio, fin: b.fin),
+              for (final d in delDia)
+                if (d.cita.estado == EstadoCita.programada ||
+                    d.cita.estado == EstadoCita.completada)
+                  Intervalo(inicio: d.cita.inicio, fin: d.cita.fin),
             ],
             desdeMinutos: ahora.difference(hoy).inMinutes,
             minimoMinutos: minimo,
           );
     return ResumenTablero(
-      citasHoy: 0,
-      completadasHoy: 0,
-      citasSemana: 0,
-      siguienteCita: null,
-      premiosPendientes: 0,
+      citasHoy: delDia.length,
+      completadasHoy: delDia
+          .where((d) => d.cita.estado == EstadoCita.completada)
+          .length,
+      citasSemana: semana.length,
+      siguienteCita: siguiente,
+      premiosPendientes: r[7] as int,
       serviciosActivos: r[0] as int,
       clientes: r[1] as int,
       jornadaHoy: jornadaHoy,
