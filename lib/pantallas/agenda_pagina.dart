@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/datos.dart';
@@ -11,6 +13,8 @@ import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/fila_animada.dart';
+import '../widgets/forma_pantalla.dart';
+import '../widgets/franja_dias.dart';
 import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
 import 'cita_detalle_pagina.dart';
@@ -18,31 +22,69 @@ import 'cita_formulario_pagina.dart';
 
 DateTime _soloFecha(DateTime d) => DateTime(d.year, d.month, d.day);
 
-// Agenda: citas del día elegido y resumen de los próximos 7 días.
+// Citas del día elegido y resumen de los próximos 7 días. En celular, en vez del
+// resumen, hay una franja con la semana del día elegido.
 class AgendaPagina extends StatefulWidget {
-  const AgendaPagina({super.key, required this.datos});
+  const AgendaPagina({super.key, required this.datos, this.reloj});
 
   final Datos datos;
+  // Para pruebas; por defecto la hora real.
+  final DateTime Function()? reloj;
 
   @override
   State<AgendaPagina> createState() => _AgendaPaginaState();
 }
 
 class _AgendaPaginaState extends State<AgendaPagina> {
-  late DateTime _dia = _soloFecha(DateTime.now());
+  late DateTime _dia = _hoy();
+  late DateTime _hoyVisto = _hoy();
+  Timer? _timer;
   final _vistos = IdsVistos();
   final _animar = <Object>{};
   DateTime? _diaVisto;
 
+  DateTime _hoy() => _soloFecha((widget.reloj ?? DateTime.now)());
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _revisarDia());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  // En celular es una pestaña que no se cierra: si cambia el día mientras se
+  // veía hoy, pasa al nuevo.
+  void _revisarDia() {
+    final hoy = _hoy();
+    if (hoy == _hoyVisto || !mounted || !esCelular(context)) return;
+    setState(() {
+      if (_dia == _hoyVisto) _dia = hoy;
+      _hoyVisto = hoy;
+    });
+  }
+
   void _mover(int dias) =>
       setState(() => _dia = DateTime(_dia.year, _dia.month, _dia.day + dias));
+
+  // Abre la semana en hoy si es la actual; si no, en su lunes.
+  void _moverSemana(int semanas) {
+    final lunes = lunesDe(_dia);
+    final destino = DateTime(lunes.year, lunes.month, lunes.day + 7 * semanas);
+    final hoy = _hoy();
+    setState(() => _dia = lunesDe(hoy) == destino ? hoy : destino);
+  }
 
   Future<void> _elegirFecha() async {
     final f = await showDatePicker(
       context: context,
       initialDate: _dia,
       firstDate: DateTime(2020),
-      lastDate: DateTime(DateTime.now().year + 2, 12, 31),
+      lastDate: DateTime(_hoy().year + 2, 12, 31),
     );
     if (f != null) setState(() => _dia = _soloFecha(f));
   }
@@ -58,7 +100,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
   }
 
   void _nuevaCita() {
-    final hoy = _soloFecha(DateTime.now());
+    final hoy = _hoy();
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -70,13 +112,14 @@ class _AgendaPaginaState extends State<AgendaPagina> {
     );
   }
 
-  Widget _encabezado() {
+  // Con [semana], las flechas y el texto son de la semana y no del día.
+  Widget _encabezado({required bool celular, bool semana = false}) {
     return Row(
       children: [
         IconButton(
-          tooltip: 'Día anterior',
+          tooltip: semana ? 'Semana anterior' : 'Día anterior',
           icon: const Icon(Icons.chevron_left),
-          onPressed: () => _mover(-1),
+          onPressed: () => semana ? _moverSemana(-1) : _mover(-1),
         ),
         Expanded(
           child: InkWell(
@@ -84,30 +127,38 @@ class _AgendaPaginaState extends State<AgendaPagina> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                fechaLarga(_dia),
+                semana
+                    ? rangoSemana(lunesDe(_dia), _hoy())
+                    : celular
+                    ? fechaSinAnio(_dia, _hoy())
+                    : fechaLarga(_dia),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
+                style: celular
+                    ? Theme.of(context).textTheme.titleMedium
+                    : Theme.of(context).textTheme.titleLarge,
               ),
             ),
           ),
         ),
         IconButton(
-          tooltip: 'Día siguiente',
+          tooltip: semana ? 'Semana siguiente' : 'Día siguiente',
           icon: const Icon(Icons.chevron_right),
-          onPressed: () => _mover(1),
+          onPressed: () => semana ? _moverSemana(1) : _mover(1),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: celular ? 4 : 8),
         OutlinedButton(
-          onPressed: () => setState(() => _dia = _soloFecha(DateTime.now())),
+          onPressed: () => setState(() => _dia = _hoy()),
           child: const Text('Hoy'),
         ),
       ],
     );
   }
 
-  Widget _listaDia() {
+  Widget _listaDia({required bool celular}) {
     final fin = DateTime(_dia.year, _dia.month, _dia.day + 1);
     return StreamBuilder<List<CitaDetalle>>(
+      // Al cambiar de día no deja ver un momento las citas del anterior.
+      key: celular ? ValueKey(_dia) : null,
       stream: widget.datos.citas.verCitasEntre(_dia, fin),
       builder: (context, snapshot) {
         if (cargando(snapshot)) return const EsqueletoLista();
@@ -123,12 +174,17 @@ class _AgendaPaginaState extends State<AgendaPagina> {
         }
         _animar.addAll(_vistos.registrar(citas.map((d) => d.cita.id)));
         if (citas.isEmpty) {
-          return EstadoVacio(
+          final vacio = EstadoVacio(
             icono: Icons.event_available,
             titulo: 'No hay citas este día.',
-            accion: 'Nueva cita',
+            // En celular basta el botón flotante.
+            accion: celular ? null : 'Nueva cita',
             onAccion: _nuevaCita,
           );
+          // Un celular acostado puede no tener alto para todo.
+          return celular
+              ? Center(child: SingleChildScrollView(child: vacio))
+              : vacio;
         }
         return ListView.separated(
           padding: rellenoLista(),
@@ -161,7 +217,7 @@ class _AgendaPaginaState extends State<AgendaPagina> {
   }
 
   Widget _proximos() {
-    final hoy = _soloFecha(DateTime.now());
+    final hoy = _hoy();
     final hasta = DateTime(hoy.year, hoy.month, hoy.day + 7);
     return StreamBuilder<List<CitaDetalle>>(
       stream: widget.datos.citas.verCitasEntre(hoy, hasta),
@@ -220,18 +276,18 @@ class _AgendaPaginaState extends State<AgendaPagina> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: !usaBarraLateral(context),
-          title: const Row(
+          title: Row(
             children: [
               Hero(
                 tag: 'seccion-citas',
                 child: IconoRedondeado(
-                  icono: Icons.event_note,
+                  icono: esCelular(context) ? Icons.list_alt : Icons.event_note,
                   tamano: 36,
                   suave: true,
                 ),
               ),
-              SizedBox(width: 12),
-              Text('Citas'),
+              const SizedBox(width: 12),
+              const Text('Citas'),
             ],
           ),
         ),
@@ -242,12 +298,47 @@ class _AgendaPaginaState extends State<AgendaPagina> {
         ),
         body: LayoutBuilder(
           builder: (context, c) {
+            if (esCelular(context)) {
+              // Acostado la franja no cabe: las flechas mueven de día.
+              final franja = c.maxHeight >= 300;
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 12, 6),
+                    child: _encabezado(celular: true, semana: franja),
+                  ),
+                  if (franja) ...[
+                    FranjaDias(
+                      datos: widget.datos,
+                      hoy: _hoy(),
+                      elegido: _dia,
+                      alElegir: (d) => setState(() => _dia = d),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          fechaSinAnio(_dia, _hoy()),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
+                  Expanded(child: _listaDia(celular: true)),
+                ],
+              );
+            }
             final ancho = c.maxWidth >= 800;
             final principal = Column(
               children: [
-                Padding(padding: const EdgeInsets.all(8), child: _encabezado()),
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: _encabezado(celular: false),
+                ),
                 const Divider(height: 1),
-                Expanded(child: _listaDia()),
+                Expanded(child: _listaDia(celular: false)),
               ],
             );
             if (ancho) {
