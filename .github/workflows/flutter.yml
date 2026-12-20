@@ -1,0 +1,59 @@
+name: Flutter
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Un commit nuevo en el mismo PR cancela la corrida anterior.
+concurrency:
+  group: flutter-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # La misma versión que se usa en la PC; se cambia al actualizar Flutter.
+  FLUTTER_VERSION: "3.50.1"
+
+jobs:
+  pruebas:
+    name: Análisis y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Las pruebas usan la fecha y hora actuales del negocio.
+      TZ: America/Mexico_City
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Acción de terceros: fijada al commit de la v2.24.0.
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+  apk:
+    name: Compilar APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      # Acción de terceros: fijada al commit de la v2.24.0.
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      # Sin la llave oficial: el APK de depuración usa la firma de pruebas.
+      - run: flutter build apk --debug
