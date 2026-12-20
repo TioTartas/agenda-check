@@ -11,6 +11,7 @@ import '../datos/errores_datos.dart';
 import '../datos/formato_imagen.dart';
 import '../logica/formato.dart';
 import '../logica/texto.dart';
+import '../servicios/navegador.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/buscador_pildora.dart';
 import '../widgets/error_carga.dart';
@@ -122,6 +123,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
 
   @override
   void dispose() {
+    avisarAlSalir(false);
     _notas.dispose();
     _busqueda.dispose();
     super.dispose();
@@ -138,6 +140,12 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       : _seleccion.isEmpty
       ? null
       : _seleccion.fold<int>(0, (a, s) => a + s.duracionMinutos);
+
+  // Si ya hay algo que se perdería al recargar la página.
+  bool get _empezada => _reprogramando
+      ? _horaElegida != null
+      : _seleccion.isNotEmpty ||
+            (_cliente != null && _cliente != widget.clienteInicial);
 
   bool _completo(_Paso p) => switch (p) {
     _Paso.cliente => _cliente != null,
@@ -804,6 +812,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   @override
   Widget build(BuildContext context) {
     final p = _pasos[_paso];
+    avisarAlSalir(_empezada);
     return Scaffold(
       appBar: AppBar(
         title: Text(_reprogramando ? 'Reprogramar cita' : 'Nueva cita'),

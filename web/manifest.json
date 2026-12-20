@@ -1,12 +1,12 @@
 {
-    "name": "agenda_check",
-    "short_name": "agenda_check",
+    "name": "Agenda Check",
+    "short_name": "Agenda Check",
+    "description": "Agenda de citas para negocios de servicios.",
+    "lang": "es-MX",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FAFAFA",
+    "theme_color": "#4F5BD5",
     "prefer_related_applications": false,
     "icons": [
         {

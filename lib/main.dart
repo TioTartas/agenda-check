@@ -20,6 +20,7 @@ import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
 import 'pantallas/puerta_sesion.dart';
 import 'widgets/escala_web.dart';
+import 'widgets/franja_zona.dart';
 import 'widgets/franja_sin_conexion.dart';
 import 'widgets/marco_acceso.dart';
 import 'widgets/sesion_scope.dart';
@@ -146,6 +147,8 @@ class _AgendaCheckAppState extends State<AgendaCheckApp> {
   int? _idNegocio;
   late Stream<AjustesNegocio> _flujoAjustes;
   StreamSubscription<AjustesNegocio>? _subNombre;
+  AppLifecycleListener? _visibilidad;
+  DateTime? _ocultaDesde;
 
   @override
   void initState() {
@@ -157,6 +160,23 @@ class _AgendaCheckAppState extends State<AgendaCheckApp> {
         : widget.datos.ajustes.verAjustesNegocio();
     widget.control?.addListener(_alCambiarNegocio);
     _sincronizar();
+    // El navegador frena las pestañas ocultas y los avisos en vivo se pueden
+    // perder: al volver se relee todo.
+    if (kIsWeb) {
+      _visibilidad = AppLifecycleListener(
+        onHide: () => _ocultaDesde = DateTime.now(),
+        onShow: _alVolver,
+      );
+    }
+  }
+
+  void _alVolver() {
+    final desde = _ocultaDesde;
+    _ocultaDesde = null;
+    final datos = _datosNegocio;
+    if (desde == null || datos is! DatosConCierre) return;
+    if (DateTime.now().difference(desde) < const Duration(minutes: 1)) return;
+    unawaited(datos.refrescar().catchError((Object _) {}));
   }
 
   @override
@@ -171,6 +191,7 @@ class _AgendaCheckAppState extends State<AgendaCheckApp> {
   @override
   void dispose() {
     widget.control?.removeListener(_alCambiarNegocio);
+    _visibilidad?.dispose();
     _subNombre?.cancel();
     _cerrarDatos(_datosNegocio);
     super.dispose();
@@ -263,7 +284,12 @@ class _AgendaCheckAppState extends State<AgendaCheckApp> {
             final completa = _conNube
                 ? ConFranjaSinConexion(datos: _datosNegocio, child: conSesion)
                 : conSesion;
-            return kIsWeb ? EscalaWeb(child: completa) : completa;
+            if (!kIsWeb) return completa;
+            return EscalaWeb(
+              child: control == null
+                  ? completa
+                  : ConFranjaZona(control: control, child: completa),
+            );
           },
           theme: temaDe(a),
           navigatorObservers: [observadorRutas],

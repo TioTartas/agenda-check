@@ -268,8 +268,9 @@ class _AjustesPaginaState extends State<AjustesPagina> {
       builder: (context) => AlertDialog(
         title: const Text('¿Cerrar sesión?'),
         content: const Text(
-          'Tus datos guardados en este dispositivo no se borran. Para volver '
-          'a entrar necesitarás tu correo y tu contraseña.',
+          // En web no hay datos guardados en el equipo.
+          '${kIsWeb ? '' : 'Tus datos guardados en este dispositivo no se borran. '}'
+          'Para volver a entrar necesitarás tu correo y tu contraseña.',
         ),
         actions: [
           TextButton(

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/sesion.dart';
@@ -74,7 +75,7 @@ class _EntrarPaginaState extends State<EntrarPagina> {
 
   @override
   Widget build(BuildContext context) {
-    return MarcoAcceso(
+    final pagina = MarcoAcceso(
       titulo: 'Agenda Check',
       subtitulo: 'Entra con tu cuenta para ver tu agenda.',
       children: [
@@ -117,5 +118,8 @@ class _EntrarPaginaState extends State<EntrarPagina> {
         ),
       ],
     );
+    // Junta los dos campos en un formulario. Al quitarse esta pantalla (solo
+    // pasa al entrar) el navegador ofrece guardar la contraseña.
+    return kIsWeb ? AutofillGroup(child: pagina) : pagina;
   }
 }
