@@ -38,8 +38,8 @@ jobs:
             echo "hay=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # Fijada al commit de la v3.2.0.
-      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+      # Fijada a un commit exacto.
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         if: steps.cambios.outputs.hay == 'true'
         with:
           # La misma versión de la CLI que se usa en la PC.

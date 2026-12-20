@@ -1,0 +1,22 @@
+# Una vez al mes abre PRs con actualizaciones. Pasan por los mismos checks y se
+# unen a mano.
+version: 2
+updates:
+  # Paquetes de pubspec.yaml: los cambios menores van juntos en un PR. Los de
+  # versión mayor van aparte, porque pueden exigir cambios en el código.
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      paquetes:
+        update-types: [minor, patch]
+
+  # Acciones que usan los workflows, todas en un PR.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      acciones:
+        patterns: ["*"]
