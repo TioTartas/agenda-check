@@ -13,18 +13,13 @@ import '../datos/datos.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/barra_lateral.dart';
 import '../widgets/icono_redondeado.dart';
-import '../datos/datos_ejemplo.dart';
 import '../datos/respaldo_repo.dart';
 import '../logica/formato.dart';
 import '../logica/recordatorio.dart';
 import '../servicios/archivo_respaldo.dart';
 import '../servicios/notificaciones.dart';
 import '../widgets/mensajes.dart';
-
-String _dos(int n) => n.toString().padLeft(2, '0');
-
-String _marcaArchivo(DateTime d) =>
-    '${d.year}-${_dos(d.month)}-${_dos(d.day)}_${_dos(d.hour)}${_dos(d.minute)}';
+import 'borrar_datos.dart';
 
 String _haceCuanto(DateTime fecha, DateTime ahora) {
   final dias = DateTime(
@@ -44,7 +39,7 @@ class RespaldoPagina extends StatefulWidget {
 
   /// Guarda la copia automática previa; recibe el prefijo del archivo.
   /// Si es null se guarda en la carpeta de documentos de la app.
-  final Future<void> Function(String prefijo)? copiaAutomatica;
+  final CopiaAutomatica? copiaAutomatica;
 
   @override
   State<RespaldoPagina> createState() => _RespaldoPaginaState();
@@ -103,7 +98,7 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
           ahora: ahora,
         ),
       );
-      final nombre = 'AgendaCheck_respaldo_${_marcaArchivo(ahora)}.json';
+      final nombre = 'AgendaCheck_respaldo_${marcaArchivo(ahora)}.json';
       final bytes = utf8.encode(texto);
       var hecho = false;
       if (ajustes.destino == DestinoRespaldo.local) {
@@ -254,94 +249,9 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
 
   Future<void> _hacerCopia(String prefijo) {
     final inyectada = widget.copiaAutomatica;
-    return inyectada != null ? inyectada(prefijo) : _copiaAutomatica(prefijo);
-  }
-
-  Future<void> _borrarTodo() async {
-    try {
-      final resumen = await resumenActual(widget.datos.baseLocal);
-      if (!mounted) return;
-      final confirmado = await showDialog<bool>(
-        context: context,
-        builder: (context) => _DialogoBorrar(resumen: resumen),
-      );
-      if (confirmado != true) return;
-      setState(() => _ocupado = true);
-      await _hacerCopia('antes_de_borrar');
-      await borrarTodosLosDatos(widget.datos.baseLocal);
-      await reprogramarRecordatorio(widget.datos.baseLocal);
-      await _cargar();
-      _mensaje('Se borraron todos los datos.');
-    } catch (e) {
-      _mensaje(_textoError(e));
-    } finally {
-      if (mounted) setState(() => _ocupado = false);
-    }
-  }
-
-  Future<void> _cargarEjemplo() async {
-    try {
-      final confirmado = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('¿Cargar datos de ejemplo?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Se crearán clientes, servicios, promociones, citas y premios '
-                'de ejemplo para probar la app.',
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Esto reemplaza TODOS los datos actuales. Antes se guardará '
-                'una copia automática.',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Cargar'),
-            ),
-          ],
-        ),
-      );
-      if (confirmado != true) return;
-      setState(() => _ocupado = true);
-      await _hacerCopia('antes_de_datos_ejemplo');
-      await cargarDatosDeEjemplo(widget.datos.baseLocal);
-      await reprogramarRecordatorio(widget.datos.baseLocal);
-      await _cargar();
-      _mensaje('Datos de ejemplo cargados.');
-    } catch (e) {
-      _mensaje(_textoError(e));
-    } finally {
-      if (mounted) setState(() => _ocupado = false);
-    }
-  }
-
-  Future<void> _copiaAutomatica(String prefijo) async {
-    final ahora = DateTime.now();
-    final info = await PackageInfo.fromPlatform();
-    final texto = respaldoATexto(
-      await exportarRespaldo(
-        widget.datos.baseLocal,
-        versionApp: '${info.version}+${info.buildNumber}',
-        ahora: ahora,
-      ),
-    );
-    final docs = await getApplicationDocumentsDirectory();
-    final carpeta = Directory(p.join(docs.path, 'respaldos_automaticos'));
-    await carpeta.create(recursive: true);
-    await File(p.join(carpeta.path, '${prefijo}_${_marcaArchivo(ahora)}.json'))
-        .writeAsString(texto, flush: true);
+    return inyectada != null
+        ? inyectada(prefijo)
+        : guardarCopiaAutomatica(widget.datos.baseLocal, prefijo);
   }
 
   Widget _seccionUltimo(AjustesRespaldo ajustes) {
@@ -534,61 +444,6 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
             child: const Text('Importar respaldo…'),
           ),
         ),
-        const Divider(height: 32),
-        Row(
-          children: [
-            Icon(Icons.delete_forever, color: tema.colorScheme.error),
-            const SizedBox(width: 8),
-            Text('Borrar todos los datos', style: tema.textTheme.titleMedium),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Elimina clientes, citas, servicios, jornada, bloqueos, promociones '
-          'y premios de esta tablet. También regresa el nombre del negocio a '
-          '"Agenda Check" y los colores a los originales. No se puede deshacer.',
-          style: TextStyle(color: tema.colorScheme.error),
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: tema.colorScheme.error,
-              side: BorderSide(color: tema.colorScheme.error),
-            ),
-            onPressed: _ocupado ? null : _borrarTodo,
-            icon: const Icon(Icons.delete_forever),
-            label: const Text('Borrar todos los datos…'),
-          ),
-        ),
-        const Divider(height: 32),
-        Row(
-          children: [
-            Icon(Icons.science_outlined, color: tema.colorScheme.error),
-            const SizedBox(width: 8),
-            Text('Cargar datos de ejemplo', style: tema.textTheme.titleMedium),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Reemplaza TODOS los datos de esta tablet con datos de ejemplo '
-          'para probar la app.',
-          style: TextStyle(color: tema.colorScheme.error),
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: tema.colorScheme.error,
-              side: BorderSide(color: tema.colorScheme.error),
-            ),
-            onPressed: _ocupado ? null : _cargarEjemplo,
-            icon: const Icon(Icons.science_outlined),
-            label: const Text('Cargar datos de ejemplo'),
-          ),
-        ),
       ],
     );
   }
@@ -639,70 +494,6 @@ class _RespaldoPaginaState extends State<RespaldoPagina> {
                 ),
               ),
       ),
-    );
-  }
-}
-
-class _DialogoBorrar extends StatefulWidget {
-  const _DialogoBorrar({required this.resumen});
-
-  final ResumenRespaldo resumen;
-
-  @override
-  State<_DialogoBorrar> createState() => _DialogoBorrarState();
-}
-
-class _DialogoBorrarState extends State<_DialogoBorrar> {
-  final _controlador = TextEditingController();
-
-  @override
-  void dispose() {
-    _controlador.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final r = widget.resumen;
-    final error = Theme.of(context).colorScheme.error;
-    final habilitado = _controlador.text.trim().toUpperCase() == 'BORRAR';
-    return AlertDialog(
-      title: const Text('¿Borrar todos los datos?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Se borrarán ${r.clientes} clientes, ${r.citas} citas, '
-            '${r.servicios} servicios, ${r.promociones} promociones, '
-            '${r.premios} premios y ${r.bloqueos} bloqueos, además de tu '
-            'jornada laboral. También el nombre del negocio volverá a '
-            '"Agenda Check" y los colores a los originales.',
-          ),
-          const SizedBox(height: 12),
-          const Text('Antes se guardará una copia automática en la tablet.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controlador,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Escribe BORRAR para confirmar',
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: error),
-          onPressed: habilitado ? () => Navigator.pop(context, true) : null,
-          child: const Text('Borrar todo'),
-        ),
-      ],
     );
   }
 }

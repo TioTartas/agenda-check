@@ -56,7 +56,12 @@ Future<void> main() async {
   await precargarLogo(datos);
   try {
     await Notificaciones.iniciar();
-    await reprogramarRecordatorio(bd);
+    // En la nube no hay respaldo local: se quitan los avisos que dejó la v1.
+    if (_fuenteDatos == 'nube') {
+      await Notificaciones.cancelarRecordatorios();
+    } else {
+      await reprogramarRecordatorio(bd);
+    }
   } catch (e) {
     debugPrint('No se pudo iniciar el recordatorio: $e');
   }

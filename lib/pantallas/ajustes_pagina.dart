@@ -18,6 +18,7 @@ import '../widgets/mensajes.dart';
 import '../widgets/selector_capsula.dart';
 import '../widgets/sesion_scope.dart';
 import 'ajustar_logo_pagina.dart';
+import 'borrar_datos.dart';
 import 'elige_contrasena_pagina.dart';
 
 class AjustesPagina extends StatefulWidget {
@@ -26,6 +27,7 @@ class AjustesPagina extends StatefulWidget {
     required this.datos,
     this.elegirImagenes = elegirUnaImagenDeGaleria,
     this.elegirRespaldo = elegirArchivoDeRespaldo,
+    this.copiaAutomatica,
   });
 
   final Datos datos;
@@ -34,6 +36,8 @@ class AjustesPagina extends StatefulWidget {
   // Abre el selector de archivos para subir un respaldo (se sustituye en
   // pruebas).
   final ElegirRespaldo elegirRespaldo;
+  // Copia previa al borrado (se sustituye en pruebas).
+  final CopiaAutomatica? copiaAutomatica;
 
   @override
   State<AjustesPagina> createState() => _AjustesPaginaState();
@@ -47,6 +51,7 @@ class _AjustesPaginaState extends State<AjustesPagina> {
   bool _nombreCargado = false;
   bool _guardandoNombre = false;
   bool _subiendo = false;
+  bool _borrando = false;
 
   @override
   void initState() {
@@ -75,6 +80,28 @@ class _AjustesPaginaState extends State<AjustesPagina> {
   }
 
   String _textoError(Object e) => textoErrorGuardado(e);
+
+  // Salida de emergencia escondida: toque largo en el título.
+  Future<void> _borrarTodo() async {
+    if (_borrando) return;
+    _borrando = true;
+    try {
+      final borrado = await borrarDatosDeLaTablet(
+        context,
+        widget.datos,
+        copiaAutomatica: widget.copiaAutomatica,
+      );
+      if (!borrado) return;
+      _mensaje('Se borraron todos los datos de la tablet.');
+      if (!widget.datos.enNube && mounted) {
+        _nombre.text = nombreNegocioPorDefecto;
+      }
+    } catch (e) {
+      _mensaje(_textoError(e), error: true);
+    } finally {
+      _borrando = false;
+    }
+  }
 
   Future<void> _guardarNombre() async {
     if (_guardandoNombre) return;
@@ -331,7 +358,12 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     final tema = Theme.of(context);
     final control = SesionScope.maybeDe(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajustes')),
+      appBar: AppBar(
+        title: GestureDetector(
+          onLongPress: _borrarTodo,
+          child: const Text('Ajustes'),
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),

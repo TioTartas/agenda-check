@@ -124,6 +124,7 @@ class _InicioPaginaState extends State<InicioPagina>
     } catch (_) {
       // Se conserva lo último que se mostró.
     }
+    if (widget.datos.enNube) return;
     try {
       final e = await leerEstadoRespaldo(widget.datos.baseLocal, ahora);
       if (mounted) setState(() => _respaldo = e);
@@ -231,15 +232,18 @@ class _InicioPaginaState extends State<InicioPagina>
       }),
       onTap: () => _abrir((_) => BloqueosPagina(datos: datos)),
     );
-    final respaldo = _Tarjeta(
-      icono: Icons.backup,
-      heroTag: 'seccion-respaldo',
-      titulo: 'Respaldo',
-      subtitulo: _subRespaldo(),
-      alerta: toca,
-      tooltip: toca ? 'No has hecho tu respaldo de esta semana.' : null,
-      onTap: () => _abrir((_) => RespaldoPagina(datos: datos)),
-    );
+    // En la nube no hay respaldo local.
+    final respaldo = datos.enNube
+        ? null
+        : _Tarjeta(
+            icono: Icons.backup,
+            heroTag: 'seccion-respaldo',
+            titulo: 'Respaldo',
+            subtitulo: _subRespaldo(),
+            alerta: toca,
+            tooltip: toca ? 'No has hecho tu respaldo de esta semana.' : null,
+            onTap: () => _abrir((_) => RespaldoPagina(datos: datos)),
+          );
     final calendario = CalendarioInicio(datos: datos);
 
     const sep = 12.0;
@@ -320,7 +324,7 @@ class _InicioPaginaState extends State<InicioPagina>
                         disponibilidad,
                         jornada,
                         bloqueos,
-                        respaldo,
+                        ?respaldo,
                       ]),
                     ),
                   ],
@@ -352,7 +356,7 @@ class _InicioPaginaState extends State<InicioPagina>
                       disponibilidad,
                       jornada,
                       bloqueos,
-                      respaldo,
+                      ?respaldo,
                     ],
                   ),
                 ],

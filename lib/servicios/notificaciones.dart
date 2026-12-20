@@ -52,6 +52,19 @@ class Notificaciones {
     }
   }
 
+  /// Cancela los recordatorios programados (también los que dejó una versión
+  /// anterior de la app).
+  static Future<void> cancelarRecordatorios() async {
+    if (!_listo) return;
+    try {
+      for (var i = 0; i < _cantidad; i++) {
+        await _plugin.cancel(id: _idBase + i);
+      }
+    } catch (e) {
+      debugPrint('Notificaciones: no se pudo cancelar: $e');
+    }
+  }
+
   /// Cancela los recordatorios anteriores y programa los próximos.
   static Future<void> programarRecordatorios({
     required int dia,
@@ -59,10 +72,8 @@ class Notificaciones {
     DateTime? ultimoRespaldo,
   }) async {
     if (!_listo) return;
+    await cancelarRecordatorios();
     try {
-      for (var i = 0; i < _cantidad; i++) {
-        await _plugin.cancel(id: _idBase + i);
-      }
       final fechas = proximosRecordatorios(
         dia: dia,
         minutos: minutos,

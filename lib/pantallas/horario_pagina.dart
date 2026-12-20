@@ -67,7 +67,7 @@ class HorarioPagina extends StatelessWidget {
         inicioMinutos: inicio,
         finMinutos: fin,
       );
-      await reprogramarRecordatorio(datos.baseLocal);
+      if (!datos.enNube) await reprogramarRecordatorio(datos.baseLocal);
     });
   }
 
@@ -138,7 +138,7 @@ class HorarioPagina extends StatelessWidget {
         inicioMinutos: ini,
         finMinutos: fi,
       );
-      await reprogramarRecordatorio(datos.baseLocal);
+      if (!datos.enNube) await reprogramarRecordatorio(datos.baseLocal);
     });
   }
 

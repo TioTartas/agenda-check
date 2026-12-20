@@ -14,7 +14,7 @@ import '../pantallas/servicios_pagina.dart';
 import 'logo_negocio.dart';
 import 'presionable.dart';
 
-/// Las 8 secciones del inicio, con su etiqueta, ícono y página.
+/// Las secciones del inicio, con su etiqueta, ícono y página.
 enum Seccion {
   citas('Citas', Icons.event_note),
   fidelidad('Fidelidad', Icons.loyalty),
@@ -29,6 +29,12 @@ enum Seccion {
 
   final String etiqueta;
   final IconData icono;
+
+  /// Las que se muestran con [datos]: en la nube no hay Respaldo.
+  static List<Seccion> visibles(Datos datos) => [
+    for (final s in values)
+      if (s != respaldo || !datos.enNube) s,
+  ];
 
   /// Construye la página de la sección.
   Widget pagina(Datos datos) => switch (this) {
@@ -87,7 +93,7 @@ const _sombra = [
   BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 2)),
 ];
 
-/// Barra fija con el logo (regresa al inicio), las 8 secciones y Ajustes.
+/// Barra fija con el logo (regresa al inicio), las secciones y Ajustes.
 class BarraLateral extends StatelessWidget {
   const BarraLateral({super.key, required this.datos, required this.actual});
 
@@ -136,7 +142,7 @@ class BarraLateral extends StatelessWidget {
               Expanded(
                 child: ListView(
                   children: [
-                    for (final s in Seccion.values)
+                    for (final s in Seccion.visibles(datos))
                       _Destino(
                         seccion: s,
                         seleccionado: s == actual,

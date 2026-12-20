@@ -48,6 +48,8 @@ void main() {
     expect(find.text('En la nube'), findsOneWidget);
     expect(find.text('Respaldar ahora'), findsOneWidget);
     expect(find.text('Importar respaldo…'), findsOneWidget);
+    expect(find.textContaining('Borrar todos'), findsNothing);
+    expect(find.textContaining('datos de ejemplo'), findsNothing);
 
     await _cerrar(tester, bd);
   });
@@ -127,97 +129,6 @@ void main() {
 
     expect(find.text('(hora por defecto)'), findsOneWidget);
     expect(find.text('(fin de tu jornada)'), findsNothing);
-
-    await _cerrar(tester, bd);
-  });
-
-  Future<void> abrirDialogoBorrar(WidgetTester tester) async {
-    await tester.ensureVisible(find.text('Borrar todos los datos…'));
-    await tester.tap(find.text('Borrar todos los datos…'));
-    await tester.runAsync(
-      () => Future.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pump(const Duration(seconds: 1));
-  }
-
-  testWidgets('Borrar todo se habilita al escribir BORRAR y borra', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1600, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
-    final bd = (await tester.runAsync(
-      () async => BaseDeDatos(NativeDatabase.memory()),
-    ))!;
-    await tester.runAsync(
-      () =>
-          bd.into(bd.clientes).insert(ClientesCompanion.insert(nombre: 'Ana')),
-    );
-    final copias = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: RespaldoPagina(
-          datos: DatosLocales(bd),
-          copiaAutomatica: (prefijo) async => copias.add(prefijo),
-        ),
-      ),
-    );
-    await tester.runAsync(
-      () => Future.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pump(const Duration(seconds: 1));
-
-    await abrirDialogoBorrar(tester);
-    expect(find.text('¿Borrar todos los datos?'), findsOneWidget);
-    expect(find.textContaining('Se borrarán 1 clientes'), findsOneWidget);
-    FilledButton boton() => tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Borrar todo'),
-    );
-    expect(boton().onPressed, isNull);
-
-    await tester.enterText(find.byType(TextField), 'borr');
-    await tester.pump();
-    expect(boton().onPressed, isNull);
-
-    await tester.enterText(find.byType(TextField), 'borrar');
-    await tester.pump();
-    expect(boton().onPressed, isNotNull);
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Borrar todo'));
-    await tester.runAsync(
-      () => Future.delayed(const Duration(milliseconds: 500)),
-    );
-    await tester.pump(const Duration(seconds: 1));
-
-    expect(copias, ['antes_de_borrar']);
-    final cuantas = await tester.runAsync(
-      () => bd.select(bd.clientes).get().then((l) => l.length),
-    );
-    expect(cuantas, 0);
-    expect(find.text('Se borraron todos los datos.'), findsOneWidget);
-
-    await _cerrar(tester, bd);
-  });
-
-  testWidgets('Cancelar no borra nada', (tester) async {
-    tester.view.physicalSize = const Size(1600, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final bd = await _abrir(tester, {});
-    await tester.runAsync(
-      () =>
-          bd.into(bd.clientes).insert(ClientesCompanion.insert(nombre: 'Ana')),
-    );
-
-    await abrirDialogoBorrar(tester);
-    await tester.tap(find.text('Cancelar'));
-    await tester.pump(const Duration(seconds: 1));
-
-    final cuantas = await tester.runAsync(
-      () => bd.select(bd.clientes).get().then((l) => l.length),
-    );
-    expect(cuantas, 1);
 
     await _cerrar(tester, bd);
   });

@@ -250,3 +250,9 @@ abstract class DatosAdjuntos {
   // Deja la imagen en [archivo]. No hace nada si ya está.
   Future<void> descargar(CitaAdjunto a);
 }
+
+// En modo nube no hay respaldo ni recordatorio locales: solo verían la base de
+// la tablet, no los datos del negocio.
+extension ModoDatos on Datos {
+  bool get enNube => this is DatosConCierre;
+}
