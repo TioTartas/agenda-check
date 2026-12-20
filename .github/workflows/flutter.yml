@@ -80,4 +80,4 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       # Sin claves: solo comprueba que el código compile para el navegador.
-      - run: flutter build web --release --no-web-resources-cdn --dart-define=FUENTE_DATOS=nube
+      - run: flutter build web --release --csp --no-web-resources-cdn --dart-define=FUENTE_DATOS=nube

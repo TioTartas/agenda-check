@@ -1,0 +1,5 @@
+# La app no debe salir en buscadores: lo impide "noindex" (en _headers y en
+# index.html). Aquí no se bloquea el paso porque, sin poder leer la página,
+# el buscador no vería ese aviso.
+User-agent: *
+Disallow:

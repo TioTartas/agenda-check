@@ -1,0 +1,14 @@
+# Cabeceras de Cloudflare Pages. tool/publicar_web.ps1 cambia SERVIDOR_SUPABASE
+# por la dirección del proyecto al compilar.
+#
+# no-cache: el navegador puede guardar los archivos, pero pregunta siempre si
+# cambiaron, porque sus nombres son iguales entre versiones.
+# fonts.gstatic.com: Flutter baja de ahí los caracteres que Nunito no tiene
+# (por ejemplo, emojis).
+/*
+  Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' blob: data: https://SERVIDOR_SUPABASE wss://SERVIDOR_SUPABASE https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
