@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -15,6 +17,21 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
+// Solo lo que se compila con la dirección de config/supabase.prod.json es la app
+// oficial. Todo lo demás se llama "Agenda Check DEV" y se instala aparte, para no
+// confundirlas. Si falta el archivo o la dirección, se queda como DEV.
+fun esProduccion(): Boolean {
+    val archivo = rootProject.file("../config/supabase.prod.json")
+    if (!archivo.exists()) return false
+    val datos = JsonSlurper().parseText(archivo.readText().removePrefix("\uFEFF")) as Map<*, *>
+    val oficial = datos["SUPABASE_URL"] as? String ?: return false
+    // Flutter manda cada --dart-define en base64, separados por comas.
+    val definidos = (project.findProperty("dart-defines") as String? ?: "")
+        .split(",").filter { it.isNotEmpty() }.map { String(Base64.getDecoder().decode(it)) }
+    return "SUPABASE_URL=$oficial" in definidos
+}
+val produccion = esProduccion()
+
 android {
     namespace = "com.agendacheck.app"
     compileSdk = 37
@@ -27,8 +44,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.agendacheck.app"
+        applicationId = if (produccion) "com.agendacheck.app" else "com.agendacheck.app.dev"
+        manifestPlaceholders["nombreApp"] = if (produccion) "Agenda Check" else "Agenda Check DEV"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

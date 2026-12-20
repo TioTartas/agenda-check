@@ -190,6 +190,7 @@ flutter test
 flutter build apk --release --dart-define-from-file=config/supabase.dev.json --dart-define=FUENTE_DATOS=nube
 ```
 
+- Con la dirección de `config/supabase.prod.json` sale la app oficial. Con cualquier otra se llama **Agenda Check DEV** y se instala aparte, para tener las dos en el mismo equipo sin confundirlas.
 - Si existe `android/key.properties`, el APK se firma con la llave oficial. Si no existe, se firma con la llave de depuración, así que cualquiera puede compilar el proyecto.
 - `key.properties` y las llaves (`*.jks`) nunca se suben al repositorio.
 - Para generar APKs más ligeros, uno por tipo de procesador, agrega `--split-per-abi`.
