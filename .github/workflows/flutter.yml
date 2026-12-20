@@ -28,12 +28,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # Acción de terceros: fijada al commit de la v2.24.0.
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+      # Acción de terceros: fijada a un commit exacto.
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Revisar el código generado de Drift
+        run: |
+          dart run build_runner build
+          if ! git diff --exit-code; then
+            echo "::error::El código generado no coincide. Corre dart run build_runner build y sube el resultado."
+            exit 1
+          fi
       - run: flutter analyze
       - run: flutter test
 
@@ -49,8 +56,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      # Acción de terceros: fijada al commit de la v2.24.0.
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+      # Acción de terceros: fijada a un commit exacto.
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
