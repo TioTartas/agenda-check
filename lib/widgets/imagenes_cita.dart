@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/adjuntos_repo.dart';
+import 'imagen_adjunta.dart';
 
 const _lado = 96.0;
 
@@ -16,12 +17,18 @@ class ImagenesCita extends StatelessWidget {
     required this.onAbrir,
     this.onQuitar,
     this.onAgregar,
+    this.descargar,
+    this.guardando = false,
   });
 
   final List<File> archivos;
   final void Function(int indice) onAbrir;
   final void Function(int indice)? onQuitar;
   final VoidCallback? onAgregar;
+  // Trae al equipo una imagen que todavía no está (ver [ImagenAdjunta]).
+  final Future<void> Function(File archivo)? descargar;
+  // Con true el recuadro "Agregar" muestra que se están guardando.
+  final bool guardando;
 
   @override
   Widget build(BuildContext context) {
@@ -40,14 +47,16 @@ class ImagenesCita extends StatelessWidget {
           children: [
             for (final (i, f) in archivos.indexed)
               _Miniatura(
+                key: ValueKey(f.path),
                 archivo: f,
+                descargar: descargar,
                 onAbrir: () => onAbrir(i),
                 onQuitar: onQuitar == null ? null : () => onQuitar!(i),
               ),
             if (onAgregar != null && archivos.length < maxAdjuntosPorCita)
               InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: onAgregar,
+                onTap: guardando ? null : onAgregar,
                 child: Container(
                   width: _lado,
                   height: _lado,
@@ -58,9 +67,18 @@ class ImagenesCita extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.add_photo_alternate_outlined),
+                      if (guardando)
+                        const SizedBox.square(
+                          dimension: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
+                        )
+                      else
+                        const Icon(Icons.add_photo_alternate_outlined),
                       const SizedBox(height: 4),
-                      Text('Agregar', style: tema.textTheme.labelMedium),
+                      Text(
+                        guardando ? 'Guardando…' : 'Agregar',
+                        style: tema.textTheme.labelMedium,
+                      ),
                     ],
                   ),
                 ),
@@ -74,12 +92,15 @@ class ImagenesCita extends StatelessWidget {
 
 class _Miniatura extends StatelessWidget {
   const _Miniatura({
+    super.key,
     required this.archivo,
     required this.onAbrir,
     this.onQuitar,
+    this.descargar,
   });
 
   final File archivo;
+  final Future<void> Function(File archivo)? descargar;
   final VoidCallback onAbrir;
   final VoidCallback? onQuitar;
 
@@ -97,11 +118,12 @@ class _Miniatura extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
                 onTap: onAbrir,
-                child: Image.file(
-                  archivo,
+                child: ImagenAdjunta(
+                  archivo: archivo,
+                  descargar: descargar,
                   cacheWidth: ancho,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stack) => Container(
+                  alFallar: Container(
                     color: e.surfaceContainerHighest,
                     child: Icon(Icons.broken_image_outlined, color: e.outline),
                   ),

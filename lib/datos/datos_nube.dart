@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +10,7 @@ import 'contexto_nube.dart';
 import 'datos.dart';
 import 'datos_locales.dart';
 import 'errores_datos.dart';
+import 'nube_adjuntos.dart';
 import 'nube_catalogo.dart';
 import 'nube_citas.dart';
 import 'nube_fidelidad.dart';
@@ -18,14 +20,14 @@ import 'sesion.dart';
 
 // Implementación de [Datos] sobre Supabase para un negocio.
 //
-// Todo es real (catálogo, citas, fidelidad, premios y tablero) salvo el logo y
-// las imágenes de las citas (27): el logo sigue en la base local y las
-// imágenes no están disponibles (adjuntos null).
+// Todo es real salvo el logo, que sigue en la base local hasta la fase 27b-2.
 class DatosNube implements DatosConCierre {
   DatosNube({
     required this.cliente,
     required this.negocio,
     required this.baseLocal,
+    // Donde se guarda la caché de imágenes (en una subcarpeta propia).
+    required Directory carpetaCache,
     bool escucharServidor = true,
     AvisosCambios? avisos,
     Duration tiempoLectura = const Duration(seconds: 20),
@@ -47,7 +49,8 @@ class DatosNube implements DatosConCierre {
     servicios = ServiciosNube(contexto);
     promociones = PromocionesNube(contexto);
     ajustes = AjustesNube(contexto);
-    final citasNube = CitasNube(contexto, horarios, bloqueos);
+    adjuntos = AdjuntosNube(contexto, carpetaCache);
+    final citasNube = CitasNube(contexto, horarios, bloqueos, adjuntos);
     citas = citasNube;
     fidelidad = FidelidadNube(contexto);
     tablero = TableroNube(contexto, horarios, bloqueos, citasNube);
@@ -95,12 +98,11 @@ class DatosNube implements DatosConCierre {
   @override
   Future<void> refrescar() => avisos.refrescarTodo();
 
-  // Fase 27: el logo sigue en la base local y las imágenes no están
-  // disponibles (los ids de las citas de la nube no son los locales).
+  // Fase 27b-2: el logo sigue en la base local.
   @override
   DatosLogo get logo => _local.logo;
   @override
-  DatosAdjuntos? get adjuntos => null;
+  late final AdjuntosNube adjuntos;
 
   // Un canal por negocio. Los eventos solo avisan de la tabla que cambió (no se
   // usa su contenido): la app vuelve a leer. Un fallo de Realtime nunca rompe
@@ -137,13 +139,14 @@ class DatosNube implements DatosConCierre {
         'promociones',
         'ajustes',
         'citas',
+        'cita_adjuntos',
         'premios',
       ]) {
         alta(tabla, 'negocio_id');
       }
       // Los borrados no se pueden filtrar por negocio (solo traen la llave):
       // se escuchan sin filtro y únicamente donde se borra de verdad.
-      for (final tabla in ['bloqueos', 'ajustes', 'premios']) {
+      for (final tabla in ['bloqueos', 'ajustes', 'premios', 'cita_adjuntos']) {
         canal.onPostgresChanges(
           event: PostgresChangeEvent.delete,
           schema: 'public',
@@ -176,6 +179,7 @@ class DatosNube implements DatosConCierre {
     if (_cerrado) return;
     _cerrado = true;
     avisos.cerrar();
+    unawaited(adjuntos.cerrar());
     final canal = _canal;
     _canal = null;
     if (canal != null) {

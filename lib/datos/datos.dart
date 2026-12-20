@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -27,7 +28,7 @@ abstract class Datos {
   DatosFidelidad get fidelidad;
   DatosTablero get tablero;
   // Imágenes de las citas. Null si no están disponibles (nube, hasta la fase 27).
-  DatosAdjuntos? get adjuntos;
+  DatosAdjuntos get adjuntos;
 
   // Subida de un respaldo a la nube. Null con datos locales.
   DatosSubida? get subida;
@@ -182,12 +183,14 @@ abstract class DatosLogo {
 }
 
 abstract class DatosCitas {
+  // [imagenes] son rutas de archivos del equipo. Si la cita se guarda pero no
+  // todas sus imágenes, lanza [ErrorImagenesCita].
   Future<int> crearCita({
     required int clienteId,
     required List<int> servicioIds,
     required DateTime inicio,
     String? notas,
-    List<String> adjuntos = const [],
+    List<String> imagenes = const [],
   });
   Future<void> reprogramarCita(int citaId, DateTime nuevoInicio);
   Future<void> cancelarCita(int citaId);
@@ -242,4 +245,8 @@ abstract class DatosAdjuntos {
   Stream<List<CitaAdjunto>> verAdjuntos(int citaId);
   Future<void> agregarAdjuntos(int citaId, List<String> rutasOrigen);
   Future<void> quitarAdjunto(int adjuntoId);
+  // Dónde está (o quedará al descargarla) la imagen en el equipo.
+  File archivo(CitaAdjunto a);
+  // Deja la imagen en [archivo]. No hace nada si ya está.
+  Future<void> descargar(CitaAdjunto a);
 }

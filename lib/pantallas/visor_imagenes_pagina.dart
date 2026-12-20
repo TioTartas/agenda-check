@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/imagen_adjunta.dart';
+import '../widgets/mensajes.dart';
+
 // Visor de imágenes a pantalla completa. Con [onQuitar] muestra "Quitar", que
 // pide confirmación y llama a [onQuitar] con el archivo; si ya no quedan
 // imágenes se cierra.
@@ -11,11 +14,14 @@ class VisorImagenesPagina extends StatefulWidget {
     required this.archivos,
     this.inicial = 0,
     this.onQuitar,
+    this.descargar,
   });
 
   final List<File> archivos;
   final int inicial;
   final Future<void> Function(File archivo)? onQuitar;
+  // Trae al equipo una imagen que todavía no está (ver [ImagenAdjunta]).
+  final Future<void> Function(File archivo)? descargar;
 
   @override
   State<VisorImagenesPagina> createState() => _VisorImagenesPaginaState();
@@ -29,6 +35,7 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
   late int _pagina = widget.inicial;
   final _zoom = TransformationController();
   bool _ampliada = false;
+  bool _quitando = false;
 
   @override
   void initState() {
@@ -80,10 +87,12 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
   }
 
   Widget _imagen(File archivo) => Center(
-    child: Image.file(
-      archivo,
+    child: ImagenAdjunta(
+      key: ValueKey(archivo.path),
+      archivo: archivo,
+      descargar: widget.descargar,
       fit: BoxFit.contain,
-      errorBuilder: (context, error, stack) => const Icon(
+      alFallar: const Icon(
         Icons.broken_image_outlined,
         color: Colors.white54,
         size: 64,
@@ -133,7 +142,20 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
     );
     if (confirmar != true || !mounted) return;
     final archivo = _archivos[_pagina];
-    await widget.onQuitar!(archivo);
+    setState(() => _quitando = true);
+    try {
+      await widget.onQuitar!(archivo);
+    } catch (e) {
+      if (!mounted) return;
+      mostrarMensaje(
+        context,
+        e is ArgumentError ? '${e.message}' : 'No se pudo quitar la imagen.',
+        error: true,
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _quitando = false);
+    }
     if (!mounted) return;
     if (_archivos.length == 1) {
       Navigator.pop(context);
@@ -161,7 +183,7 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
         actions: [
           if (widget.onQuitar != null)
             TextButton.icon(
-              onPressed: _quitar,
+              onPressed: _quitando ? null : _quitar,
               icon: const Icon(Icons.delete_outline),
               label: const Text('Quitar'),
               style: TextButton.styleFrom(foregroundColor: Colors.white),

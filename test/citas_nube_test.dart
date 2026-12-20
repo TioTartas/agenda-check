@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:agenda_check/datos/avisos_cambios.dart';
@@ -134,6 +135,7 @@ void main() {
       cliente: cliente,
       negocio: _negocio,
       baseLocal: bd,
+      carpetaCache: Directory('sin_usar'),
       escucharServidor: false,
       avisos: AvisosCambios(espera: const Duration(milliseconds: 10)),
     );
@@ -256,25 +258,6 @@ void main() {
         'p_inicio': inicio.toUtc().toIso8601String(),
         'p_notas': 'Hola',
       });
-    });
-
-    test('crearCita con imágenes no hace ninguna petición', () async {
-      await expectLater(
-        datos.citas.crearCita(
-          clienteId: 3,
-          servicioIds: [1],
-          inicio: DateTime(2030, 12, 23, 10),
-          adjuntos: ['a.jpg'],
-        ),
-        throwsA(
-          isA<ErrorDatos>().having(
-            (e) => e.message,
-            'message',
-            'Las imágenes en la nube todavía no están disponibles.',
-          ),
-        ),
-      );
-      expect(servidor.peticiones, isEmpty);
     });
 
     test('reprogramar y cancelar', () async {

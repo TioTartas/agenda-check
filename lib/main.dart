@@ -13,6 +13,7 @@ import 'datos/base_de_datos.dart';
 import 'datos/datos.dart';
 import 'datos/datos_locales.dart';
 import 'datos/datos_nube.dart';
+import 'datos/nube_adjuntos.dart';
 import 'datos/sesion.dart';
 import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
@@ -48,6 +49,7 @@ Future<void> main() async {
   );
   final control = ControlSesion(SesionSupabase(Supabase.instance.client));
   almacenAdjuntos = AdjuntosAlmacen(await getApplicationDocumentsDirectory());
+  final cache = await getApplicationCacheDirectory();
   final bd = await abrirBaseDeDatos();
   final datos = DatosLocales(bd);
   // El logo se lee antes del primer frame para no pasar de iniciales a logo.
@@ -67,12 +69,14 @@ Future<void> main() async {
               cliente: Supabase.instance.client,
               negocio: negocio,
               baseLocal: bd,
+              carpetaCache: cache,
             )
           : null,
     ),
   );
   // Limpieza de imágenes viejas: sin esperar y sin lanzar errores.
   unawaited(limpiarAdjuntos(bd, almacenAdjuntos));
+  unawaited(AdjuntosNube.limpiarCache(cache));
 }
 
 class AgendaCheckApp extends StatefulWidget {

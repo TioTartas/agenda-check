@@ -1,3 +1,5 @@
+import 'dart:io' show SocketException;
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'sesion.dart';
@@ -16,6 +18,15 @@ class ErrorDatos extends ArgumentError {
 
   @override
   String toString() => 'ErrorDatos: $message';
+}
+
+// La cita quedó guardada, pero no todas sus imágenes: no hay que repetirla.
+class ErrorImagenesCita extends ErrorDatos {
+  ErrorImagenesCita(String motivo, {super.esProblemaDeRed})
+    : super(
+        'La cita se guardó, pero faltaron imágenes. $motivo Puedes agregarlas '
+        'desde el detalle de la cita.',
+      );
 }
 
 const _textoDatoInvalido = 'Algún dato no es válido o es demasiado largo.';
@@ -38,6 +49,18 @@ ErrorDatos traducirErrorDatos(Object e) {
         return ErrorDatos(_textoDatoInvalido);
       case '42501':
         return ErrorDatos(textoSinPermisoDatos);
+    }
+  }
+  if (e is StorageException) {
+    switch (e.statusCode) {
+      case '413':
+        return ErrorDatos('La imagen es demasiado grande.');
+      case '403':
+        return ErrorDatos(textoSinPermisoDatos);
+    }
+    // Sin código HTTP no hubo respuesta: es un fallo de red envuelto.
+    if (int.tryParse(e.statusCode ?? '') == null) {
+      return traducirErrorDatos(SocketException(e.message));
     }
   }
   final sesion = traducirErrorSesion(e);

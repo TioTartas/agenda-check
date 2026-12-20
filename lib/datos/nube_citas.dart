@@ -14,9 +14,6 @@ import 'tablas.dart';
 // servicios en una sola consulta (embed). Las escrituras son funciones del
 // servidor (RPC) que validan la hora y el estado en una transacción.
 
-const _textoSinImagenes =
-    'Las imágenes en la nube todavía no están disponibles.';
-
 typedef _Filtro = PostgrestFilterBuilder<PostgrestList> Function(
   PostgrestFilterBuilder<PostgrestList> q,
 );
@@ -26,10 +23,11 @@ const _seleccionDetalle =
     'precio, servicios(nombre))';
 
 class CitasNube implements DatosCitas {
-  CitasNube(this._c, this._horarios, this._bloqueos);
+  CitasNube(this._c, this._horarios, this._bloqueos, this._adjuntos);
   final ContextoNube _c;
   final HorariosNube _horarios;
   final BloqueosNube _bloqueos;
+  final DatosAdjuntos _adjuntos;
 
   @override
   Future<int> crearCita({
@@ -37,13 +35,9 @@ class CitasNube implements DatosCitas {
     required List<int> servicioIds,
     required DateTime inicio,
     String? notas,
-    List<String> adjuntos = const [],
-  }) {
-    // Las imágenes llegan en la fase 27: no se hace ninguna petición.
-    if (adjuntos.isNotEmpty) {
-      return Future.error(ErrorDatos(_textoSinImagenes));
-    }
-    return _c.escribir({'citas'}, () async {
+    List<String> imagenes = const [],
+  }) async {
+    final citaId = await _c.escribir({'citas'}, () async {
       final id = await _c.cliente.rpc(
         'crear_cita',
         params: {
@@ -56,6 +50,13 @@ class CitasNube implements DatosCitas {
       );
       return (id as num).toInt();
     });
+    // El servidor solo acepta imágenes de una cita que ya existe.
+    try {
+      await _adjuntos.agregarAdjuntos(citaId, imagenes);
+    } on ErrorDatos catch (e) {
+      throw ErrorImagenesCita(e.message, esProblemaDeRed: e.esProblemaDeRed);
+    }
+    return citaId;
   }
 
   @override

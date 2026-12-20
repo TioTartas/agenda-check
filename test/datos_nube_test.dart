@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:agenda_check/datos/avisos_cambios.dart';
@@ -80,6 +81,7 @@ void main() {
       cliente: cliente,
       negocio: _negocio,
       baseLocal: bd,
+      carpetaCache: Directory('sin_usar'),
       escucharServidor: false,
       avisos: AvisosCambios(espera: const Duration(milliseconds: 10)),
     );
@@ -855,9 +857,8 @@ void main() {
     });
   });
 
-  test('el logo sigue en la base local y no hay adjuntos', () async {
+  test('el logo sigue en la base local', () async {
     expect(await datos.logo.leerLogoNegocio(), isNull);
-    expect(datos.adjuntos, isNull);
     expect(identical(datos.baseLocal, bd), isTrue);
     expect(servidor.peticiones, isEmpty);
   });

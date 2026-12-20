@@ -330,16 +330,14 @@ class CitaDetallePagina extends StatelessWidget {
                   if (c.notas != null && c.notas!.isNotEmpty)
                     _fila(Icons.notes, 'Notas', c.notas!),
                   const SizedBox(height: 8),
-                  // Sin imágenes disponibles (nube) la sección no se muestra.
-                  if (datos.adjuntos != null)
-                    _SeccionImagenes(
-                      adjuntos: datos.adjuntos!,
-                      citaId: citaId,
-                      elegirImagenes: elegirImagenes,
-                      avisoBorrado: c.estado == EstadoCita.programada
-                          ? null
-                          : fechaBorradoImagenes(c.fin),
-                    ),
+                  _SeccionImagenes(
+                    adjuntos: datos.adjuntos,
+                    citaId: citaId,
+                    elegirImagenes: elegirImagenes,
+                    avisoBorrado: c.estado == EstadoCita.programada
+                        ? null
+                        : fechaBorradoImagenes(c.fin),
+                  ),
                   const SizedBox(height: 16),
                   if (c.estado == EstadoCita.programada)
                     Wrap(
@@ -499,7 +497,7 @@ class _ResumenFidelidadCitaState extends State<_ResumenFidelidadCita> {
 
 // Sección "Imágenes (n/5)" del detalle: miniaturas, agregar y (desde el
 // visor) quitar. Se ve en cualquier estado de la cita.
-class _SeccionImagenes extends StatelessWidget {
+class _SeccionImagenes extends StatefulWidget {
   const _SeccionImagenes({
     required this.adjuntos,
     required this.citaId,
@@ -513,42 +511,61 @@ class _SeccionImagenes extends StatelessWidget {
   // Fecha en que se borrarán las imágenes; null si la cita sigue programada.
   final DateTime? avisoBorrado;
 
-  Future<void> _agregar(BuildContext context, int actuales) async {
+  @override
+  State<_SeccionImagenes> createState() => _SeccionImagenesState();
+}
+
+class _SeccionImagenesState extends State<_SeccionImagenes> {
+  DatosAdjuntos get adjuntos => widget.adjuntos;
+  DateTime? get avisoBorrado => widget.avisoBorrado;
+
+  // En la nube guardar tarda: mientras tanto no se puede agregar otra vez.
+  bool _guardando = false;
+
+  Future<void> _agregar(int actuales) async {
+    if (_guardando) return;
     try {
-      final rutas = await elegirImagenes(maxAdjuntosPorCita - actuales);
-      if (rutas.isEmpty) return;
-      await adjuntos.agregarAdjuntos(citaId, rutas);
+      final rutas = await widget.elegirImagenes(maxAdjuntosPorCita - actuales);
+      if (rutas.isEmpty || !mounted) return;
+      setState(() => _guardando = true);
+      await adjuntos.agregarAdjuntos(widget.citaId, rutas);
     } on ArgumentError catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       mostrarMensaje(context, '${e.message}', error: true);
     } on PlatformException {
-      if (!context.mounted) return;
+      if (!mounted) return;
       mostrarMensaje(context, 'No se pudo abrir la galería.', error: true);
     } catch (_) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       mostrarMensaje(
         context,
         'No se pudieron guardar las imágenes.',
         error: true,
       );
+    } finally {
+      if (mounted) setState(() => _guardando = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<List<CitaAdjunto>>(
-      stream: adjuntos.verAdjuntos(citaId),
+      stream: adjuntos.verAdjuntos(widget.citaId),
       builder: (context, snapshot) {
+        if (snapshot.hasError && !snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text('No se pudieron cargar las imágenes.'),
+          );
+        }
         final lista = snapshot.data ?? const <CitaAdjunto>[];
-        final archivos = [
-          for (final a in lista) almacenAdjuntos.archivo(a.archivo),
-        ];
+        final archivos = [for (final a in lista) adjuntos.archivo(a)];
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _imagenes(context, lista, archivos),
+              _imagenes(lista, archivos, cargada: snapshot.hasData),
               if (avisoBorrado != null && lista.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -569,22 +586,34 @@ class _SeccionImagenes extends StatelessWidget {
   }
 
   Widget _imagenes(
-    BuildContext context,
     List<CitaAdjunto> lista,
-    List<File> archivos,
-  ) {
+    List<File> archivos, {
+    required bool cargada,
+  }) {
+    Future<void> descargar(File archivo) async {
+      for (final a in lista) {
+        if (adjuntos.archivo(a).path == archivo.path) {
+          return adjuntos.descargar(a);
+        }
+      }
+    }
+
     return ImagenesCita(
       archivos: archivos,
-      onAgregar: () => _agregar(context, lista.length),
+      descargar: descargar,
+      guardando: _guardando,
+      // Sin la lista no se sabe cuántas caben.
+      onAgregar: cargada ? () => _agregar(lista.length) : null,
       onAbrir: (i) => Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => VisorImagenesPagina(
             archivos: archivos,
             inicial: i,
+            descargar: descargar,
             onQuitar: (archivo) async {
               final fila = lista.where(
-                (a) => almacenAdjuntos.archivo(a.archivo).path == archivo.path,
+                (a) => adjuntos.archivo(a).path == archivo.path,
               );
               if (fila.isNotEmpty) {
                 await adjuntos.quitarAdjunto(fila.first.id);

@@ -8,6 +8,7 @@ import '../datos/adjuntos_almacen.dart';
 import '../datos/adjuntos_repo.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
+import '../datos/errores_datos.dart';
 import '../logica/formato.dart';
 import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
@@ -270,25 +271,20 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
           inicio,
         );
       } else {
-        // Primero se copian las imágenes al almacén; si crearCita falla se borran.
-        final nombres = <String>[];
-        try {
-          for (final ruta in _imagenes) {
-            nombres.add(await almacenAdjuntos.guardar(ruta));
-          }
-          await widget.datos.citas.crearCita(
-            clienteId: _cliente!.id,
-            servicioIds: [for (final s in _seleccion) s.id],
-            inicio: inicio,
-            notas: _notas.text,
-            adjuntos: nombres,
-          );
-        } catch (_) {
-          await borrarArchivos(almacenAdjuntos, nombres);
-          rethrow;
-        }
+        await widget.datos.citas.crearCita(
+          clienteId: _cliente!.id,
+          servicioIds: [for (final s in _seleccion) s.id],
+          inicio: inicio,
+          notas: _notas.text,
+          imagenes: [..._imagenes],
+        );
       }
       if (!mounted) return;
+      Navigator.pop(context, true);
+    } on ErrorImagenesCita catch (e) {
+      // La cita ya existe: se cierra el formulario para no crearla dos veces.
+      if (!mounted) return;
+      mostrarMensaje(context, e.message, error: true);
       Navigator.pop(context, true);
     } on ArgumentError catch (e) {
       if (!mounted) return;
@@ -737,16 +733,13 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             maxLines: 5,
             decoration: const InputDecoration(labelText: 'Notas (opcional)'),
           ),
-          // Sin imágenes disponibles (nube) no se ofrecen.
-          if (widget.datos.adjuntos != null) ...[
-            const SizedBox(height: 24),
-            ImagenesCita(
-              archivos: [for (final r in _imagenes) File(r)],
-              onAbrir: _abrirVisor,
-              onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
-              onAgregar: _agregarImagenes,
-            ),
-          ],
+          const SizedBox(height: 24),
+          ImagenesCita(
+            archivos: [for (final r in _imagenes) File(r)],
+            onAbrir: _abrirVisor,
+            onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
+            onAgregar: _agregarImagenes,
+          ),
         ],
       ],
     );

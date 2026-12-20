@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 
@@ -118,6 +119,7 @@ void main() {
       cliente: cliente,
       negocio: _negocio,
       baseLocal: bd,
+      carpetaCache: Directory('sin_usar'),
       escucharServidor: false,
       avisos: avisos,
       tiempoSubida: const Duration(milliseconds: 200),

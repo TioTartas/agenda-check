@@ -1,3 +1,4 @@
+import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -59,7 +60,7 @@ class DatosLocales implements Datos {
   final DatosTablero tablero;
   final DatosAdjuntos _adjuntos;
   @override
-  DatosAdjuntos? get adjuntos => _adjuntos;
+  DatosAdjuntos get adjuntos => _adjuntos;
 
   @override
   DatosSubida? get subida => null;
@@ -361,15 +362,28 @@ class _CitasLocales implements DatosCitas {
     required List<int> servicioIds,
     required DateTime inicio,
     String? notas,
-    List<String> adjuntos = const [],
-  }) => citas_repo.crearCita(
-    _bd,
-    clienteId: clienteId,
-    servicioIds: servicioIds,
-    inicio: inicio,
-    notas: notas,
-    adjuntos: adjuntos,
-  );
+    List<String> imagenes = const [],
+  }) async {
+    // Primero se copian las imágenes al almacén; si algo falla se borran.
+    final almacen = almacenAdjuntos;
+    final nombres = <String>[];
+    try {
+      for (final ruta in imagenes) {
+        nombres.add(await almacen.guardar(ruta));
+      }
+      return await citas_repo.crearCita(
+        _bd,
+        clienteId: clienteId,
+        servicioIds: servicioIds,
+        inicio: inicio,
+        notas: notas,
+        adjuntos: nombres,
+      );
+    } catch (_) {
+      await adjuntos_repo.borrarArchivos(almacen, nombres);
+      rethrow;
+    }
+  }
 
   @override
   Future<void> reprogramarCita(int citaId, DateTime nuevoInicio) =>
@@ -501,4 +515,11 @@ class _AdjuntosLocales implements DatosAdjuntos {
   @override
   Future<void> quitarAdjunto(int adjuntoId) =>
       adjuntos_repo.quitarAdjunto(_bd, _almacen, adjuntoId);
+
+  @override
+  File archivo(CitaAdjunto a) => _almacen.archivo(a.archivo);
+
+  // Las imágenes locales siempre están en el equipo.
+  @override
+  Future<void> descargar(CitaAdjunto a) async {}
 }

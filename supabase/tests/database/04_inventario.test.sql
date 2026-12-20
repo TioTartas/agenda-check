@@ -55,9 +55,9 @@ select is(
   (select array_agg(tablename::text order by tablename)
      from pg_publication_tables
     where pubname = 'supabase_realtime' and schemaname = 'public'),
-  array['ajustes', 'bloqueos', 'citas', 'clientes', 'horarios_base', 'negocios',
+  array['ajustes', 'bloqueos', 'cita_adjuntos', 'citas', 'clientes', 'horarios_base', 'negocios',
         'premios', 'promociones', 'servicios'],
-  'la publicación supabase_realtime contiene exactamente las 9 tablas de catálogo, citas y premios'
+  'la publicación supabase_realtime contiene exactamente las 10 tablas de catálogo, citas, imágenes y premios'
 );
 
 select * from finish();

@@ -37,6 +37,14 @@ DateTime fechaDeJson(Object? v) {
 
 DateTime? fechaONulaDeJson(Object? v) => v == null ? null : fechaDeJson(v);
 
+// Fila de cita_adjuntos.
+CitaAdjunto adjuntoDeJson(Map<String, dynamic> j) => CitaAdjunto(
+  id: _entero(j['id']),
+  citaId: _entero(j['cita_id']),
+  archivo: j['archivo'] as String,
+  creadoEl: instanteDeJson(j['creado_el']),
+);
+
 // Día local -> 'yyyy-MM-dd' (solo año, mes y día).
 String fechaAJson(DateTime fecha) {
   String dos(int n) => n.toString().padLeft(2, '0');
