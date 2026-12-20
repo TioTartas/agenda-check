@@ -1,0 +1,55 @@
+name: Supabase
+
+# Sin filtro de rutas aquí: si el workflow no corriera, el check obligatorio se
+# quedaría pendiente para siempre. El filtro va dentro del trabajo.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Un commit nuevo en el mismo PR cancela la corrida anterior.
+concurrency:
+  group: supabase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas de Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # El commit de unión del PR y sus padres, para comparar con main.
+          fetch-depth: 2
+
+      - name: Ver si cambió algo de Supabase
+        id: cambios
+        run: |
+          archivos=$(git diff --name-only HEAD^1 HEAD -- supabase .github/workflows/supabase.yml)
+          if [ -n "$archivos" ]; then
+            echo "$archivos"
+            echo "hay=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Sin cambios de Supabase: no hace falta probar la base."
+            echo "hay=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Fijada al commit de la v3.2.0.
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13
+        if: steps.cambios.outputs.hay == 'true'
+        with:
+          # La misma versión de la CLI que se usa en la PC.
+          version: 3.7.0
+
+      # Base temporal dentro de la máquina de GitHub: no toca dev ni prod.
+      - name: Levantar la base y aplicar las migraciones
+        if: steps.cambios.outputs.hay == 'true'
+        run: supabase db start
+
+      - name: Correr las pruebas pgTAP
+        if: steps.cambios.outputs.hay == 'true'
+        run: supabase test db
