@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/datos.dart';
@@ -734,12 +735,14 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             decoration: const InputDecoration(labelText: 'Notas (opcional)'),
           ),
           const SizedBox(height: 24),
-          ImagenesCita(
-            archivos: [for (final r in _imagenes) File(r)],
-            onAbrir: _abrirVisor,
-            onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
-            onAgregar: _agregarImagenes,
-          ),
+          // En web se activa en la fase W2.
+          if (!kIsWeb)
+            ImagenesCita(
+              archivos: [for (final r in _imagenes) File(r)],
+              onAbrir: _abrirVisor,
+              onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
+              onAgregar: _agregarImagenes,
+            ),
         ],
       ],
     );

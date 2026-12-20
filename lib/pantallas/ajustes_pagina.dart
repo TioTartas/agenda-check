@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/datos.dart';
@@ -360,7 +361,8 @@ class _AjustesPaginaState extends State<AjustesPagina> {
     return Scaffold(
       appBar: AppBar(
         title: GestureDetector(
-          onLongPress: _borrarTodo,
+          // Borra los datos de la tablet: en web no hay.
+          onLongPress: kIsWeb ? null : _borrarTodo,
           child: const Text('Ajustes'),
         ),
       ),
@@ -414,7 +416,8 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                                   icon: const Icon(Icons.logout),
                                   label: const Text('Cerrar sesión'),
                                 ),
-                                if (widget.datos.subida != null &&
+                                if (!kIsWeb &&
+                                    widget.datos.subida != null &&
                                     control.negocio?.esDueno == true)
                                   OutlinedButton.icon(
                                     onPressed: _subiendo
@@ -483,15 +486,17 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                                       spacing: 12,
                                       runSpacing: 8,
                                       children: [
-                                        OutlinedButton.icon(
-                                          onPressed: _elegirLogo,
-                                          icon: const Icon(Icons.image),
-                                          label: Text(
-                                            hayLogo
-                                                ? 'Cambiar logo'
-                                                : 'Elegir logo',
+                                        // En web se activa en la fase W2.
+                                        if (!kIsWeb)
+                                          OutlinedButton.icon(
+                                            onPressed: _elegirLogo,
+                                            icon: const Icon(Icons.image),
+                                            label: Text(
+                                              hayLogo
+                                                  ? 'Cambiar logo'
+                                                  : 'Elegir logo',
+                                            ),
                                           ),
-                                        ),
                                         if (hayLogo)
                                           TextButton(
                                             onPressed: _quitarLogo,

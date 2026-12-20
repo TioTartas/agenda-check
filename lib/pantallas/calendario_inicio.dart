@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/datos.dart';
@@ -54,9 +55,17 @@ class _Datos {
 
 // Calendario de citas del menú principal: vista día y vista semana.
 class CalendarioInicio extends StatefulWidget {
-  const CalendarioInicio({super.key, required this.datos, this.reloj});
+  const CalendarioInicio({
+    super.key,
+    required this.datos,
+    this.reloj,
+    this.celular = false,
+  });
 
   final Datos datos;
+  // Diseño para celular: título corto, semana en lista y botones sobre el
+  // calendario (Hoy y nueva cita).
+  final bool celular;
   // Reloj para pruebas; por defecto la hora real.
   final DateTime Function()? reloj;
 
@@ -140,6 +149,34 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
         ? '${lun.day}'
         : '${lun.day} ${_meses[lun.month - 1]}';
     return '$izq – ${dom.day} ${_meses[dom.month - 1]} ${dom.year}';
+  }
+
+  // "Mié 9 dic" o "7 – 13 dic" (el año no cabe en un celular).
+  String _tituloCorto() {
+    String corto(DateTime d) => '${d.day} ${_meses[d.month - 1]}';
+    if (_vista == _Vista.dia) {
+      final dia = diaSemanaCorto(_fecha.weekday);
+      return '${dia[0].toUpperCase()}${dia.substring(1)} ${corto(_fecha)}';
+    }
+    final lun = _lunesDe(_fecha);
+    final dom = DateTime(lun.year, lun.month, lun.day + 6);
+    final izq = lun.month == dom.month ? '${lun.day}' : corto(lun);
+    return '$izq – ${corto(dom)}';
+  }
+
+  void _irAHoy() => setState(() {
+    _ahora = _reloj();
+    final hoy = _soloFecha(_ahora);
+    _dir = hoy.isBefore(_fecha) ? -1 : 1;
+    _fecha = hoy;
+    _senalHoy++;
+  });
+
+  bool get _muestraHoy {
+    final hoy = _soloFecha(_ahora);
+    return _vista == _Vista.dia
+        ? _fecha == hoy
+        : _lunesDe(_fecha) == _lunesDe(hoy);
   }
 
   Stream<_Datos> _flujo() {
@@ -264,6 +301,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
         if (_vista == _Vista.dia) {
           return _VistaDia(
             datos: widget.datos,
+            celular: widget.celular,
             fecha: _fecha,
             periodo: datos,
             cargando: carga,
@@ -273,6 +311,22 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
             siguienteId: siguiente,
             onCita: _abrirCita,
             onHueco: _tocarHueco,
+          );
+        }
+        if (widget.celular) {
+          return _ListaSemana(
+            lunes: _lunesDe(_fecha),
+            datos: datos,
+            cargando: carga,
+            animarCheck: _animarCheck,
+            ahora: _ahora,
+            senalHoy: _senalHoy,
+            siguienteId: siguiente,
+            onCita: _abrirCita,
+            onDia: (d) => setState(() {
+              _fecha = d;
+              _vista = _Vista.dia;
+            }),
           );
         }
         return _VistaSemana(
@@ -292,8 +346,36 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
     );
   }
 
+  // Día o semana, con deslizamiento lateral y transición al cambiar.
+  Widget _area() {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: _deslizar,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        layoutBuilder: (actual, anteriores) =>
+            Stack(fit: StackFit.expand, children: [...anteriores, ?actual]),
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(0.06 * _dir, 0),
+              end: Offset.zero,
+            ).animate(anim),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey('${_vista.name}-$_fecha'),
+          child: _cuerpo(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.celular) return _enCelular(context);
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -301,32 +383,121 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
         children: [
           _encabezado(),
           const Divider(height: 1),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragEnd: _deslizar,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                layoutBuilder: (actual, anteriores) => Stack(
-                  fit: StackFit.expand,
-                  children: [...anteriores, ?actual],
-                ),
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: Offset(0.06 * _dir, 0),
-                      end: Offset.zero,
-                    ).animate(anim),
-                    child: child,
+          Expanded(child: _area()),
+        ],
+      ),
+    );
+  }
+
+  Widget _enCelular(BuildContext context) {
+    final e = Theme.of(context).colorScheme;
+    final dia = _vista == _Vista.dia;
+    final area = _area();
+    return Column(
+      children: [
+        _encabezadoCelular(),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (dia)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Material(
+                    color: e.surfaceContainerLow,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: area,
+                  ),
+                )
+              else
+                area,
+              if (!_muestraHoy)
+                Positioned(
+                  left: 24,
+                  bottom: 24,
+                  child: FilledButton(
+                    onPressed: _irAHoy,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: e.primaryContainer,
+                      foregroundColor: e.onPrimaryContainer,
+                      elevation: 3,
+                    ),
+                    child: const Text('Hoy'),
                   ),
                 ),
-                child: KeyedSubtree(
-                  key: ValueKey('${_vista.name}-$_fecha'),
-                  child: _cuerpo(),
+              Positioned(
+                right: 24,
+                bottom: 24,
+                child: FloatingActionButton(
+                  heroTag: null,
+                  tooltip: 'Nueva cita',
+                  // En oscuro va invertido: si no, se confunde con las citas.
+                  backgroundColor: e.brightness == Brightness.dark
+                      ? e.onPrimaryContainer
+                      : e.surfaceContainerLow,
+                  foregroundColor: e.brightness == Brightness.dark
+                      ? e.surface
+                      : e.onPrimaryContainer,
+                  onPressed: () {
+                    final hoy = _soloFecha(_reloj());
+                    final elegida = _vista == _Vista.dia ? _fecha : hoy;
+                    _nuevaCita(elegida.isBefore(hoy) ? hoy : elegida);
+                  },
+                  child: const Icon(Icons.add, size: 28),
                 ),
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _encabezadoCelular() {
+    final dia = _vista == _Vista.dia;
+    const medida = BoxConstraints.tightFor(width: 40, height: 48);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 4, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: dia ? 'Día anterior' : 'Semana anterior',
+                  constraints: medida,
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: () => _mover(-1),
+                ),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _tituloCorto(),
+                      maxLines: 1,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontSize: 17, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: dia ? 'Día siguiente' : 'Semana siguiente',
+                  constraints: medida,
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: () => _mover(1),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(width: 4),
+          SelectorCapsula<_Vista>(
+            opciones: const [(_Vista.dia, 'Día'), (_Vista.semana, 'Semana')],
+            valor: _vista,
+            relleno: 12,
+            onChanged: (v) => setState(() => _vista = v),
           ),
         ],
       ),
@@ -350,16 +521,7 @@ class _CalendarioInicioState extends State<CalendarioInicio> {
             icon: const Icon(Icons.chevron_right),
             onPressed: () => _mover(1),
           ),
-          TextButton(
-            onPressed: () => setState(() {
-              _ahora = _reloj();
-              final hoy = _soloFecha(_ahora);
-              _dir = hoy.isBefore(_fecha) ? -1 : 1;
-              _fecha = hoy;
-              _senalHoy++;
-            }),
-            child: const Text('Hoy'),
-          ),
+          TextButton(onPressed: _irAHoy, child: const Text('Hoy')),
           Expanded(
             child: Text(
               _titulo(),
@@ -421,6 +583,7 @@ double _minutosDelDia(DateTime t, DateTime dia) =>
 class _VistaDia extends StatefulWidget {
   const _VistaDia({
     required this.datos,
+    required this.celular,
     required this.fecha,
     required this.periodo,
     required this.cargando,
@@ -433,6 +596,7 @@ class _VistaDia extends StatefulWidget {
   });
 
   final Datos datos;
+  final bool celular;
   final DateTime fecha;
   final _Datos periodo;
   // true mientras no llegan los datos del periodo (sin textos de "vacío").
@@ -449,7 +613,11 @@ class _VistaDia extends StatefulWidget {
 }
 
 class _VistaDiaState extends State<_VistaDia> {
-  static const _alturaHora = 64.0;
+  static const _alturaMinima = 64.0;
+  static const _alturaMaxima = 120.0;
+  // En web y en celular crece para llenar la pantalla; en la app de tablet
+  // siempre es la mínima.
+  double _alturaHora = _alturaMinima;
   static const _anchoEje = 52.0;
   static const _margenSuperior = 10.0;
 
@@ -508,7 +676,11 @@ class _VistaDiaState extends State<_VistaDia> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => kIsWeb || widget.celular
+      ? LayoutBuilder(builder: (context, c) => _construir(context, c.maxHeight))
+      : _construir(context, null);
+
+  Widget _construir(BuildContext context, double? disponible) {
     final colores = Theme.of(context).colorScheme;
     final dia = widget.fecha;
     final h = _horarioDe(widget.periodo.horarios, dia);
@@ -538,6 +710,11 @@ class _VistaDiaState extends State<_VistaDia> {
     if (fin > 24 * 60) fin = 24 * 60;
     if (ini < 0) ini = 0;
     final horas = (fin - ini) ~/ 60;
+    if (disponible != null && horas > 0) {
+      // 20 de márgenes y, sin jornada, el aviso de arriba.
+      final libre = disponible - 20 - (sinJornada ? 24 : 0);
+      _alturaHora = (libre / horas).clamp(_alturaMinima, _alturaMaxima);
+    }
     final alto = horas * _alturaHora;
     final ahora = widget.ahora;
     final esHoy = _soloFecha(ahora) == dia;
@@ -624,6 +801,7 @@ class _VistaDiaState extends State<_VistaDia> {
                     datos: widget.datos,
                     detalle: d,
                     alto: alto - 2,
+                    celular: widget.celular,
                     siguiente: d.cita.id == widget.siguienteId,
                     animarCheck: widget.animarCheck.contains(d.cita.id),
                     onTap: () => widget.onCita(d),
@@ -711,9 +889,10 @@ class _VistaDiaState extends State<_VistaDia> {
               child: SingleChildScrollView(
                 controller: _scroll,
                 child: Padding(
-                  padding: const EdgeInsets.only(
+                  padding: EdgeInsets.only(
                     top: _margenSuperior,
-                    bottom: 10,
+                    // En celular, lugar para los botones de abajo.
+                    bottom: widget.celular ? 96 : 10,
                   ),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -779,6 +958,7 @@ class _BloqueCita extends StatefulWidget {
     required this.datos,
     required this.detalle,
     required this.alto,
+    required this.celular,
     required this.siguiente,
     required this.animarCheck,
     required this.onTap,
@@ -787,6 +967,9 @@ class _BloqueCita extends StatefulWidget {
   final Datos datos;
   final CitaDetalle detalle;
   final double alto;
+  // Sin lugar para etiquetas a la derecha: "Siguiente" baja de renglón y
+  // "Completada" queda solo como palomita.
+  final bool celular;
   final bool siguiente;
   final bool animarCheck;
   final VoidCallback onTap;
@@ -913,15 +1096,17 @@ class _BloqueCitaState extends State<_BloqueCita> {
             color: _verde(c),
             animar: widget.animarCheck,
           ),
-          const SizedBox(width: 4),
-          Text(
-            'Completada',
-            style: TextStyle(
-              color: _verde(c),
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
+          if (!widget.celular) ...[
+            const SizedBox(width: 4),
+            Text(
+              'Completada',
+              style: TextStyle(
+                color: _verde(c),
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-          ),
+          ],
         ],
       );
     } else if (est == EstadoCita.noAsistio) {
@@ -933,6 +1118,14 @@ class _BloqueCitaState extends State<_BloqueCita> {
           fontWeight: FontWeight.w800,
         ),
       );
+    }
+
+    // En celular la siguiente cita lleva borde, y la etiqueta debajo si cabe.
+    final destacada = widget.celular && sig;
+    Widget? debajo;
+    if (destacada) {
+      if (widget.alto >= 100) debajo = etiqueta;
+      etiqueta = null;
     }
 
     final Widget centro;
@@ -983,6 +1176,8 @@ class _BloqueCitaState extends State<_BloqueCita> {
                 );
               },
             ),
+          if (debajo != null)
+            Padding(padding: const EdgeInsets.only(top: 6), child: debajo),
         ],
       );
     }
@@ -990,12 +1185,17 @@ class _BloqueCitaState extends State<_BloqueCita> {
     return Presionable(
       child: Material(
         color: _colorFondo(c, est),
-        borderRadius: BorderRadius.circular(sig ? 20 : 18),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(sig ? 20 : 18),
+          side: destacada
+              ? BorderSide(color: c.onPrimaryContainer, width: 1.5)
+              : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: EdgeInsets.symmetric(horizontal: widget.celular ? 12 : 16),
             child: Row(
               children: [
                 circulo,
@@ -1151,6 +1351,277 @@ class _VistaSemana extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// Semana en celular: los 7 días con su número de citas y, debajo, la lista de
+// citas agrupada por día. Siete columnas no caben en una pantalla angosta.
+class _ListaSemana extends StatefulWidget {
+  const _ListaSemana({
+    required this.lunes,
+    required this.datos,
+    required this.cargando,
+    required this.animarCheck,
+    required this.ahora,
+    required this.senalHoy,
+    required this.siguienteId,
+    required this.onCita,
+    required this.onDia,
+  });
+
+  final DateTime lunes;
+  final _Datos datos;
+  final bool cargando;
+  final Set<int> animarCheck;
+  final DateTime ahora;
+  final int senalHoy;
+  final int? siguienteId;
+  final void Function(CitaDetalle) onCita;
+  final void Function(DateTime) onDia;
+
+  @override
+  State<_ListaSemana> createState() => _ListaSemanaState();
+}
+
+class _ListaSemanaState extends State<_ListaSemana> {
+  static const _letras = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+  final _grupoHoy = GlobalKey();
+  bool _posicionada = false;
+
+  // Deja el día de hoy arriba: al abrir (con los datos ya cargados) y al tocar
+  // "Hoy".
+  void _irAHoy({bool animar = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final destino = _grupoHoy.currentContext;
+      if (!mounted || destino == null) return;
+      Scrollable.ensureVisible(
+        destino,
+        duration: animar ? const Duration(milliseconds: 250) : Duration.zero,
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  void didUpdateWidget(_ListaSemana old) {
+    super.didUpdateWidget(old);
+    if (old.senalHoy != widget.senalHoy) _irAHoy(animar: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_posicionada && !widget.cargando) {
+      _posicionada = true;
+      _irAHoy();
+    }
+    final hoy = _soloFecha(widget.ahora);
+    final l = widget.lunes;
+    final dias = [
+      for (var i = 0; i < 7; i++) DateTime(l.year, l.month, l.day + i),
+    ];
+    final porDia = <DateTime, List<CitaDetalle>>{};
+    for (final d in widget.datos.citas) {
+      if (d.cita.estado == EstadoCita.cancelada) continue;
+      (porDia[_soloFecha(d.cita.inicio)] ??= []).add(d);
+    }
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              for (final (i, dia) in dias.indexed)
+                Expanded(child: _dia(context, i, dia, dia == hoy, porDia[dia])),
+            ],
+          ),
+        ),
+        Expanded(
+          child: widget.cargando
+              ? const EsqueletoLista()
+              : SingleChildScrollView(
+                  // Lugar abajo para los botones flotantes.
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final dia in dias)
+                        _grupo(context, dia, dia == hoy, porDia[dia] ?? []),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  String _cuantas(int n) => n == 0
+      ? 'Sin citas'
+      : n == 1
+      ? '1 cita'
+      : '$n citas';
+
+  Widget _dia(
+    BuildContext context,
+    int i,
+    DateTime dia,
+    bool esHoy,
+    List<CitaDetalle>? citas,
+  ) {
+    final tema = Theme.of(context);
+    final e = tema.colorScheme;
+    final color = esHoy ? e.onPrimary : e.onSurface;
+    final n = citas?.length ?? 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Semantics(
+        button: true,
+        label:
+            '${diaSemanaNombre(dia.weekday)} ${dia.day}'
+            '${widget.cargando ? '' : ', ${_cuantas(n)}'}',
+        excludeSemantics: true,
+        child: Material(
+          color: esHoy ? e.primary : e.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => widget.onDia(dia),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: [
+                  Text(
+                    _letras[i],
+                    style: tema.textTheme.labelMedium?.copyWith(color: color),
+                  ),
+                  Text(
+                    '${dia.day}',
+                    style: tema.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
+                  Text(
+                    widget.cargando ? '' : (n == 0 ? '–' : '$n'),
+                    style: tema.textTheme.labelMedium?.copyWith(
+                      color: esHoy ? e.onPrimary : e.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _grupo(
+    BuildContext context,
+    DateTime dia,
+    bool esHoy,
+    List<CitaDetalle> citas,
+  ) {
+    final tema = Theme.of(context);
+    final e = tema.colorScheme;
+    final nombre = '${diaSemanaNombre(dia.weekday)} ${dia.day}';
+    return Column(
+      key: esHoy ? _grupoHoy : null,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => widget.onDia(dia),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    esHoy
+                        ? 'Hoy, $nombre'
+                        : '${nombre[0].toUpperCase()}${nombre.substring(1)}',
+                    style: tema.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Text(
+                  _cuantas(citas.length),
+                  style: tema.textTheme.labelMedium?.copyWith(
+                    color: e.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        for (final d in citas) _fila(context, d),
+      ],
+    );
+  }
+
+  Widget _fila(BuildContext context, CitaDetalle d) {
+    final tema = Theme.of(context);
+    final c = tema.colorScheme;
+    final est = d.cita.estado;
+    final sig = d.cita.id == widget.siguienteId;
+    final texto = _colorTexto(c, est);
+    final chico = tema.textTheme.bodyMedium?.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: texto,
+    );
+    final negrita = chico?.copyWith(fontWeight: FontWeight.w800);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: _colorFondo(c, est),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: sig
+              ? BorderSide(color: c.onPrimaryContainer, width: 1.5)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => widget.onCita(d),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(
+              children: [
+                Text(hora(d.cita.inicio), style: negrita),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        d.cliente.nombre,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: negrita?.copyWith(fontSize: 15),
+                      ),
+                      TextoServicios(d.nombresServicios, style: chico),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (est == EstadoCita.completada)
+                  PalomitaAnimada(
+                    tamano: 18,
+                    color: _verde(c),
+                    animar: widget.animarCheck.contains(d.cita.id),
+                  )
+                else if (est == EstadoCita.noAsistio)
+                  Text('No asistió', style: negrita)
+                else if (sig)
+                  Text('Siguiente', style: negrita),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -142,6 +142,8 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
                   children: [
                     DropdownButtonFormField<int>(
                       initialValue: servicio.id,
+                      // Un nombre largo se corta en vez de salirse.
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Servicio'),
                       items: [
                         for (final s in servicios)
@@ -149,6 +151,7 @@ class _DisponibilidadPaginaState extends State<DisponibilidadPagina> {
                             value: s.id,
                             child: Text(
                               '${s.nombre} · ${s.duracionMinutos} min',
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                       ],

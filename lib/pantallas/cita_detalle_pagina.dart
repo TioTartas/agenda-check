@@ -1,6 +1,7 @@
 import 'dart:io' show File;
 
 import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/datos.dart';
@@ -330,14 +331,16 @@ class CitaDetallePagina extends StatelessWidget {
                   if (c.notas != null && c.notas!.isNotEmpty)
                     _fila(Icons.notes, 'Notas', c.notas!),
                   const SizedBox(height: 8),
-                  _SeccionImagenes(
-                    adjuntos: datos.adjuntos,
-                    citaId: citaId,
-                    elegirImagenes: elegirImagenes,
-                    avisoBorrado: c.estado == EstadoCita.programada
-                        ? null
-                        : fechaBorradoImagenes(c.fin),
-                  ),
+                  // En web se activa en la fase W2.
+                  if (!kIsWeb)
+                    _SeccionImagenes(
+                      adjuntos: datos.adjuntos,
+                      citaId: citaId,
+                      elegirImagenes: elegirImagenes,
+                      avisoBorrado: c.estado == EstadoCita.programada
+                          ? null
+                          : fechaBorradoImagenes(c.fin),
+                    ),
                   const SizedBox(height: 16),
                   if (c.estado == EstadoCita.programada)
                     Wrap(

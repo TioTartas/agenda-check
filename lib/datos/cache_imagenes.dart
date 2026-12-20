@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
 // Copias en el equipo de las imágenes de la nube (fotos de citas y logo). Se
@@ -23,7 +24,7 @@ class CacheImagenes {
 
   // Escribe con otro nombre y renombra: nunca queda una imagen a medias.
   Future<void> guardar(String ruta, Uint8List bytes) async {
-    if (_cerrada) return;
+    if (_cerrada || kIsWeb) return;
     final destino = archivo(ruta);
     await destino.parent.create(recursive: true);
     final parcial = File('${destino.path}.parcial');
@@ -57,6 +58,7 @@ class CacheImagenes {
   }
 
   static Future<void> _borrarSinFallar(FileSystemEntity f) async {
+    if (kIsWeb) return;
     try {
       await f.delete(recursive: true);
     } on FileSystemException {

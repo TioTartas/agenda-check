@@ -113,7 +113,9 @@ class EsqueletoLista extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EsqueletoLatido(
-      child: Padding(
+      // En una ventana baja lo que no cabe se recorta en vez de desbordarse.
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [

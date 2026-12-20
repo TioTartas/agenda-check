@@ -1,5 +1,7 @@
 import 'dart:async' show StreamSubscription, unawaited;
+import 'dart:io' show Directory;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -18,6 +20,7 @@ import 'datos/sesion.dart';
 import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
 import 'pantallas/puerta_sesion.dart';
+import 'widgets/escala_web.dart';
 import 'widgets/franja_sin_conexion.dart';
 import 'widgets/marco_acceso.dart';
 import 'widgets/sesion_scope.dart';
@@ -41,6 +44,17 @@ Future<void> main() async {
     runApp(const FaltaConfiguracionApp());
     return;
   }
+  // En la web no hay base en el equipo: solo funciona con los datos de la nube.
+  if (kIsWeb && _fuenteDatos != 'nube') {
+    runApp(
+      const FaltaConfiguracionApp(
+        detalle:
+            'La versión web solo funciona con los datos de la nube. Compila '
+            'con --dart-define=FUENTE_DATOS=nube.',
+      ),
+    );
+    return;
+  }
   await Supabase.initialize(
     url: _urlServidor,
     publishableKey: _llaveServidor,
@@ -48,6 +62,25 @@ Future<void> main() async {
     authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
   );
   final control = ControlSesion(SesionSupabase(Supabase.instance.client));
+  // En web: sin carpetas, Drift, logo local, notificaciones ni limpieza.
+  if (kIsWeb) {
+    // Nunca se abre: si algo la usa, lanza un error (abrir_base_web.dart).
+    final bd = await abrirBaseDeDatos();
+    runApp(
+      AgendaCheckApp(
+        datos: DatosLocales(bd),
+        control: control,
+        datosDeNegocio: (negocio) => DatosNube(
+          cliente: Supabase.instance.client,
+          negocio: negocio,
+          baseLocal: bd,
+          // No se usa: CacheImagenes y LogoNube no tocan el disco en web.
+          carpetaCache: Directory('sin_cache'),
+        ),
+      ),
+    );
+    return;
+  }
   almacenAdjuntos = AdjuntosAlmacen(await getApplicationDocumentsDirectory());
   final cache = await getApplicationCacheDirectory();
   final bd = await abrirBaseDeDatos();
@@ -229,9 +262,10 @@ class _AgendaCheckAppState extends State<AgendaCheckApp> {
                 : SesionScope(control: control, child: app);
             // Con datos de la nube, una franja de conexión debajo del
             // Navigator; sin ella el árbol queda igual que siempre.
-            return _conNube
+            final completa = _conNube
                 ? ConFranjaSinConexion(datos: _datosNegocio, child: conSesion)
                 : conSesion;
+            return kIsWeb ? EscalaWeb(child: completa) : completa;
           },
           theme: temaDe(a),
           navigatorObservers: [observadorRutas],
@@ -257,21 +291,26 @@ class _AgendaCheckAppState extends State<AgendaCheckApp> {
 
 // Una compilación sin la configuración del servidor falla de forma visible.
 class FaltaConfiguracionApp extends StatelessWidget {
-  const FaltaConfiguracionApp({super.key});
+  const FaltaConfiguracionApp({
+    super.key,
+    this.detalle =
+        'Esta compilación no incluye la dirección ni la llave del '
+        'servidor. Compila con '
+        '--dart-define-from-file=config/supabase.dev.json.',
+  });
+
+  final String detalle;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: temaDe(const AjustesNegocio()),
-      home: const MarcoAcceso(
+      home: MarcoAcceso(
         icono: Icons.settings_suggest_outlined,
         titulo: 'Falta la configuración del servidor',
-        subtitulo:
-            'Esta compilación no incluye la dirección ni la llave del '
-            'servidor. Compila con '
-            '--dart-define-from-file=config/supabase.dev.json.',
-        children: [],
+        subtitulo: detalle,
+        children: const [],
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../datos/citas_repo.dart';
 import '../datos/tablero_repo.dart';
 import '../logica/formato.dart';
 import '../logica/tema.dart';
+import '../widgets/forma_pantalla.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/logo_negocio.dart';
 import '../widgets/observador_rutas.dart';
@@ -20,6 +21,7 @@ import 'cita_detalle_pagina.dart';
 import 'clientes_pagina.dart';
 import 'disponibilidad_pagina.dart';
 import 'horario_pagina.dart';
+import 'inicio_celular.dart';
 import 'premios_pendientes_pagina.dart';
 import 'promociones_pagina.dart';
 import 'respaldo_pagina.dart';
@@ -244,6 +246,39 @@ class _InicioPaginaState extends State<InicioPagina>
             tooltip: toca ? 'No has hecho tu respaldo de esta semana.' : null,
             onTap: () => _abrir((_) => RespaldoPagina(datos: datos)),
           );
+    if (esCelular(context)) {
+      OpcionMas opcion(_Tarjeta t) => OpcionMas(
+        icono: t.icono,
+        titulo: t.titulo,
+        subtitulo: t.subtitulo,
+        alerta: t.alerta,
+        onTap: t.onTap,
+      );
+      return StreamBuilder<AjustesNegocio>(
+        stream: _ajustes,
+        initialData: const AjustesNegocio(),
+        builder: (context, snap) => InicioCelular(
+          datos: datos,
+          nombre: snap.data?.nombre ?? nombreNegocioPorDefecto,
+          resumen: r,
+          negocio: [
+            opcion(disponibilidad),
+            opcion(jornada),
+            opcion(bloqueos),
+            if (respaldo != null) opcion(respaldo),
+          ],
+          ajustes: OpcionMas(
+            icono: Icons.settings,
+            titulo: 'Ajustes',
+            subtitulo: 'Nombre, logo, colores y cuenta',
+            onTap: () => _abrir((_) => AjustesPagina(datos: datos)),
+          ),
+          onPremios: () => _abrir((_) => PremiosPendientesPagina(datos: datos)),
+          alCambiarPestana: _refrescar,
+          reloj: widget.reloj,
+        ),
+      );
+    }
     final calendario = CalendarioInicio(datos: datos);
 
     const sep = 12.0;
@@ -331,7 +366,36 @@ class _InicioPaginaState extends State<InicioPagina>
                 ),
               );
             }
-            // Pantalla angosta o vertical: encabezado, calendario y tarjetas.
+            // Tablet en vertical: el calendario ocupa lo que sobra.
+            if (c.maxHeight >= 900) {
+              return Padding(
+                padding: const EdgeInsets.all(margen),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    encabezado,
+                    const SizedBox(height: 16),
+                    Expanded(child: calendario),
+                    const SizedBox(height: sep),
+                    SizedBox(
+                      height: 116,
+                      child: fila([citas, fidelidad, servicios, clientes]),
+                    ),
+                    const SizedBox(height: sep),
+                    SizedBox(
+                      height: 116,
+                      child: fila([
+                        disponibilidad,
+                        jornada,
+                        bloqueos,
+                        ?respaldo,
+                      ]),
+                    ),
+                  ],
+                ),
+              );
+            }
+            // Ventana mediana: encabezado, calendario y tarjetas con scroll.
             return SingleChildScrollView(
               padding: const EdgeInsets.all(sep),
               child: Column(

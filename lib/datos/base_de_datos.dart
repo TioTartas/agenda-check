@@ -1,10 +1,6 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import 'abrir_base_web.dart' if (dart.library.ffi) 'abrir_base_nativa.dart';
 import 'base_de_datos.steps.dart';
 import 'tablas.dart';
 
@@ -118,8 +114,5 @@ class BaseDeDatos extends _$BaseDeDatos {
 }
 
 // Abre la base de datos guardada en el dispositivo (un archivo dentro de la app).
-Future<BaseDeDatos> abrirBaseDeDatos() async {
-  final carpeta = await getApplicationDocumentsDirectory();
-  final archivo = File(p.join(carpeta.path, 'agendacheck.sqlite'));
-  return BaseDeDatos(NativeDatabase.createInBackground(archivo));
-}
+Future<BaseDeDatos> abrirBaseDeDatos() async =>
+    BaseDeDatos(await abrirConexion());

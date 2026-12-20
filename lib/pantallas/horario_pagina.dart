@@ -212,42 +212,55 @@ class HorarioPagina extends StatelessWidget {
     final abierto = h?.abierto ?? false;
     final inicio = h?.horaInicioMinutos ?? _inicioPorDefecto;
     final fin = h?.horaFinMinutos ?? _finPorDefecto;
+    final estado = [
+      SizedBox(width: 110, child: Text(_nombresDias[dia - 1])),
+      Switch(
+        value: abierto,
+        onChanged: (v) =>
+            _guardar(context, dia: dia, abierto: v, inicio: inicio, fin: fin),
+      ),
+      const SizedBox(width: 8),
+      Text(abierto ? 'Abierto' : 'Cerrado'),
+    ];
+    final horas = [
+      if (abierto) ...[
+        OutlinedButton(
+          onPressed: () => _cambiarHora(context, h!, esInicio: true),
+          child: Text(horaMinutos(inicio)),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: Text('a'),
+        ),
+        OutlinedButton(
+          onPressed: () => _cambiarHora(context, h!, esInicio: false),
+          child: Text(horaMinutos(fin)),
+        ),
+      ],
+    ];
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            SizedBox(width: 110, child: Text(_nombresDias[dia - 1])),
-            Switch(
-              value: abierto,
-              onChanged: (v) => _guardar(
-                context,
-                dia: dia,
-                abierto: v,
-                inicio: inicio,
-                fin: fin,
-              ),
-            ),
-            const SizedBox(width: 8),
-            if (!abierto)
-              const Text('Cerrado')
-            else ...[
-              const Text('Abierto'),
-              const Spacer(),
-              OutlinedButton(
-                onPressed: () => _cambiarHora(context, h!, esInicio: true),
-                child: Text(horaMinutos(inicio)),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text('a'),
-              ),
-              OutlinedButton(
-                onPressed: () => _cambiarHora(context, h!, esInicio: false),
-                child: Text(horaMinutos(fin)),
-              ),
-            ],
-          ],
+        child: LayoutBuilder(
+          builder: (context, c) {
+            // En celular las horas no caben junto al día: bajan de renglón.
+            if (c.maxWidth < 480) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: estado),
+                  if (abierto)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 8),
+                      child: Row(children: horas),
+                    ),
+                ],
+              );
+            }
+            return Row(
+              children: [...estado, if (abierto) const Spacer(), ...horas],
+            );
+          },
         ),
       ),
     );
