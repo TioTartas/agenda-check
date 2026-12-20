@@ -9,7 +9,11 @@ class SelectorCapsula<T> extends StatelessWidget {
     required this.valor,
     required this.onChanged,
     this.iconos,
+    this.relleno = 18,
   });
+
+  /// Espacio a los lados de cada etiqueta.
+  final double relleno;
 
   /// Pares (valor, etiqueta).
   final List<(T, String)> opciones;
@@ -34,10 +38,7 @@ class SelectorCapsula<T> extends StatelessWidget {
     final n = opciones.length;
 
     return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: pista,
-        shape: const StadiumBorder(),
-      ),
+      decoration: ShapeDecoration(color: pista, shape: const StadiumBorder()),
       child: Padding(
         padding: const EdgeInsets.all(4),
         child: IntrinsicWidth(
@@ -88,8 +89,8 @@ class SelectorCapsula<T> extends StatelessWidget {
                           child: SizedBox(
                             height: 36,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: relleno,
                               ),
                               child: Center(
                                 child: Row(

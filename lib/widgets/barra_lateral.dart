@@ -11,6 +11,7 @@ import '../pantallas/horario_pagina.dart';
 import '../pantallas/promociones_pagina.dart';
 import '../pantallas/respaldo_pagina.dart';
 import '../pantallas/servicios_pagina.dart';
+import 'forma_pantalla.dart';
 import 'logo_negocio.dart';
 import 'presionable.dart';
 
@@ -52,9 +53,10 @@ enum Seccion {
 /// Ancho mínimo (dp) para mostrar la barra lateral; igual que el inicio.
 const double anchoMinimoBarra = 900;
 
-/// true si la pantalla es lo bastante ancha para mostrar la barra lateral.
+/// true si la pantalla es lo bastante ancha para mostrar la barra lateral. Un
+/// celular acostado no la lleva: usa el menú de abajo.
 bool usaBarraLateral(BuildContext context) =>
-    MediaQuery.sizeOf(context).width >= anchoMinimoBarra;
+    MediaQuery.sizeOf(context).width >= anchoMinimoBarra && !esCelular(context);
 
 /// Pone la [BarraLateral] a la izquierda de [child] en pantallas anchas; en
 /// las angostas devuelve [child] tal cual.

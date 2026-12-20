@@ -64,3 +64,20 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       # Sin la llave oficial: el APK de depuración usa la firma de pruebas.
       - run: flutter build apk --debug
+
+  web:
+    name: Compilar web
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Acción de terceros: fijada a un commit exacto.
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      # Sin claves: solo comprueba que el código compile para el navegador.
+      - run: flutter build web --release --no-web-resources-cdn --dart-define=FUENTE_DATOS=nube

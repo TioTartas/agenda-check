@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -67,7 +68,7 @@ class LogoNube implements DatosLogo {
     }
     try {
       final copia = _cache.archivo(_rutaCache(version));
-      if (await copia.exists()) return await copia.readAsBytes();
+      if (!kIsWeb && await copia.exists()) return await copia.readAsBytes();
     } on FileSystemException {
       // Se baja otra vez.
     }
@@ -126,6 +127,7 @@ class LogoNube implements DatosLogo {
   }
 
   Future<List<File>> _copias() async {
+    if (kIsWeb) return const [];
     final carpeta = _cache.archivo(_ruta).parent;
     if (!await carpeta.exists()) return const [];
     return [
