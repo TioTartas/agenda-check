@@ -1,6 +1,6 @@
 # Agenda Check
 
-Agenda de citas para negocios de servicios: salones de manicure, barberías, estéticas, consultorios y cualquier negocio que trabaje con citas. Está pensada para usarse en una **tablet Android en horizontal**, la maneja solo la persona del negocio y guarda **todos los datos en el propio dispositivo**, sin cuentas, sin servidores y sin suscripciones.
+Agenda de citas para negocios de servicios: salones de manicure, barberías, estéticas, consultorios y cualquier negocio que trabaje con citas. Está pensada para usarse en una **tablet Android en horizontal**, la maneja solo la persona del negocio y guarda los datos **en la nube**: cada negocio entra con su cuenta y ve la misma agenda, al momento, en todos sus dispositivos.
 
 <p align="center">
   <img src="docs/capturas/inicio.png" width="90%" alt="Pantalla de inicio: saludo, siguiente cita, calendario de la semana y tarjetas de acceso con datos del día">
@@ -33,7 +33,7 @@ Agenda de citas para negocios de servicios: salones de manicure, barberías, est
   </tr>
 </table>
 
-<sub>Las capturas usan los datos de ejemplo de la app; los nombres y teléfonos son ficticios, y las imágenes de la cita son muestras de color.</sub>
+<sub>Las capturas son de la v1.1: en la v2.0 ya no aparece la tarjeta Respaldo. Los nombres y teléfonos son ficticios, y las imágenes de la cita son muestras de color.</sub>
 
 ## Descarga
 
@@ -41,7 +41,8 @@ El APK firmado está en la sección [**Releases**](../../releases).
 
 - **Requisitos:** Android 7.0 o más nuevo. Funciona en tablets de 32 y de 64 bits.
 - **Instalación:** descarga `AgendaCheck-vX.Y.Z.apk` en la tablet, ábrelo y permite instalar apps de origen desconocido si Android lo pide.
-- **Actualizaciones:** instala la versión nueva encima de la anterior y los datos se conservan.
+- **Cuenta:** desde la v2.0 la app pide iniciar sesión y necesita internet. No hay registro público: las cuentas las da de alta quien administra el servidor.
+- **Actualizar desde la v1:** la v2.0 no muestra los datos guardados en la tablet. Antes de instalarla, exporta un respaldo desde la v1; después súbelo en **Ajustes → Cuenta → Subir respaldo a la nube**. Si no tienes cuenta, quédate en la [v1.1.0](../../releases/tag/v1.1.0), que funciona sin servidor.
 
 ## Funciones
 
@@ -53,7 +54,7 @@ El APK firmado está en la sección [**Releases**](../../releases).
   - una línea indica la hora actual;
   - se desliza para cambiar de día o de semana.
 - Tocar un hueco libre del calendario abre "Nueva cita" con ese día y esa hora ya puestos.
-- Ocho accesos con datos al momento. Por ejemplo: "6 hoy · 41 esta semana", "3 huecos libres hoy" o "Hace 8 días · toca respaldar".
+- Siete accesos con datos al momento. Por ejemplo: "6 hoy · 41 esta semana" o "3 huecos libres hoy".
 
 ### Citas
 - **Nueva cita por pasos:** Cliente → Servicios → Día → Hora.
@@ -92,15 +93,12 @@ El APK firmado está en la sección [**Releases**](../../releases).
 - **Premios por entregar:** pantalla con los clientes que tienen premios pendientes.
 - Al completar una cita aparece una pequeña celebración cuando el cliente gana un premio.
 
-### Respaldo de datos
-- **Exportar** todo a un archivo JSON en una carpeta de la tablet, o compartirlo por Drive, correo o WhatsApp.
-  - El respaldo **no incluye las imágenes** de las citas, para que el archivo siga siendo ligero. Sí incluye el logo del negocio.
-- **Importar** un respaldo en la misma tablet o en otra.
-  - Al importar en la misma tablet se conservan las imágenes que sigan ahí.
-  - Antes de reemplazar los datos se muestra un resumen y se guarda una copia automática.
-  - Un archivo dañado o de una versión más nueva no toca los datos actuales.
-- **Recordatorio semanal:** aviso en el inicio y notificación el día y la hora que elijas, si no se hizo respaldo en la semana.
-- Botón para cargar datos de ejemplo y conocer la app sin capturar nada.
+### Cuenta y nube
+- **Inicio de sesión** con correo y contraseña. La primera vez se entra con una contraseña temporal y la app pide cambiarla.
+- **Cambios al momento:** lo que se guarda en un dispositivo aparece en los demás.
+- **Sin choques:** el servidor revisa cada cita, así que dos dispositivos no pueden ocupar la misma hora.
+- **Sin conexión** la app lo avisa y no pierde lo escrito en el formulario; para guardar hace falta internet.
+- **Subir respaldo a la nube:** pasa los datos de la v1 a un negocio vacío. Se guarda todo o nada.
 
 ### Personalización
 - Nombre del negocio.
@@ -115,20 +113,21 @@ El APK firmado está en la sección [**Releases**](../../releases).
 
 ## Privacidad
 
-Todos los datos (clientes, citas, servicios y ajustes) viven en una base de datos local dentro de la tablet. Las imágenes de las citas y el logo se guardan en la carpeta privada de la app y se eligen con el selector de fotos de Android, así que la app no pide permisos de almacenamiento. La app no tiene cuentas ni envía información a ningún servidor. Los respaldos solo salen del dispositivo cuando tú los compartes.
+Los datos de cada negocio (clientes, citas, servicios, ajustes, imágenes y logo) se guardan en un proyecto de [Supabase](https://supabase.com). Las reglas de acceso de la base de datos (RLS) hacen que cada cuenta vea solo su negocio, y las imágenes están en espacios privados. Las imágenes de las citas se borran del servidor 7 días después de cerrarse la cita.
+
+Las imágenes se eligen con el selector de fotos de Android, así que la app no pide permisos de almacenamiento. La copia que guarda para verlas más rápido se borra al cerrar sesión.
 
 ## Tecnología
 
 | | |
 |---|---|
 | Framework | [Flutter](https://flutter.dev) (Dart) |
-| Base de datos | SQLite con [Drift](https://drift.simonbinder.eu/), con migraciones versionadas y probadas |
-| Notificaciones | `flutter_local_notifications` + `timezone` |
-| Respaldo | JSON propio, `file_picker` y `share_plus` |
-| Imágenes | `image_picker` (selector de fotos de Android), guardadas en la carpeta privada de la app |
+| Servidor | [Supabase](https://supabase.com): Postgres con RLS, Auth, Realtime, Storage y Edge Functions |
+| Datos locales (modo sin servidor) | SQLite con [Drift](https://drift.simonbinder.eu/), con migraciones versionadas y probadas |
+| Imágenes | `image_picker` (selector de fotos de Android) y Supabase Storage |
 | Ajustes locales | `shared_preferences` |
 | Tipografía | Nunito (licencia OFL, incluida en `assets/fonts`) |
-| Pruebas | Casi 400 pruebas automáticas: reglas de negocio, migraciones de la base de datos y pantallas |
+| Pruebas | Casi 600 pruebas de la app y más de 700 de la base de datos, incluidas las que comprueban que un negocio no ve los datos de otro |
 
 La interfaz usa solo los componentes de Flutter, sin librerías de diseño extra, para que el APK no crezca.
 
@@ -136,12 +135,13 @@ La interfaz usa solo los componentes de Flutter, sin librerías de diseño extra
 
 ```
 lib/
-├── datos/       Base de datos (tablas, migraciones), repositorios con las reglas de negocio y almacén de imágenes
+├── datos/       Acceso a los datos: interfaces, versión de la nube (Supabase) y versión local (Drift)
 ├── logica/      Cálculo de disponibilidad, tema visual, formatos de fecha y texto
 ├── pantallas/   Una pantalla por sección
-├── servicios/   Notificaciones
+├── servicios/   Notificaciones y selector de archivos
 └── widgets/     Componentes reutilizables (avatares, logo, imágenes de la cita, hojas inferiores, animaciones…)
-test/            Pruebas automáticas
+test/            Pruebas automáticas de la app
+supabase/        Migraciones, pruebas de la base, Edge Functions y scripts de administración y respaldo
 drift_schemas/   Una copia de cada versión de la base de datos, para probar las migraciones
 tool/            Generador de los íconos de la app
 ```
@@ -161,8 +161,11 @@ La app pide iniciar sesión con una cuenta del servidor (Supabase). Para ello ha
 
 ```
 flutter pub get
-flutter run --dart-define-from-file=config/supabase.dev.json
+flutter run --dart-define-from-file=config/supabase.dev.json --dart-define=FUENTE_DATOS=nube
 ```
+
+- `FUENTE_DATOS=nube` usa los datos del servidor. Sin ese parámetro la app guarda todo en el dispositivo, como en la v1, y conserva la pantalla Respaldo.
+- El esquema del servidor está en `supabase/migrations` y se aplica con `supabase db push`.
 
 Sin ese archivo la app abre con el aviso "Falta la configuración del servidor".
 
@@ -175,16 +178,16 @@ flutter test
 ### Generar el APK
 
 ```
-flutter build apk --release --dart-define-from-file=config/supabase.dev.json
+flutter build apk --release --dart-define-from-file=config/supabase.dev.json --dart-define=FUENTE_DATOS=nube
 ```
 
 - Si existe `android/key.properties`, el APK se firma con la llave oficial. Si no existe, se firma con la llave de depuración, así que cualquiera puede compilar el proyecto.
 - `key.properties` y las llaves (`*.jks`) nunca se suben al repositorio.
 - Para generar APKs más ligeros, uno por tipo de procesador, agrega `--split-per-abi`.
 
-### Base de datos
+### Base de datos local
 
-El código de la base de datos lo genera Drift. Si cambias las tablas, sube la versión del esquema y regenera:
+El código de la base de datos local lo genera Drift. Si cambias las tablas, sube la versión del esquema y regenera:
 
 ```
 dart run build_runner build --delete-conflicting-outputs
