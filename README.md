@@ -1,6 +1,6 @@
 # Agenda Check
 
-Agenda de citas para negocios de servicios: salones de manicure, barberías, estéticas, consultorios y cualquier negocio que trabaje con citas. Está pensada para usarse en una **tablet Android en horizontal**, la maneja solo la persona del negocio y guarda los datos **en la nube**: cada negocio entra con su cuenta y ve la misma agenda, al momento, en todos sus dispositivos.
+Agenda de citas para negocios de servicios: salones de manicure, barberías, estéticas, consultorios y cualquier negocio que trabaje con citas. Se usa en una **tablet o teléfono Android** y también **desde el navegador**, en computadora o celular. La maneja solo la persona del negocio y guarda los datos **en la nube**: cada negocio entra con su cuenta y ve la misma agenda, al momento, en todos sus dispositivos.
 
 <p align="center">
   <img src="docs/capturas/inicio.png" width="90%" alt="Pantalla de inicio: saludo, siguiente cita, calendario de la semana y tarjetas de acceso con datos del día">
@@ -100,6 +100,12 @@ El APK firmado está en la sección [**Releases**](../../releases).
 - **Sin conexión** la app lo avisa y no pierde lo escrito en el formulario; para guardar hace falta internet.
 - **Subir respaldo a la nube:** pasa los datos de la v1 a un negocio vacío. Se guarda todo o nada.
 
+### Versión web
+- Es la misma app, con la misma cuenta y los mismos datos que en Android.
+- Se puede agregar a la pantalla de inicio del teléfono.
+- Avisa si la hora del equipo es de otra zona que la del negocio, y antes de perder una cita a medio llenar.
+- No incluye "Subir respaldo a la nube".
+
 ### Personalización
 - Nombre del negocio.
 - **Logo del negocio:** se elige de la galería y se ajusta con zoom y arrastre dentro de un recuadro, como una foto de perfil. Aparece en el inicio y en la barra lateral; si no hay logo se muestran las iniciales.
@@ -107,6 +113,7 @@ El APK firmado está en la sección [**Releases**](../../releases).
 - Color principal y color del texto, con aviso si el contraste es bajo.
 
 ### Diseño
+- **En celular** hay un menú fijo abajo (Citas, Clientes, Agenda, Fidelidad y Más) y una pantalla de citas por semana.
 - Interfaz redondeada y animaciones cortas y ligeras, pensadas para tablets modestas.
 - Barra lateral para saltar entre secciones en pantallas anchas. En pantallas angostas el acomodo se adapta.
 - Ícono adaptativo con versión monocromática para Android 13 y más nuevos.
@@ -115,7 +122,7 @@ El APK firmado está en la sección [**Releases**](../../releases).
 
 Los datos de cada negocio (clientes, citas, servicios, ajustes, imágenes y logo) se guardan en un proyecto de [Supabase](https://supabase.com). Las reglas de acceso de la base de datos (RLS) hacen que cada cuenta vea solo su negocio, y las imágenes están en espacios privados. Las imágenes de las citas se borran del servidor 7 días después de cerrarse la cita.
 
-Las imágenes se eligen con el selector de fotos de Android, así que la app no pide permisos de almacenamiento. La copia que guarda para verlas más rápido se borra al cerrar sesión.
+Las imágenes se eligen con el selector de fotos de Android, así que la app no pide permisos de almacenamiento. La copia que guarda para verlas más rápido se borra al cerrar sesión. En la versión web esa copia solo vive en la memoria del navegador.
 
 ## Tecnología
 
@@ -123,11 +130,12 @@ Las imágenes se eligen con el selector de fotos de Android, así que la app no 
 |---|---|
 | Framework | [Flutter](https://flutter.dev) (Dart) |
 | Servidor | [Supabase](https://supabase.com): Postgres con RLS, Auth, Realtime, Storage y Edge Functions |
+| Web | Flutter Web, publicada en [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/) como archivos estáticos |
 | Datos locales (modo sin servidor) | SQLite con [Drift](https://drift.simonbinder.eu/), con migraciones versionadas y probadas |
 | Imágenes | `image_picker` (selector de fotos de Android) y Supabase Storage |
 | Ajustes locales | `shared_preferences` |
 | Tipografía | Nunito (licencia OFL, incluida en `assets/fonts`) |
-| Pruebas | Casi 600 pruebas de la app y más de 700 de la base de datos, incluidas las que comprueban que un negocio no ve los datos de otro |
+| Pruebas | Más de 600 pruebas de la app y más de 700 de la base de datos, incluidas las que comprueban que un negocio no ve los datos de otro |
 
 La interfaz usa solo los componentes de Flutter, sin librerías de diseño extra, para que el APK no crezca.
 
@@ -143,7 +151,8 @@ lib/
 test/            Pruebas automáticas de la app
 supabase/        Migraciones, pruebas de la base, Edge Functions y scripts de administración y respaldo
 drift_schemas/   Una copia de cada versión de la base de datos, para probar las migraciones
-tool/            Generador de los íconos de la app
+tool/            Generador de los íconos y script para compilar la web
+web/             Página, íconos y cabeceras de seguridad de la versión web
 ```
 
 ## Desarrollo
@@ -184,6 +193,26 @@ flutter build apk --release --dart-define-from-file=config/supabase.dev.json --d
 - Si existe `android/key.properties`, el APK se firma con la llave oficial. Si no existe, se firma con la llave de depuración, así que cualquiera puede compilar el proyecto.
 - `key.properties` y las llaves (`*.jks`) nunca se suben al repositorio.
 - Para generar APKs más ligeros, uno por tipo de procesador, agrega `--split-per-abi`.
+
+### Compilar y publicar la web
+
+Para probarla en Chrome mientras se programa:
+
+```
+flutter run -d chrome --dart-define-from-file=config/supabase.dev.json --dart-define=FUENTE_DATOS=nube
+```
+
+Para publicarla se usa el script, en Windows:
+
+```
+powershell -ExecutionPolicy Bypass -File tool\publicar_web.ps1 -Entorno dev
+```
+
+- El script compila desde cero y pone la dirección de Supabase en las cabeceras de seguridad (`web/_headers`).
+- Después revisa `build/web` y se detiene si encuentra claves secretas o datos del otro entorno. No sube nada.
+- Necesita en `config/` los archivos `supabase.<entorno>.json` y `admin.<entorno>.json` (con `ADMIN_TOKEN`) de `dev` y de `prod`: los compara con lo compilado para comprobar que no se hayan colado.
+- **Publicar:** en Cloudflare, *Workers & Pages* → el sitio → *Deployments* → *New Deployment*, y arrastrar `build/web`. Cada entorno tiene su propio sitio.
+- **Volver atrás:** en *Deployments*, menú de la versión anterior → *Rollback*.
 
 ### Base de datos local
 
