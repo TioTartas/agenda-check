@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:agenda_check/datos/datos_locales.dart';
 import 'package:agenda_check/datos/adjuntos_almacen.dart';
@@ -23,6 +24,13 @@ Future<void> _esperar(WidgetTester tester) async {
   }
 }
 
+// Guardar y leer cada archivo toma varios pasos: espera a que termine, con tope.
+Future<void> _esperarHasta(WidgetTester tester, bool Function() listo) async {
+  for (var i = 0; i < 10 && !listo(); i++) {
+    await _esperar(tester);
+  }
+}
+
 void main() {
   late Directory tmp;
   late AdjuntosAlmacen almacen;
@@ -30,19 +38,13 @@ void main() {
   final n = DateTime.now();
   final manana = DateTime(n.year, n.month, n.day + 1);
 
-  // Crea archivos de prueba y devuelve una ElegirImagenes falsa que entrega
-  // [cuantas] rutas cada vez.
-  Future<List<String>> crearOrigenes(WidgetTester t, int total) async {
-    return (await t.runAsync(() async {
-      final o = await Directory(p.join(tmp.path, 'origen')).create();
-      return [
-        for (var i = 0; i < total; i++)
-          (await File(p.join(o.path, 'f$i.jpg')).writeAsBytes([i, 1, 2])).path,
-      ];
-    }))!;
-  }
+  // Imágenes de prueba distintas, con inicio de JPG.
+  List<Uint8List> crearOrigenes(int total) => [
+    for (var i = 0; i < total; i++) Uint8List.fromList([0xFF, 0xD8, 0xFF, i]),
+  ];
 
-  ElegirImagenes falsa(List<String> rutas, {int cuantas = 2}) {
+  // Una ElegirImagenes falsa que entrega [cuantas] cada vez.
+  ElegirImagenes falsa(List<Uint8List> rutas, {int cuantas = 2}) {
     var sig = 0;
     return (maximo) async {
       final r = rutas.skip(sig).take(cuantas).take(maximo).toList();
@@ -128,7 +130,7 @@ void main() {
       tester,
     ) async {
       await preparar(tester);
-      final rutas = await crearOrigenes(tester, 2);
+      final rutas = crearOrigenes(2);
       await abrirForm(tester, falsa(rutas));
       expect(find.text('Imágenes (0/5)'), findsOneWidget);
       await tester.tap(find.text('Agregar'));
@@ -155,7 +157,7 @@ void main() {
       tester,
     ) async {
       await preparar(tester);
-      final rutas = await crearOrigenes(tester, 2);
+      final rutas = crearOrigenes(2);
       await abrirForm(tester, falsa(rutas));
       await tester.tap(find.text('Agregar'));
       await _esperar(tester);
@@ -186,7 +188,7 @@ void main() {
       tester,
     ) async {
       await preparar(tester);
-      final rutas = await crearOrigenes(tester, 2);
+      final rutas = crearOrigenes(2);
       almacenAdjuntos = _AlmacenQueFalla(almacen.base);
       await abrirForm(tester, falsa(rutas));
       await tester.tap(find.text('Agregar'));
@@ -208,6 +210,20 @@ void main() {
             )
             .onPressed,
         isNotNull,
+      );
+      await cerrar(tester);
+    });
+
+    testWidgets('una foto HEIC no se agrega y se explica', (tester) async {
+      await preparar(tester);
+      final heic = Uint8List.fromList([0, 0, 0, 24, ...'ftypheic'.codeUnits]);
+      await abrirForm(tester, falsa([crearOrigenes(1).first, heic]));
+      await tester.tap(find.text('Agregar'));
+      await _esperar(tester);
+      expect(find.text('Imágenes (1/5)'), findsOneWidget);
+      expect(
+        find.textContaining('No se agregaron 1 de 2 imágenes. Las fotos HEIC'),
+        findsOneWidget,
       );
       await cerrar(tester);
     });
@@ -271,17 +287,21 @@ void main() {
     ) async {
       await preparar(tester);
       final id = await citaConDetalle(tester);
-      final rutas = await crearOrigenes(tester, 5);
+      final rutas = crearOrigenes(5);
       await abrir(tester, id, falsa(rutas, cuantas: 3));
       expect(find.text('Imágenes (0/5)'), findsOneWidget);
       await tester.tap(find.text('Agregar'));
-      await _esperar(tester);
-      await _esperar(tester);
+      await _esperarHasta(
+        tester,
+        () => find.byType(Image).evaluate().length == 3,
+      );
       expect(find.text('Imágenes (3/5)'), findsOneWidget);
       expect(find.byType(Image), findsNWidgets(3));
       await tester.tap(find.text('Agregar'));
-      await _esperar(tester);
-      await _esperar(tester);
+      await _esperarHasta(
+        tester,
+        () => find.byType(Image).evaluate().length == 5,
+      );
       expect(find.text('Imágenes (5/5)'), findsOneWidget);
       expect(find.text('Agregar'), findsNothing);
       await cerrar(tester);
@@ -292,7 +312,7 @@ void main() {
     ) async {
       await preparar(tester);
       final id = await citaConDetalle(tester);
-      final rutas = await crearOrigenes(tester, 2);
+      final rutas = crearOrigenes(2);
       await tester.runAsync(() => agregarAdjuntos(bd, almacen, id, rutas));
       await abrir(tester, id, falsa(const []));
       expect(find.text('Imágenes (2/5)'), findsOneWidget);
@@ -350,6 +370,6 @@ class _AlmacenQueFalla extends AdjuntosAlmacen {
   _AlmacenQueFalla(super.base);
 
   @override
-  Future<String> guardar(String rutaOrigen) =>
+  Future<String> guardar(Uint8List bytes) =>
       throw const FileSystemException('sin espacio');
 }

@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:agenda_check/datos/avisos_cambios.dart';
 import 'package:agenda_check/datos/base_de_datos.dart';
+import 'package:agenda_check/datos/cache_imagenes.dart';
 import 'package:agenda_check/datos/datos_nube.dart';
 import 'package:agenda_check/datos/errores_datos.dart';
 import 'package:agenda_check/datos/sesion.dart';
@@ -168,7 +168,7 @@ void main() {
       cliente: cliente,
       negocio: _negocio,
       baseLocal: bd,
-      carpetaCache: Directory('sin_usar'),
+      cache: CacheEnMemoria(),
       escucharServidor: false,
       avisos: AvisosCambios(espera: const Duration(milliseconds: 10)),
     );

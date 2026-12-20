@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:agenda_check/datos/adjuntos_almacen.dart';
 import 'package:agenda_check/datos/adjuntos_repo.dart';
@@ -15,22 +16,15 @@ import 'ayuda_citas.dart';
 
 void main() {
   late Directory tmp;
-  late Directory origenes;
   late AdjuntosAlmacen almacen;
   late BaseDeDatos bd;
   late int clienteId;
   late int servicioId;
   late int citaId;
 
-  Future<List<String>> origen(int n) async {
-    final rutas = <String>[];
-    for (var i = 0; i < n; i++) {
-      final f = File(p.join(origenes.path, 'foto_${rutas.length}_$i.jpg'));
-      await f.writeAsBytes([1, 2, 3, i]);
-      rutas.add(f.path);
-    }
-    return rutas;
-  }
+  List<Uint8List> origen(int n) => [
+    for (var i = 0; i < n; i++) Uint8List.fromList([1, 2, 3, i]),
+  ];
 
   List<String> enCarpeta() => almacen.carpeta.existsSync()
       ? [for (final f in almacen.carpeta.listSync()) p.basename(f.path)]
@@ -40,7 +34,6 @@ void main() {
 
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('adjuntos_test');
-    origenes = await Directory(p.join(tmp.path, 'origen')).create();
     almacen = AdjuntosAlmacen(Directory(p.join(tmp.path, 'base')));
     bd = BaseDeDatos(NativeDatabase.memory());
     clienteId = await bd
@@ -80,9 +73,9 @@ void main() {
 
   group('AdjuntosAlmacen', () {
     test(
-      'guardar copia el archivo con nombre único dentro de adjuntos/',
+      'guardar escribe la imagen con nombre único dentro de adjuntos/',
       () async {
-        final rutas = await origen(2);
+        final rutas = origen(2);
         final a = await almacen.guardar(rutas[0]);
         final b = await almacen.guardar(rutas[0]);
         expect(a, isNot(b));
@@ -96,7 +89,7 @@ void main() {
     );
 
     test('borrar quita el archivo y no falla si no existe', () async {
-      final a = await almacen.guardar((await origen(1)).first);
+      final a = await almacen.guardar(origen(1).first);
       await almacen.borrar(a);
       expect(almacen.archivo(a).existsSync(), isFalse);
       await almacen.borrar(a);
@@ -105,7 +98,7 @@ void main() {
 
     test('vaciar borra todo y no falla sin carpeta', () async {
       await almacen.vaciar();
-      await almacen.guardar((await origen(1)).first);
+      await almacen.guardar(origen(1).first);
       await almacen.vaciar();
       expect(enCarpeta(), isEmpty);
     });
@@ -113,7 +106,7 @@ void main() {
 
   group('agregarAdjuntos y quitarAdjunto', () {
     test('agrega filas y archivos, ordenados', () async {
-      await agregarAdjuntos(bd, almacen, citaId, await origen(2));
+      await agregarAdjuntos(bd, almacen, citaId, origen(2));
       final lista = await verAdjuntos(bd, citaId).first;
       expect(lista, hasLength(2));
       expect(lista.first.id, lessThan(lista.last.id));
@@ -121,9 +114,9 @@ void main() {
     });
 
     test('el límite de 5 cuenta los existentes y no deja archivos', () async {
-      await agregarAdjuntos(bd, almacen, citaId, await origen(3));
+      await agregarAdjuntos(bd, almacen, citaId, origen(3));
       await expectLater(
-        agregarAdjuntos(bd, almacen, citaId, await origen(3)),
+        agregarAdjuntos(bd, almacen, citaId, origen(3)),
         throwsA(
           isA<ArgumentError>().having(
             (e) => e.message,
@@ -134,13 +127,13 @@ void main() {
       );
       expect(await filas(), 3);
       expect(enCarpeta(), hasLength(3));
-      await agregarAdjuntos(bd, almacen, citaId, await origen(2));
+      await agregarAdjuntos(bd, almacen, citaId, origen(2));
       expect(await filas(), 5);
     });
 
     test('cita inexistente falla y limpia archivos', () async {
       await expectLater(
-        agregarAdjuntos(bd, almacen, 999, await origen(2)),
+        agregarAdjuntos(bd, almacen, 999, origen(2)),
         throwsArgumentError,
       );
       expect(await filas(), 0);
@@ -148,9 +141,9 @@ void main() {
     });
 
     test('si falla la copia no queda ninguno', () async {
-      final rutas = [...await origen(1), p.join(origenes.path, 'falta.jpg')];
+      final falla = _AlmacenQueFalla(almacen.base);
       await expectLater(
-        agregarAdjuntos(bd, almacen, citaId, rutas),
+        agregarAdjuntos(bd, falla, citaId, origen(2)),
         throwsA(isA<FileSystemException>()),
       );
       expect(await filas(), 0);
@@ -158,7 +151,7 @@ void main() {
     });
 
     test('quitarAdjunto borra fila y archivo', () async {
-      await agregarAdjuntos(bd, almacen, citaId, await origen(2));
+      await agregarAdjuntos(bd, almacen, citaId, origen(2));
       final lista = await verAdjuntos(bd, citaId).first;
       await quitarAdjunto(bd, almacen, lista.first.id);
       expect(await filas(), 1);
@@ -169,7 +162,7 @@ void main() {
 
   group('crearCita con adjuntos', () {
     Future<List<String>> copiados(int n) async => [
-      for (final r in await origen(n)) await almacen.guardar(r),
+      for (final r in origen(n)) await almacen.guardar(r),
     ];
 
     test('guarda las filas junto con la cita', () async {
@@ -220,7 +213,7 @@ void main() {
 
   group('limpieza', () {
     Future<void> conAdjuntos() async {
-      await agregarAdjuntos(bd, almacen, citaId, await origen(2));
+      await agregarAdjuntos(bd, almacen, citaId, origen(2));
       expect(enCarpeta(), hasLength(2));
     }
 
@@ -275,4 +268,15 @@ void main() {
       expect(enCarpeta(), hasLength(2));
     });
   });
+}
+
+// Guarda la primera imagen y falla con la segunda.
+class _AlmacenQueFalla extends AdjuntosAlmacen {
+  _AlmacenQueFalla(super.base);
+  int _guardadas = 0;
+
+  @override
+  Future<String> guardar(Uint8List bytes) => ++_guardadas == 1
+      ? super.guardar(bytes)
+      : throw const FileSystemException('sin espacio');
 }

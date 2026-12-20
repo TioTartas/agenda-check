@@ -1,34 +1,29 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/imagen_adjunta.dart';
 import '../widgets/mensajes.dart';
 
 // Visor de imágenes a pantalla completa. Con [onQuitar] muestra "Quitar", que
-// pide confirmación y llama a [onQuitar] con el archivo; si ya no quedan
+// pide confirmación y llama a [onQuitar] con la imagen; si ya no quedan
 // imágenes se cierra.
 class VisorImagenesPagina extends StatefulWidget {
   const VisorImagenesPagina({
     super.key,
-    required this.archivos,
+    required this.imagenes,
     this.inicial = 0,
     this.onQuitar,
-    this.descargar,
   });
 
-  final List<File> archivos;
+  final List<FuenteImagen> imagenes;
   final int inicial;
-  final Future<void> Function(File archivo)? onQuitar;
-  // Trae al equipo una imagen que todavía no está (ver [ImagenAdjunta]).
-  final Future<void> Function(File archivo)? descargar;
+  final Future<void> Function(FuenteImagen imagen)? onQuitar;
 
   @override
   State<VisorImagenesPagina> createState() => _VisorImagenesPaginaState();
 }
 
 class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
-  late final List<File> _archivos = [...widget.archivos];
+  late final List<FuenteImagen> _imagenes = [...widget.imagenes];
   late final PageController _control = PageController(
     initialPage: widget.inicial,
   );
@@ -86,11 +81,10 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
     }
   }
 
-  Widget _imagen(File archivo) => Center(
+  Widget _imagen(FuenteImagen fuente) => Center(
     child: ImagenAdjunta(
-      key: ValueKey(archivo.path),
-      archivo: archivo,
-      descargar: widget.descargar,
+      key: ObjectKey(fuente),
+      fuente: fuente,
       fit: BoxFit.contain,
       alFallar: const Icon(
         Icons.broken_image_outlined,
@@ -105,14 +99,14 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
   // ganaba la arena). El zoom empieza con doble toque; ya ampliada, el
   // InteractiveViewer permite arrastrar y pellizcar.
   Widget _construirPagina(int i) {
-    final archivo = _archivos[i];
+    final fuente = _imagenes[i];
     final conZoom = i == _pagina && _ampliada;
-    if (!conZoom) return _imagen(archivo);
+    if (!conZoom) return _imagen(fuente);
     return InteractiveViewer(
       transformationController: _zoom,
       minScale: 1,
       maxScale: 5,
-      child: _imagen(archivo),
+      child: _imagen(fuente),
     );
   }
 
@@ -141,10 +135,10 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
       ),
     );
     if (confirmar != true || !mounted) return;
-    final archivo = _archivos[_pagina];
+    final imagen = _imagenes[_pagina];
     setState(() => _quitando = true);
     try {
-      await widget.onQuitar!(archivo);
+      await widget.onQuitar!(imagen);
     } catch (e) {
       if (!mounted) return;
       mostrarMensaje(
@@ -157,13 +151,13 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
       if (mounted) setState(() => _quitando = false);
     }
     if (!mounted) return;
-    if (_archivos.length == 1) {
+    if (_imagenes.length == 1) {
       Navigator.pop(context);
       return;
     }
     setState(() {
-      _archivos.removeAt(_pagina);
-      if (_pagina >= _archivos.length) _pagina = _archivos.length - 1;
+      _imagenes.removeAt(_pagina);
+      if (_pagina >= _imagenes.length) _pagina = _imagenes.length - 1;
     });
     _control.jumpToPage(_pagina);
     _zoom.value = Matrix4.identity();
@@ -179,7 +173,7 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
         iconTheme: const IconThemeData(color: Colors.white),
         titleTextStyle: Theme.of(context).textTheme.titleLarge
             ?.copyWith(color: Colors.white),
-        title: Text('${_pagina + 1} de ${_archivos.length}'),
+        title: Text('${_pagina + 1} de ${_imagenes.length}'),
         actions: [
           if (widget.onQuitar != null)
             TextButton.icon(
@@ -200,7 +194,7 @@ class _VisorImagenesPaginaState extends State<VisorImagenesPagina> {
           controller: _control,
           // Con zoom el arrastre mueve la imagen, no cambia de página.
           physics: _ampliada ? const NeverScrollableScrollPhysics() : null,
-          itemCount: _archivos.length,
+          itemCount: _imagenes.length,
           onPageChanged: (i) => setState(() {
             _pagina = i;
             _zoom.value = Matrix4.identity();

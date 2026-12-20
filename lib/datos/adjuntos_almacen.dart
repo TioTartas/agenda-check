@@ -1,10 +1,12 @@
 import 'dart:io';
-import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:path/path.dart' as p;
+
+import 'formato_imagen.dart';
 
 // Guarda las imágenes adjuntas a las citas en la subcarpeta adjuntos/ de una
 // carpeta base. En la base de datos solo se anota el nombre del archivo.
@@ -14,18 +16,14 @@ class AdjuntosAlmacen {
   // Carpeta donde vive adjuntos/ (en la app: la de documentos).
   final Directory base;
 
-  static final _azar = Random();
-
   Directory get carpeta => Directory(p.join(base.path, 'adjuntos'));
 
-  // Copia el archivo con un nombre único (conserva solo la extensión .jpg) y
-  // devuelve ese nombre.
-  Future<String> guardar(String rutaOrigen) async {
+  // Guarda la imagen con un nombre único y devuelve ese nombre. Siempre termina
+  // en .jpg, sea cual sea el formato: nadie se guía por él.
+  Future<String> guardar(Uint8List bytes) async {
     await carpeta.create(recursive: true);
-    final marca = DateTime.now().microsecondsSinceEpoch;
-    final nombre =
-        'adj_${marca}_${_azar.nextInt(1 << 32).toRadixString(36)}.jpg';
-    await File(rutaOrigen).copy(p.join(carpeta.path, nombre));
+    final nombre = nombreImagenNueva('jpg');
+    await archivo(nombre).writeAsBytes(bytes);
     return nombre;
   }
 
@@ -64,10 +62,10 @@ AdjuntosAlmacen almacenAdjuntos = AdjuntosAlmacen(
   Directory(p.join(Directory.systemTemp.path, 'agenda_check_sin_configurar')),
 );
 
-// Función que abre la galería y devuelve rutas temporales de las imágenes
+// Función que abre la galería y devuelve los bytes de las imágenes
 // elegidas (como máximo [maximo]). Se inyecta en las pantallas para poder
 // simularla en pruebas.
-typedef ElegirImagenes = Future<List<String>> Function(int maximo);
+typedef ElegirImagenes = Future<List<Uint8List>> Function(int maximo);
 
 const ladoMaximoImagen = 1600.0;
 const calidadImagen = 80;
@@ -82,7 +80,7 @@ void _usarPhotoPicker() {
 // Una sola imagen de la galería (para el logo), reducida igual que las demás.
 // Se usa pickImage porque pickMultiImage exige un límite de al menos 2. El
 // parámetro [maximo] solo existe para cumplir el tipo [ElegirImagenes].
-Future<List<String>> elegirUnaImagenDeGaleria(int maximo) async {
+Future<List<Uint8List>> elegirUnaImagenDeGaleria(int maximo) async {
   if (maximo <= 0) return const [];
   _usarPhotoPicker();
   final x = await ImagePicker().pickImage(
@@ -92,12 +90,13 @@ Future<List<String>> elegirUnaImagenDeGaleria(int maximo) async {
     imageQuality: calidadImagen,
     requestFullMetadata: false,
   );
-  return x == null ? const [] : [x.path];
+  return x == null ? const [] : [await x.readAsBytes()];
 }
 
 // Implementación real: galería del sistema (Photo Picker en Android), con las
-// imágenes reducidas a 1600 px y JPEG calidad 80.
-Future<List<String>> elegirImagenesDeGaleria(int maximo) async {
+// imágenes reducidas a 1600 px y JPEG calidad 80. En el navegador, una que este
+// no sepa abrir (HEIC en Chrome) llega tal cual: ver revisarImagenes.
+Future<List<Uint8List>> elegirImagenesDeGaleria(int maximo) async {
   if (maximo <= 0) return const [];
   _usarPhotoPicker();
   final elegidas = await ImagePicker().pickMultiImage(
@@ -107,5 +106,5 @@ Future<List<String>> elegirImagenesDeGaleria(int maximo) async {
     limit: maximo,
     requestFullMetadata: false,
   );
-  return [for (final x in elegidas.take(maximo)) x.path];
+  return [for (final x in elegidas.take(maximo)) await x.readAsBytes()];
 }

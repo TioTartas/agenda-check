@@ -1,7 +1,5 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart' show PlatformException;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/datos.dart';
@@ -10,12 +8,14 @@ import '../datos/adjuntos_repo.dart';
 import '../datos/base_de_datos.dart';
 import '../datos/citas_repo.dart';
 import '../datos/errores_datos.dart';
+import '../datos/formato_imagen.dart';
 import '../logica/formato.dart';
 import '../logica/texto.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/buscador_pildora.dart';
 import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/imagen_adjunta.dart';
 import '../widgets/imagenes_cita.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_tarjeta.dart';
@@ -61,8 +61,8 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       .leerServiciosActivos();
   late Future<List<Cliente>> _clientes = _cargarClientes();
   final _notas = TextEditingController();
-  // Rutas temporales de las imágenes elegidas (aún no están en el almacén).
-  final List<String> _imagenes = [];
+  // Imágenes elegidas (aún no están en el almacén).
+  final List<FuenteImagen> _imagenes = [];
   final _busqueda = TextEditingController();
   late final DateTime _hoy = DateTime(
     DateTime.now().year,
@@ -277,7 +277,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
           servicioIds: [for (final s in _seleccion) s.id],
           inicio: inicio,
           notas: _notas.text,
-          imagenes: [..._imagenes],
+          imagenes: [for (final i in _imagenes) i.bytes!],
         );
       }
       if (!mounted) return;
@@ -686,12 +686,15 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     final restantes = maxAdjuntosPorCita - _imagenes.length;
     if (restantes <= 0) return;
     try {
-      final rutas = await widget.elegirImagenes(restantes);
+      final elegidas = await widget.elegirImagenes(restantes);
       if (!mounted) return;
+      final (:buenas, :aviso) = revisarImagenes(elegidas);
+      if (aviso != null) mostrarMensaje(context, aviso, error: true);
       setState(() {
-        for (final r in rutas) {
-          if (_imagenes.length < maxAdjuntosPorCita && !_imagenes.contains(r)) {
-            _imagenes.add(r);
+        for (final b in buenas) {
+          final repetida = _imagenes.any((i) => listEquals(i.bytes, b));
+          if (_imagenes.length < maxAdjuntosPorCita && !repetida) {
+            _imagenes.add(FuenteImagen.lista(b));
           }
         }
       });
@@ -713,9 +716,9 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       context,
       MaterialPageRoute(
         builder: (_) => VisorImagenesPagina(
-          archivos: [for (final r in _imagenes) File(r)],
+          imagenes: _imagenes,
           inicial: indice,
-          onQuitar: (a) async => setState(() => _imagenes.remove(a.path)),
+          onQuitar: (i) async => setState(() => _imagenes.remove(i)),
         ),
       ),
     );
@@ -735,14 +738,12 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
             decoration: const InputDecoration(labelText: 'Notas (opcional)'),
           ),
           const SizedBox(height: 24),
-          // En web se activa en la fase W2.
-          if (!kIsWeb)
-            ImagenesCita(
-              archivos: [for (final r in _imagenes) File(r)],
-              onAbrir: _abrirVisor,
-              onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
-              onAgregar: _agregarImagenes,
-            ),
+          ImagenesCita(
+            imagenes: _imagenes,
+            onAbrir: _abrirVisor,
+            onQuitar: (i) => setState(() => _imagenes.removeAt(i)),
+            onAgregar: _agregarImagenes,
+          ),
         ],
       ],
     );
