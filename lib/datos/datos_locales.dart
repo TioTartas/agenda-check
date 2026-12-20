@@ -1,4 +1,3 @@
-import 'dart:io' show File;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -362,14 +361,14 @@ class _CitasLocales implements DatosCitas {
     required List<int> servicioIds,
     required DateTime inicio,
     String? notas,
-    List<String> imagenes = const [],
+    List<Uint8List> imagenes = const [],
   }) async {
-    // Primero se copian las imágenes al almacén; si algo falla se borran.
+    // Primero se guardan las imágenes en el almacén; si algo falla se borran.
     final almacen = almacenAdjuntos;
     final nombres = <String>[];
     try {
-      for (final ruta in imagenes) {
-        nombres.add(await almacen.guardar(ruta));
+      for (final imagen in imagenes) {
+        nombres.add(await almacen.guardar(imagen));
       }
       return await citas_repo.crearCita(
         _bd,
@@ -509,17 +508,14 @@ class _AdjuntosLocales implements DatosAdjuntos {
       adjuntos_repo.verAdjuntos(_bd, citaId);
 
   @override
-  Future<void> agregarAdjuntos(int citaId, List<String> rutasOrigen) =>
-      adjuntos_repo.agregarAdjuntos(_bd, _almacen, citaId, rutasOrigen);
+  Future<void> agregarAdjuntos(int citaId, List<Uint8List> imagenes) =>
+      adjuntos_repo.agregarAdjuntos(_bd, _almacen, citaId, imagenes);
 
   @override
   Future<void> quitarAdjunto(int adjuntoId) =>
       adjuntos_repo.quitarAdjunto(_bd, _almacen, adjuntoId);
 
   @override
-  File archivo(CitaAdjunto a) => _almacen.archivo(a.archivo);
-
-  // Las imágenes locales siempre están en el equipo.
-  @override
-  Future<void> descargar(CitaAdjunto a) async {}
+  Future<Uint8List> leer(CitaAdjunto a) =>
+      _almacen.archivo(a.archivo).readAsBytes();
 }

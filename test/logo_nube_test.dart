@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/datos_locales.dart';
+import 'package:agenda_check/datos/cache_imagenes.dart';
 import 'package:agenda_check/datos/datos_nube.dart';
 import 'package:agenda_check/datos/errores_datos.dart';
 import 'package:agenda_check/datos/sesion.dart';
@@ -45,7 +46,7 @@ void main() {
       rol: 'dueno',
     ),
     baseLocal: bd,
-    carpetaCache: tmp,
+    cache: CacheEnDisco(tmp),
     escucharServidor: false,
   );
 

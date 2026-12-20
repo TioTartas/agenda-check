@@ -77,21 +77,21 @@ Stream<List<CitaAdjunto>> verAdjuntos(BaseDeDatos bd, int citaId) {
       .watch();
 }
 
-// Copia las imágenes al almacén y las asocia a la cita. Falla si la cita no
+// Guarda las imágenes en el almacén y las asocia a la cita. Falla si la cita no
 // existe o si pasaría de [maxAdjuntosPorCita]. Si algo falla, no queda ningún
-// archivo copiado.
+// archivo guardado.
 Future<void> agregarAdjuntos(
   BaseDeDatos bd,
   AdjuntosAlmacen almacen,
   int citaId,
-  List<String> rutasOrigen, {
+  List<Uint8List> imagenes, {
   DateTime? ahora,
 }) async {
-  if (rutasOrigen.isEmpty) return;
-  final copiados = <String>[];
+  if (imagenes.isEmpty) return;
+  final guardados = <String>[];
   try {
-    for (final ruta in rutasOrigen) {
-      copiados.add(await almacen.guardar(ruta));
+    for (final imagen in imagenes) {
+      guardados.add(await almacen.guardar(imagen));
     }
     await bd.transaction(() async {
       final cita = await (bd.select(
@@ -99,18 +99,18 @@ Future<void> agregarAdjuntos(
       )..where((t) => t.id.equals(citaId))).getSingleOrNull();
       if (cita == null) throw ArgumentError('La cita no existe.');
       final existentes = await _contar(bd, citaId);
-      if (existentes + copiados.length > maxAdjuntosPorCita) {
+      if (existentes + guardados.length > maxAdjuntosPorCita) {
         throw ArgumentError('Máximo $maxAdjuntosPorCita imágenes por cita.');
       }
-      await insertarAdjuntos(bd, citaId, copiados, ahora: ahora);
+      await insertarAdjuntos(bd, citaId, guardados, ahora: ahora);
     });
   } catch (_) {
-    await borrarArchivos(almacen, copiados);
+    await borrarArchivos(almacen, guardados);
     rethrow;
   }
 }
 
-// Inserta las filas de archivos ya copiados al almacén (sin validar el máximo;
+// Inserta las filas de archivos ya guardados al almacén (sin validar el máximo;
 // quien llama lo valida). Pensado para usarse dentro de una transacción.
 Future<void> insertarAdjuntos(
   BaseDeDatos bd,

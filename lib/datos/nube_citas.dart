@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../logica/disponibilidad.dart';
@@ -35,7 +37,7 @@ class CitasNube implements DatosCitas {
     required List<int> servicioIds,
     required DateTime inicio,
     String? notas,
-    List<String> imagenes = const [],
+    List<Uint8List> imagenes = const [],
   }) async {
     final citaId = await _c.escribir({'citas'}, () async {
       final id = await _c.cliente.rpc(

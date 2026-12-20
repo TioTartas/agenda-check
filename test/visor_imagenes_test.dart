@@ -1,6 +1,7 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:agenda_check/pantallas/visor_imagenes_pagina.dart';
+import 'package:agenda_check/widgets/imagen_adjunta.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,10 @@ Future<void> _abrir(WidgetTester tester) async {
   await tester.pumpWidget(
     MaterialApp(
       home: VisorImagenesPagina(
-        archivos: [File('no_existe_1.jpg'), File('no_existe_2.jpg')],
+        imagenes: [
+          FuenteImagen.lista(Uint8List(1)),
+          FuenteImagen.lista(Uint8List(2)),
+        ],
       ),
     ),
   );

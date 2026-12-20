@@ -1,25 +1,40 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
-// Imagen de una cita. Si el archivo no está en el equipo y hay [descargar], lo
-// trae primero (con un indicador). Si no se puede mostrar, se ve [alFallar]; si
-// lo que falló fue la descarga, tocarla la intenta de nuevo.
+// De dónde sale una imagen de una cita. Una vez leída se queda con sus bytes:
+// al pasar de la miniatura al visor, o al ampliar, se ve sin volver a cargar.
+// Cada objeto identifica a su imagen, así que hay que conservarlo entre builds.
+class FuenteImagen {
+  FuenteImagen(Future<Uint8List> Function() this._traer);
+  // Una imagen recién elegida, que ya está en memoria.
+  FuenteImagen.lista(Uint8List this._bytes) : _traer = null;
+
+  final Future<Uint8List> Function()? _traer;
+  Uint8List? _bytes;
+
+  // Null mientras no se haya leído.
+  Uint8List? get bytes => _bytes;
+
+  Future<Uint8List> leer() async => _bytes ??= await _traer!();
+}
+
+// Imagen de una cita. Si todavía no se ha leído, la trae (con un indicador). Si
+// no se puede mostrar, se ve [alFallar]; si lo que falló fue la lectura, tocarla
+// la intenta de nuevo.
 class ImagenAdjunta extends StatefulWidget {
   const ImagenAdjunta({
     super.key,
-    required this.archivo,
+    required this.fuente,
     required this.fit,
     required this.alFallar,
-    this.descargar,
     this.cacheWidth,
   });
 
-  final File archivo;
+  final FuenteImagen fuente;
   final BoxFit fit;
   final Widget alFallar;
-  final Future<void> Function(File archivo)? descargar;
   final int? cacheWidth;
 
   @override
@@ -27,37 +42,32 @@ class ImagenAdjunta extends StatefulWidget {
 }
 
 class _ImagenAdjuntaState extends State<ImagenAdjunta> {
-  late bool _lista = widget.descargar == null || widget.archivo.existsSync();
   bool _fallo = false;
 
   @override
   void initState() {
     super.initState();
-    if (!_lista) unawaited(_traer());
+    if (widget.fuente.bytes == null) unawaited(_traer());
   }
 
   @override
   void didUpdateWidget(ImagenAdjunta anterior) {
     super.didUpdateWidget(anterior);
-    if (anterior.archivo.path == widget.archivo.path) return;
+    if (anterior.fuente == widget.fuente) return;
     _fallo = false;
-    _lista = widget.descargar == null || widget.archivo.existsSync();
-    if (!_lista) unawaited(_traer());
+    if (widget.fuente.bytes == null) unawaited(_traer());
   }
 
   Future<void> _traer() async {
-    final archivo = widget.archivo;
+    final fuente = widget.fuente;
     var bien = true;
     try {
-      await widget.descargar!(archivo);
+      await fuente.leer();
     } catch (_) {
       bien = false;
     }
-    if (!mounted || archivo.path != widget.archivo.path) return;
-    setState(() {
-      _lista = bien;
-      _fallo = !bien;
-    });
+    if (!mounted || fuente != widget.fuente) return;
+    setState(() => _fallo = !bien);
   }
 
   @override
@@ -74,16 +84,26 @@ class _ImagenAdjuntaState extends State<ImagenAdjunta> {
         ),
       );
     }
-    if (!_lista) {
-      return const Center(
-        child: SizedBox.square(
-          dimension: 24,
-          child: CircularProgressIndicator(strokeWidth: 2.5),
+    final bytes = widget.fuente.bytes;
+    if (bytes == null) {
+      // Aparece poco a poco: leer del equipo es casi inmediato y un indicador
+      // que se ve un instante parpadea.
+      return Center(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 300),
+          curve: const Interval(0.5, 1),
+          builder: (_, opacidad, hijo) =>
+              Opacity(opacity: opacidad, child: hijo),
+          child: const SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
         ),
       );
     }
-    return Image.file(
-      widget.archivo,
+    return Image.memory(
+      bytes,
       cacheWidth: widget.cacheWidth,
       fit: widget.fit,
       errorBuilder: (context, error, stack) => widget.alFallar,

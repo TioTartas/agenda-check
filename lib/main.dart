@@ -1,5 +1,4 @@
 import 'dart:async' show StreamSubscription, unawaited;
-import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -74,15 +73,14 @@ Future<void> main() async {
           cliente: Supabase.instance.client,
           negocio: negocio,
           baseLocal: bd,
-          // No se usa: CacheImagenes y LogoNube no tocan el disco en web.
-          carpetaCache: Directory('sin_cache'),
+          cache: CacheEnMemoria(),
         ),
       ),
     );
     return;
   }
   almacenAdjuntos = AdjuntosAlmacen(await getApplicationDocumentsDirectory());
-  final cache = await getApplicationCacheDirectory();
+  final carpetaCache = await getApplicationCacheDirectory();
   final bd = await abrirBaseDeDatos();
   final datos = DatosLocales(bd);
   // El logo se lee antes del primer frame para no pasar de iniciales a logo.
@@ -107,14 +105,14 @@ Future<void> main() async {
               cliente: Supabase.instance.client,
               negocio: negocio,
               baseLocal: bd,
-              carpetaCache: cache,
+              cache: CacheEnDisco(carpetaCache),
             )
           : null,
     ),
   );
   // Limpieza de imágenes viejas: sin esperar y sin lanzar errores.
   unawaited(limpiarAdjuntos(bd, almacenAdjuntos));
-  unawaited(CacheImagenes.limpiar(cache));
+  unawaited(CacheEnDisco.limpiar(carpetaCache));
 }
 
 class AgendaCheckApp extends StatefulWidget {

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -25,15 +24,14 @@ class DatosNube implements DatosConCierre {
     required this.cliente,
     required this.negocio,
     required this.baseLocal,
-    // Donde se guarda la caché de imágenes (en una subcarpeta propia).
-    required Directory carpetaCache,
+    // Una nueva por sesión: al cerrar se vacía y deja de guardar.
+    required this._cache,
     bool escucharServidor = true,
     AvisosCambios? avisos,
     Duration tiempoLectura = const Duration(seconds: 20),
     Duration tiempoEscritura = const Duration(seconds: 20),
     Duration tiempoSubida = SubidaNube.tiempoSubida,
-  }) : avisos = avisos ?? AvisosCambios(),
-       _cache = CacheImagenes(carpetaCache) {
+  }) : avisos = avisos ?? AvisosCambios() {
     final contexto = ContextoNube(
       cliente: cliente,
       negocioId: negocio.id,

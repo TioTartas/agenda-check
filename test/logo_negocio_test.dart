@@ -201,28 +201,26 @@ void main() {
   });
 
   group('ajustes', () {
-    Future<(BaseDeDatos, String)> preparar(WidgetTester tester) async {
+    Future<BaseDeDatos> preparar(
+      WidgetTester tester, {
+      Uint8List? elegida,
+    }) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1152, 720);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final bd = await _crearBd(tester);
-      final ruta = (await tester.runAsync(() async {
-        final dir = Directory.systemTemp.createTempSync('logo_prueba');
-        final f = File('${dir.path}/logo.png');
-        await f.writeAsBytes(await _png(300, 200));
-        return f.path;
-      }))!;
+      final imagen = elegida ?? (await tester.runAsync(() => _png(300, 200)))!;
       await tester.pumpWidget(
         MaterialApp(
           home: AjustesPagina(
             datos: DatosLocales(bd),
-            elegirImagenes: (_) async => [ruta],
+            elegirImagenes: (_) async => [imagen],
           ),
         ),
       );
       await _esperar(tester);
-      return (bd, ruta);
+      return bd;
     }
 
     Future<void> abrirAjuste(WidgetTester tester) async {
@@ -245,7 +243,7 @@ void main() {
     testWidgets('elegir, ajustar y guardar produce un PNG de 512x512', (
       tester,
     ) async {
-      final (bd, _) = await preparar(tester);
+      final bd = await preparar(tester);
       expect(find.text('Elegir logo'), findsOneWidget);
       expect(find.text('Quitar logo'), findsNothing);
 
@@ -271,7 +269,7 @@ void main() {
     });
 
     testWidgets('arrastrar muy lejos no deja el logo vacío', (tester) async {
-      final (bd, _) = await preparar(tester);
+      final bd = await preparar(tester);
       await abrirAjuste(tester);
       await tester.drag(
         find.byType(InteractiveViewer),
@@ -297,7 +295,7 @@ void main() {
     });
 
     testWidgets('cancelar en el ajuste no guarda', (tester) async {
-      final (bd, _) = await preparar(tester);
+      final bd = await preparar(tester);
       await abrirAjuste(tester);
       await tester.tap(
         find.descendant(
@@ -316,7 +314,7 @@ void main() {
     testWidgets('quitar el logo pide confirmación y vuelve a iniciales', (
       tester,
     ) async {
-      final (bd, _) = await preparar(tester);
+      final bd = await preparar(tester);
       await tester.runAsync(() async {
         await guardarLogoNegocio(bd, await _png(40, 40));
       });

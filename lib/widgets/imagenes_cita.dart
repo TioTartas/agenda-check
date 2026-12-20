@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/adjuntos_repo.dart';
@@ -13,20 +11,17 @@ const _lado = 96.0;
 class ImagenesCita extends StatelessWidget {
   const ImagenesCita({
     super.key,
-    required this.archivos,
+    required this.imagenes,
     required this.onAbrir,
     this.onQuitar,
     this.onAgregar,
-    this.descargar,
     this.guardando = false,
   });
 
-  final List<File> archivos;
+  final List<FuenteImagen> imagenes;
   final void Function(int indice) onAbrir;
   final void Function(int indice)? onQuitar;
   final VoidCallback? onAgregar;
-  // Trae al equipo una imagen que todavía no está (ver [ImagenAdjunta]).
-  final Future<void> Function(File archivo)? descargar;
   // Con true el recuadro "Agregar" muestra que se están guardando.
   final bool guardando;
 
@@ -37,7 +32,7 @@ class ImagenesCita extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Imágenes (${archivos.length}/$maxAdjuntosPorCita)',
+          'Imágenes (${imagenes.length}/$maxAdjuntosPorCita)',
           style: tema.textTheme.titleSmall,
         ),
         const SizedBox(height: 8),
@@ -45,15 +40,14 @@ class ImagenesCita extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final (i, f) in archivos.indexed)
+            for (final (i, f) in imagenes.indexed)
               _Miniatura(
-                key: ValueKey(f.path),
-                archivo: f,
-                descargar: descargar,
+                key: ObjectKey(f),
+                imagen: f,
                 onAbrir: () => onAbrir(i),
                 onQuitar: onQuitar == null ? null : () => onQuitar!(i),
               ),
-            if (onAgregar != null && archivos.length < maxAdjuntosPorCita)
+            if (onAgregar != null && imagenes.length < maxAdjuntosPorCita)
               InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: guardando ? null : onAgregar,
@@ -93,14 +87,12 @@ class ImagenesCita extends StatelessWidget {
 class _Miniatura extends StatelessWidget {
   const _Miniatura({
     super.key,
-    required this.archivo,
+    required this.imagen,
     required this.onAbrir,
     this.onQuitar,
-    this.descargar,
   });
 
-  final File archivo;
-  final Future<void> Function(File archivo)? descargar;
+  final FuenteImagen imagen;
   final VoidCallback onAbrir;
   final VoidCallback? onQuitar;
 
@@ -119,8 +111,7 @@ class _Miniatura extends StatelessWidget {
               child: InkWell(
                 onTap: onAbrir,
                 child: ImagenAdjunta(
-                  archivo: archivo,
-                  descargar: descargar,
+                  fuente: imagen,
                   cacheWidth: ancho,
                   fit: BoxFit.cover,
                   alFallar: Container(

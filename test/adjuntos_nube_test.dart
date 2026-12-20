@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/datos_nube.dart';
 import 'package:agenda_check/datos/errores_datos.dart';
+import 'package:agenda_check/datos/formato_imagen.dart';
 import 'package:agenda_check/datos/cache_imagenes.dart';
 import 'package:agenda_check/datos/sesion.dart';
 import 'package:agenda_check/widgets/imagen_adjunta.dart';
@@ -110,34 +111,31 @@ void main() {
         rol: 'dueno',
       ),
       baseLocal: bd,
-      carpetaCache: tmp,
+      cache: CacheEnDisco(tmp),
       escucharServidor: false,
     );
   });
 
   tearDown(() async {
     datos.cerrar();
-    await CacheImagenes(tmp).cerrar();
+    await CacheEnDisco(tmp).cerrar();
     await cliente.dispose();
     await bd.close();
     if (tmp.existsSync()) await tmp.delete(recursive: true);
   });
 
-  Future<String> origen(String nombre, [List<int> bytes = const [7]]) async {
-    final f = File(p.join(tmp.path, nombre));
-    await f.writeAsBytes(bytes);
-    return f.path;
-  }
+  // Lo mínimo para que se reconozca como JPG.
+  final foto = Uint8List.fromList([0xFF, 0xD8, 0xFF, 7]);
 
-  List<File> enCache() => CacheImagenes(tmp).carpeta.existsSync()
-      ? CacheImagenes(tmp).carpeta
+  List<File> enCache() => CacheEnDisco(tmp).carpeta.existsSync()
+      ? CacheEnDisco(tmp).carpeta
             .listSync(recursive: true)
             .whereType<File>()
             .toList()
       : [];
 
   test('sube el archivo, guarda la fila y deja copia en la caché', () async {
-    await datos.adjuntos.agregarAdjuntos(7, [await origen('f.jpg')]);
+    await datos.adjuntos.agregarAdjuntos(7, [foto]);
     final ruta = subidas().single.url.path;
     expect(
       ruta,
@@ -152,8 +150,23 @@ void main() {
     expect(p.basename(enCache().single.path), p.url.basename(ruta));
   });
 
+  test('una foto HEIC o demasiado pesada no se sube', () async {
+    final heic = Uint8List.fromList([0, 0, 0, 24, ...'ftypheic'.codeUnits]);
+    final pesada = Uint8List(pesoMaximoImagen + 1)..setAll(0, foto);
+    for (final (imagen, texto) in [(heic, 'HEIC'), (pesada, '5 MB')]) {
+      await expectLater(
+        datos.adjuntos.agregarAdjuntos(7, [imagen]),
+        throwsA(
+          isA<ErrorDatos>().having((e) => e.message, 'm', contains(texto)),
+        ),
+      );
+    }
+    expect(subidas(), isEmpty);
+    expect(inserciones(), isEmpty);
+  });
+
   test('una imagen PNG se sube como .png', () async {
-    final png = await origen('f.jpg', [0x89, 0x50, 0x4E, 0x47, 0]);
+    final png = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0]);
     await datos.adjuntos.agregarAdjuntos(7, [png]);
     expect(subidas().single.url.path, endsWith('.png'));
   });
@@ -161,10 +174,7 @@ void main() {
   test('pasar de 5 imágenes no sube nada', () async {
     existentes = 4;
     await expectLater(
-      datos.adjuntos.agregarAdjuntos(7, [
-        await origen('a.jpg'),
-        await origen('b.jpg'),
-      ]),
+      datos.adjuntos.agregarAdjuntos(7, [foto, foto]),
       throwsA(isA<ErrorDatos>()),
     );
     expect(subidas(), isEmpty);
@@ -176,10 +186,7 @@ void main() {
         ? _json({'Key': 'x', 'Id': 'y'})
         : _json({'message': 'grande', 'statusCode': '413'}, estado: 413);
     await expectLater(
-      datos.adjuntos.agregarAdjuntos(7, [
-        await origen('a.jpg'),
-        await origen('b.jpg'),
-      ]),
+      datos.adjuntos.agregarAdjuntos(7, [foto, foto]),
       throwsA(
         isA<ErrorDatos>().having(
           (e) => e.message,
@@ -194,7 +201,7 @@ void main() {
   test('si el servidor rechaza la fila se borra el archivo subido', () async {
     alInsertar = () => _json({'code': '42501', 'message': 'x'}, estado: 403);
     await expectLater(
-      datos.adjuntos.agregarAdjuntos(7, [await origen('a.jpg')]),
+      datos.adjuntos.agregarAdjuntos(7, [foto]),
       throwsA(isA<ErrorDatos>()),
     );
     expect(borradosDeArchivo(), hasLength(1));
@@ -204,7 +211,7 @@ void main() {
   test('con un fallo de red en la fila el archivo no se borra', () async {
     alInsertar = () => throw http.ClientException('cortado');
     await expectLater(
-      datos.adjuntos.agregarAdjuntos(7, [await origen('a.jpg')]),
+      datos.adjuntos.agregarAdjuntos(7, [foto]),
       throwsA(
         isA<ErrorDatos>().having((e) => e.esProblemaDeRed, 'red', isTrue),
       ),
@@ -215,7 +222,7 @@ void main() {
   test('un fallo de red al subir se reconoce como tal', () async {
     alSubir = () => throw http.ClientException('cortado');
     await expectLater(
-      datos.adjuntos.agregarAdjuntos(7, [await origen('a.jpg')]),
+      datos.adjuntos.agregarAdjuntos(7, [foto]),
       throwsA(
         isA<ErrorDatos>().having((e) => e.esProblemaDeRed, 'red', isTrue),
       ),
@@ -223,19 +230,19 @@ void main() {
     expect(inserciones(), isEmpty);
   });
 
-  test('descargar baja una sola vez y usa la ruta del negocio', () async {
+  test('leer baja una sola vez y usa la ruta del negocio', () async {
     await Future.wait([
-      datos.adjuntos.descargar(adjunto),
-      datos.adjuntos.descargar(adjunto),
+      datos.adjuntos.leer(adjunto),
+      datos.adjuntos.leer(adjunto),
     ]);
-    await datos.adjuntos.descargar(adjunto);
+    await datos.adjuntos.leer(adjunto);
     expect(peticiones.single.url.path, endsWith('/adjuntos/5/7/a.jpg'));
-    expect(await datos.adjuntos.archivo(adjunto).readAsBytes(), [1, 2, 3]);
+    expect(await datos.adjuntos.leer(adjunto), [1, 2, 3]);
   });
 
   test('quitar borra la fila, el archivo y la copia, aunque falle el '
       'borrado del archivo', () async {
-    await datos.adjuntos.descargar(adjunto);
+    await datos.adjuntos.leer(adjunto);
     alBorrarArchivo = () => _json({'message': 'x'}, estado: 500);
     await datos.adjuntos.quitarAdjunto(9);
     expect(jsonDecode(borradosDeArchivo().single.body), {
@@ -249,7 +256,7 @@ void main() {
       clienteId: 3,
       servicioIds: [1],
       inicio: DateTime(2030),
-      imagenes: [await origen('a.jpg')],
+      imagenes: [foto],
     );
     expect(id, 42);
     expect(peticiones.first.url.path, endsWith('/rpc/crear_cita'));
@@ -263,7 +270,7 @@ void main() {
         clienteId: 3,
         servicioIds: [1],
         inicio: DateTime(2030),
-        imagenes: [await origen('a.jpg')],
+        imagenes: [foto],
       ),
       throwsA(
         isA<ErrorImagenesCita>().having(
@@ -276,21 +283,21 @@ void main() {
   });
 
   test('cerrar borra la caché y ya no escribe en ella', () async {
-    await datos.adjuntos.descargar(adjunto);
+    await datos.adjuntos.leer(adjunto);
     expect(enCache(), hasLength(1));
     datos.cerrar();
     // La caché se borra sin que nadie la espere.
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(enCache(), isEmpty);
-    await datos.adjuntos.descargar(adjunto);
+    await datos.adjuntos.leer(adjunto);
     expect(enCache(), isEmpty);
   });
 
   test('limpiarCache solo quita lo de hace más de 30 días', () async {
-    await datos.adjuntos.descargar(adjunto);
-    await CacheImagenes.limpiar(tmp);
+    await datos.adjuntos.leer(adjunto);
+    await CacheEnDisco.limpiar(tmp);
     expect(enCache(), hasLength(1));
-    await CacheImagenes.limpiar(
+    await CacheEnDisco.limpiar(
       tmp,
       ahora: DateTime.now().add(const Duration(days: 31)),
     );
@@ -300,18 +307,17 @@ void main() {
   testWidgets('ImagenAdjunta: si falla la descarga, tocar reintenta', (
     tester,
   ) async {
-    final archivo = File(p.join(tmp.path, 'no_esta.png'));
     var intentos = 0;
+    final fuente = FuenteImagen(() async {
+      if (++intentos == 1) throw ErrorDatos('x');
+      return Uint8List(1);
+    });
     await tester.pumpWidget(
       MaterialApp(
         home: ImagenAdjunta(
-          archivo: archivo,
+          fuente: fuente,
           fit: BoxFit.cover,
           alFallar: const Text('rota'),
-          descargar: (f) async {
-            if (++intentos == 1) throw ErrorDatos('x');
-            f.writeAsBytesSync(Uint8List(1));
-          },
         ),
       ),
     );

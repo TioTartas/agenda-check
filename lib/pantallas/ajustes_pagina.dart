@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -8,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/datos.dart';
 import '../datos/adjuntos_almacen.dart';
 import '../datos/ajustes_repo.dart';
+import '../datos/formato_imagen.dart';
 import '../datos/sesion.dart';
 import '../datos/subida_respaldo.dart';
 import '../logica/formato.dart';
@@ -121,10 +121,14 @@ class _AjustesPaginaState extends State<AjustesPagina> {
 
   Future<void> _elegirLogo() async {
     try {
-      final rutas = await widget.elegirImagenes(1);
-      if (rutas.isEmpty || !mounted) return;
-      final bytes = await File(rutas.first).readAsBytes();
-      if (!mounted) return;
+      final elegidas = await widget.elegirImagenes(1);
+      if (elegidas.isEmpty || !mounted) return;
+      final bytes = elegidas.first;
+      final motivo = motivoImagenNoAdmitida(bytes);
+      if (motivo != null) {
+        _mensaje(motivo, error: true);
+        return;
+      }
       final png = await Navigator.push<Uint8List>(
         context,
         MaterialPageRoute(builder: (_) => AjustarLogoPagina(bytes: bytes)),
@@ -486,17 +490,15 @@ class _AjustesPaginaState extends State<AjustesPagina> {
                                       spacing: 12,
                                       runSpacing: 8,
                                       children: [
-                                        // En web se activa en la fase W2.
-                                        if (!kIsWeb)
-                                          OutlinedButton.icon(
-                                            onPressed: _elegirLogo,
-                                            icon: const Icon(Icons.image),
-                                            label: Text(
-                                              hayLogo
-                                                  ? 'Cambiar logo'
-                                                  : 'Elegir logo',
-                                            ),
+                                        OutlinedButton.icon(
+                                          onPressed: _elegirLogo,
+                                          icon: const Icon(Icons.image),
+                                          label: Text(
+                                            hayLogo
+                                                ? 'Cambiar logo'
+                                                : 'Elegir logo',
                                           ),
+                                        ),
                                         if (hayLogo)
                                           TextButton(
                                             onPressed: _quitarLogo,

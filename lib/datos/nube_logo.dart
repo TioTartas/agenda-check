@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -66,12 +64,8 @@ class LogoNube implements DatosLogo {
       await _quitarCopias();
       return null;
     }
-    try {
-      final copia = _cache.archivo(_rutaCache(version));
-      if (!kIsWeb && await copia.exists()) return await copia.readAsBytes();
-    } on FileSystemException {
-      // Se baja otra vez.
-    }
+    final copia = await _cache.leer(_rutaCache(version));
+    if (copia != null) return copia;
     final Uint8List bytes;
     try {
       // cacheNonce: que ningún intermediario entregue el logo anterior.
@@ -126,45 +120,25 @@ class LogoNube implements DatosLogo {
     } catch (_) {}
   }
 
-  Future<List<File>> _copias() async {
-    if (kIsWeb) return const [];
-    final carpeta = _cache.archivo(_ruta).parent;
-    if (!await carpeta.exists()) return const [];
-    return [
-      await for (final f in carpeta.list())
-        if (f is File &&
-            p.basename(f.path).startsWith('logo_') &&
-            f.path.endsWith('.png'))
-          f,
-    ];
-  }
+  Future<List<String>> _copias() async => [
+    for (final r in await _cache.rutasEn('${_c.negocioId}'))
+      if (p.url.basename(r).startsWith('logo_') && r.endsWith('.png')) r,
+  ];
 
   Future<Uint8List?> _ultimaCopia() async {
-    try {
-      final copias = await _copias();
-      return copias.isEmpty ? null : await copias.last.readAsBytes();
-    } on FileSystemException {
-      return null;
-    }
+    final copias = await _copias();
+    return copias.isEmpty ? null : await _cache.leer(copias.last);
   }
 
   // Deja solo la copia de [version].
   Future<void> _guardarCopia(String version, Uint8List bytes) async {
-    try {
-      await _quitarCopias();
-      await _cache.guardar(_rutaCache(version), bytes);
-    } on FileSystemException {
-      // Sin espacio: se volverá a bajar.
-    }
+    await _quitarCopias();
+    await _cache.guardar(_rutaCache(version), bytes);
   }
 
   Future<void> _quitarCopias() async {
-    try {
-      for (final f in await _copias()) {
-        await f.delete();
-      }
-    } on FileSystemException {
-      // Se intentará en la siguiente lectura.
+    for (final r in await _copias()) {
+      await _cache.borrar(r);
     }
   }
 }
