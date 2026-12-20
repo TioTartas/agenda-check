@@ -54,12 +54,29 @@ String fechaConDia(DateTime d) =>
 String fechaLarga(DateTime d) =>
     '${diaSemanaNombre(d.weekday)} ${d.day} de ${_meses[d.month - 1]} de ${d.year}';
 
+/// "lunes 7 de diciembre", con el año solo si no es el de [ahora].
+String fechaSinAnio(DateTime d, DateTime ahora) => d.year == ahora.year
+    ? '${diaSemanaNombre(d.weekday)} ${d.day} de ${_meses[d.month - 1]}'
+    : fechaLarga(d);
+
 /// Medianoche del día de [d].
 DateTime soloFecha(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Lunes de la semana de [d] (a medianoche).
 DateTime lunesDe(DateTime d) =>
     DateTime(d.year, d.month, d.day - (d.weekday - 1));
+
+/// Semana que empieza en [lunes]: "14 – 20 dic" o "28 dic – 3 ene 2027" (con el
+/// año solo si termina en otro que el de [ahora]).
+String rangoSemana(DateTime lunes, DateTime ahora) {
+  final dom = DateTime(lunes.year, lunes.month, lunes.day + 6);
+  String mes(DateTime d) => _meses[d.month - 1].substring(0, 3);
+  final izq = lunes.month == dom.month
+      ? '${lunes.day}'
+      : '${lunes.day} ${mes(lunes)}';
+  final anio = dom.year == ahora.year ? '' : ' ${dom.year}';
+  return '$izq – ${dom.day} ${mes(dom)}$anio';
+}
 
 // Días de calendario de [a] a [b] (b posterior = positivo).
 int _diasEntre(DateTime a, DateTime b) => DateTime.utc(

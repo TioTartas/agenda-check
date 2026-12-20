@@ -42,6 +42,22 @@ void pruebasTablero() {
     expect(haceDias(DateTime(2026, 12, 8, 23), ahora), 'Ayer');
     expect(haceDias(DateTime(2026, 12, 4), ahora), 'Hace 5 días');
   });
+  test('fechaSinAnio', () {
+    expect(
+      fechaSinAnio(DateTime(2026, 12, 7), DateTime(2026)),
+      'lunes 7 de diciembre',
+    );
+    expect(
+      fechaSinAnio(DateTime(2026, 12, 7), DateTime(2027)),
+      'lunes 7 de diciembre de 2026',
+    );
+  });
+  test('rangoSemana', () {
+    final ahora = DateTime(2026, 12, 20);
+    expect(rangoSemana(DateTime(2026, 12, 14), ahora), '14 – 20 dic');
+    expect(rangoSemana(DateTime(2026, 11, 30), ahora), '30 nov – 6 dic');
+    expect(rangoSemana(DateTime(2026, 12, 28), ahora), '28 dic – 3 ene 2027');
+  });
   test('diaRelativo', () {
     expect(diaRelativo(DateTime(2026, 12, 9, 18), ahora), 'hoy');
     expect(diaRelativo(DateTime(2026, 12, 10), ahora), 'mañana');

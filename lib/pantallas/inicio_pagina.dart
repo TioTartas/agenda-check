@@ -262,6 +262,7 @@ class _InicioPaginaState extends State<InicioPagina>
           nombre: snap.data?.nombre ?? nombreNegocioPorDefecto,
           resumen: r,
           negocio: [
+            opcion(servicios),
             opcion(disponibilidad),
             opcion(jornada),
             opcion(bloqueos),

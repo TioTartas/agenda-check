@@ -6,10 +6,10 @@ import '../widgets/fila_tarjeta.dart';
 import '../widgets/icono_redondeado.dart';
 import '../widgets/logo_negocio.dart';
 import '../widgets/menu_inferior.dart';
+import 'agenda_pagina.dart';
 import 'calendario_inicio.dart';
 import 'clientes_pagina.dart';
 import 'promociones_pagina.dart';
-import 'servicios_pagina.dart';
 
 /// Un renglón de la pestaña Más.
 class OpcionMas {
@@ -51,7 +51,7 @@ class InicioCelular extends StatefulWidget {
   final OpcionMas ajustes;
   final VoidCallback onPremios;
   final VoidCallback alCambiarPestana;
-  // Reloj del calendario para pruebas; por defecto la hora real.
+  // Reloj del calendario y de Citas para pruebas; por defecto la hora real.
   final DateTime Function()? reloj;
 
   @override
@@ -73,8 +73,11 @@ class _InicioCelularState extends State<InicioCelular> {
   }
 
   Widget _pestana(PestanaCelular p) => switch (p) {
+    PestanaCelular.citas => AgendaPagina(
+      datos: widget.datos,
+      reloj: widget.reloj,
+    ),
     PestanaCelular.clientes => ClientesPagina(datos: widget.datos),
-    PestanaCelular.servicios => ServiciosPagina(datos: widget.datos),
     PestanaCelular.fidelidad => PromocionesPagina(datos: widget.datos),
     PestanaCelular.agenda => CalendarioInicio(
       datos: widget.datos,

@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// Pestañas del inicio en celular, en el orden del menú.
 enum PestanaCelular {
+  // Otro ícono que en la tablet: aquí el de Citas ya lo usa la Agenda.
+  citas('Citas', Icons.list_alt),
   clientes('Clientes', Icons.people),
-  servicios('Servicios', Icons.design_services),
   agenda('Agenda', Icons.event_note),
   fidelidad('Fidelidad', Icons.loyalty),
   mas('Más', Icons.menu);
