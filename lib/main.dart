@@ -13,7 +13,7 @@ import 'datos/base_de_datos.dart';
 import 'datos/datos.dart';
 import 'datos/datos_locales.dart';
 import 'datos/datos_nube.dart';
-import 'datos/nube_adjuntos.dart';
+import 'datos/cache_imagenes.dart';
 import 'datos/sesion.dart';
 import 'servicios/notificaciones.dart';
 import 'pantallas/inicio_pagina.dart';
@@ -76,7 +76,7 @@ Future<void> main() async {
   );
   // Limpieza de imágenes viejas: sin esperar y sin lanzar errores.
   unawaited(limpiarAdjuntos(bd, almacenAdjuntos));
-  unawaited(AdjuntosNube.limpiarCache(cache));
+  unawaited(CacheImagenes.limpiar(cache));
 }
 
 class AgendaCheckApp extends StatefulWidget {

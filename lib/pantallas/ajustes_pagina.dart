@@ -101,7 +101,9 @@ class _AjustesPaginaState extends State<AjustesPagina> {
         context,
         MaterialPageRoute(builder: (_) => AjustarLogoPagina(bytes: bytes)),
       );
-      if (png == null) return;
+      if (png == null || !mounted) return;
+      // En la nube subirlo puede tardar.
+      _mensaje('Guardando el logo…');
       await widget.datos.logo.guardarLogoNegocio(png);
       _mensaje('Logo guardado.');
     } catch (e) {

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/datos_nube.dart';
 import 'package:agenda_check/datos/errores_datos.dart';
-import 'package:agenda_check/datos/nube_adjuntos.dart';
+import 'package:agenda_check/datos/cache_imagenes.dart';
 import 'package:agenda_check/datos/sesion.dart';
 import 'package:agenda_check/widgets/imagen_adjunta.dart';
 import 'package:drift/native.dart';
@@ -116,8 +116,8 @@ void main() {
   });
 
   tearDown(() async {
-    await datos.adjuntos.cerrar();
     datos.cerrar();
+    await CacheImagenes(tmp).cerrar();
     await cliente.dispose();
     await bd.close();
     if (tmp.existsSync()) await tmp.delete(recursive: true);
@@ -129,8 +129,8 @@ void main() {
     return f.path;
   }
 
-  List<File> enCache() => datos.adjuntos.carpeta.existsSync()
-      ? datos.adjuntos.carpeta
+  List<File> enCache() => CacheImagenes(tmp).carpeta.existsSync()
+      ? CacheImagenes(tmp).carpeta
             .listSync(recursive: true)
             .whereType<File>()
             .toList()
@@ -278,7 +278,9 @@ void main() {
   test('cerrar borra la caché y ya no escribe en ella', () async {
     await datos.adjuntos.descargar(adjunto);
     expect(enCache(), hasLength(1));
-    await datos.adjuntos.cerrar();
+    datos.cerrar();
+    // La caché se borra sin que nadie la espere.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(enCache(), isEmpty);
     await datos.adjuntos.descargar(adjunto);
     expect(enCache(), isEmpty);
@@ -286,9 +288,9 @@ void main() {
 
   test('limpiarCache solo quita lo de hace más de 30 días', () async {
     await datos.adjuntos.descargar(adjunto);
-    await AdjuntosNube.limpiarCache(tmp);
+    await CacheImagenes.limpiar(tmp);
     expect(enCache(), hasLength(1));
-    await AdjuntosNube.limpiarCache(
+    await CacheImagenes.limpiar(
       tmp,
       ahora: DateTime.now().add(const Duration(days: 31)),
     );

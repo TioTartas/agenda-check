@@ -6,21 +6,20 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'avisos_cambios.dart';
 import 'base_de_datos.dart';
+import 'cache_imagenes.dart';
 import 'contexto_nube.dart';
 import 'datos.dart';
-import 'datos_locales.dart';
 import 'errores_datos.dart';
 import 'nube_adjuntos.dart';
 import 'nube_catalogo.dart';
 import 'nube_citas.dart';
 import 'nube_fidelidad.dart';
+import 'nube_logo.dart';
 import 'nube_otros.dart';
 import 'nube_subida.dart';
 import 'sesion.dart';
 
 // Implementación de [Datos] sobre Supabase para un negocio.
-//
-// Todo es real salvo el logo, que sigue en la base local hasta la fase 27b-2.
 class DatosNube implements DatosConCierre {
   DatosNube({
     required this.cliente,
@@ -33,7 +32,8 @@ class DatosNube implements DatosConCierre {
     Duration tiempoLectura = const Duration(seconds: 20),
     Duration tiempoEscritura = const Duration(seconds: 20),
     Duration tiempoSubida = SubidaNube.tiempoSubida,
-  }) : avisos = avisos ?? AvisosCambios() {
+  }) : avisos = avisos ?? AvisosCambios(),
+       _cache = CacheImagenes(carpetaCache) {
     final contexto = ContextoNube(
       cliente: cliente,
       negocioId: negocio.id,
@@ -49,13 +49,13 @@ class DatosNube implements DatosConCierre {
     servicios = ServiciosNube(contexto);
     promociones = PromocionesNube(contexto);
     ajustes = AjustesNube(contexto);
-    adjuntos = AdjuntosNube(contexto, carpetaCache);
+    adjuntos = AdjuntosNube(contexto, _cache);
+    logo = LogoNube(contexto, _cache);
     final citasNube = CitasNube(contexto, horarios, bloqueos, adjuntos);
     citas = citasNube;
     fidelidad = FidelidadNube(contexto);
     tablero = TableroNube(contexto, horarios, bloqueos, citasNube);
     subida = SubidaNube(contexto, tiempo: tiempoSubida);
-    _local = DatosLocales(baseLocal);
     if (escucharServidor) _escucharServidor();
   }
 
@@ -66,7 +66,7 @@ class DatosNube implements DatosConCierre {
   @override
   final BaseDeDatos baseLocal;
 
-  late final DatosLocales _local;
+  final CacheImagenes _cache;
   RealtimeChannel? _canal;
   bool _yaSuscrito = false;
   bool _cerrado = false;
@@ -98,11 +98,10 @@ class DatosNube implements DatosConCierre {
   @override
   Future<void> refrescar() => avisos.refrescarTodo();
 
-  // Fase 27b-2: el logo sigue en la base local.
   @override
-  DatosLogo get logo => _local.logo;
+  late final DatosLogo logo;
   @override
-  late final AdjuntosNube adjuntos;
+  late final DatosAdjuntos adjuntos;
 
   // Un canal por negocio. Los eventos solo avisan de la tabla que cambió (no se
   // usa su contenido): la app vuelve a leer. Un fallo de Realtime nunca rompe
@@ -179,7 +178,7 @@ class DatosNube implements DatosConCierre {
     if (_cerrado) return;
     _cerrado = true;
     avisos.cerrar();
-    unawaited(adjuntos.cerrar());
+    unawaited(_cache.cerrar());
     final canal = _canal;
     _canal = null;
     if (canal != null) {

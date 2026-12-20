@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(36);
 
 -- Preparación: dos usuarios, dos negocios (A = 9001, B = 9002) y datos de ejemplo.
 insert into auth.users (id, email) values
@@ -70,6 +70,8 @@ select throws_ok($$insert into public.horarios_base (negocio_id, dia_semana, hor
 select lives_ok($$insert into public.horarios_base (negocio_id, dia_semana, hora_inicio_minutos, hora_fin_minutos, abierto) values (9001, 3, 0, 0, false)$$, 'día cerrado no exige horas válidas');
 select throws_ok($$insert into public.horarios_base (negocio_id, dia_semana, hora_inicio_minutos, hora_fin_minutos) values (9001, 1, 540, 1080)$$, '23505', null, 'día de semana repetido falla');
 select throws_ok($$insert into public.ajustes (negocio_id, clave, valor) values (9001, 'nombre', 'X')$$, '23514', null, 'clave de ajuste desconocida falla');
+select lives_ok($$insert into public.ajustes (negocio_id, clave, valor) values (9001, 'logo_version', '1797730765914085')$$, 'la versión del logo se puede guardar');
+select throws_ok($$update public.ajustes set valor = '../x' where negocio_id = 9001 and clave = 'logo_version'$$, '23514', null, 'la versión del logo solo acepta dígitos');
 select lives_ok($$insert into public.cita_adjuntos (negocio_id, cita_id, archivo) select 9001, 9403, 'img' || g from generate_series(1, 5) g$$, 'cinco adjuntos en una cita se permiten');
 select throws_ok($$insert into public.cita_adjuntos (negocio_id, cita_id, archivo) values (9001, 9403, 'img6')$$, null, 'Una cita no puede tener más de 5 imágenes', 'el sexto adjunto falla');
 select throws_ok($$insert into public.cita_adjuntos (negocio_id, cita_id, archivo) values (9001, 9401, 'a.jpg')$$, '23505', null, 'archivo repetido falla');

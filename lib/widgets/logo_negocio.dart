@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/datos.dart';
 import '../logica/texto.dart';
 
-// Último logo conocido de cada base de datos. Sirve de valor inicial para que
+// Último logo conocido de cada origen de datos. Sirve de valor inicial para que
 // el cuadro no pase de iniciales a logo al abrir una pantalla.
 class _Conocido {
   Uint8List? bytes;
@@ -14,8 +14,12 @@ class _Conocido {
 
 final _conocidos = Expando<_Conocido>('logo');
 
+// En la nube cada negocio tiene su propio logo, distinto del de la base local.
+Object _origen(Datos datos) =>
+    datos is DatosConCierre ? datos : datos.baseLocal;
+
 /// Último logo leído de [datos] (null si no hay o aún no se ha leído).
-Uint8List? logoConocido(Datos datos) => _conocidos[datos.baseLocal]?.bytes;
+Uint8List? logoConocido(Datos datos) => _conocidos[_origen(datos)]?.bytes;
 
 /// Lee el logo y lo deja como valor inicial; llamar antes de `runApp`.
 Future<void> precargarLogo(Datos datos) async {
@@ -29,7 +33,7 @@ Future<void> precargarLogo(Datos datos) async {
 // Guarda el logo y devuelve la instancia ya conocida si los bytes son iguales,
 // para que Image.memory no lo vuelva a decodificar ni parpadee.
 Uint8List? _recordar(Datos datos, Uint8List? bytes) {
-  final c = _conocidos[datos.baseLocal] ??= _Conocido();
+  final c = _conocidos[_origen(datos)] ??= _Conocido();
   final previo = c.bytes;
   if (previo != null && bytes != null && listEquals(previo, bytes)) {
     return previo;

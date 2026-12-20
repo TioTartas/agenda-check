@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:path/path.dart' as p;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'adjuntos_repo.dart' show maxAdjuntosPorCita;
 import 'base_de_datos.dart';
+import 'cache_imagenes.dart';
 import 'contexto_nube.dart';
 import 'datos.dart';
 import 'errores_datos.dart';
@@ -15,38 +15,28 @@ import 'mapeos.dart';
 
 // Imágenes de las citas en Supabase Storage (espacio privado "adjuntos").
 // La ruta del archivo es negocio_id/cita_id/nombre y la tabla cita_adjuntos
-// solo guarda el nombre. Lo ya visto queda en una caché del equipo con esa
-// misma ruta; se borra al cerrar sesión.
+// solo guarda el nombre. Lo ya visto queda en [CacheImagenes] con esa misma
+// ruta.
 class AdjuntosNube implements DatosAdjuntos {
-  AdjuntosNube(this._c, Directory base, {this.tiempoArchivo = tiempoPorArchivo})
-    : carpeta = carpetaEn(base);
+  AdjuntosNube(this._c, this._cache, {this.tiempoArchivo = tiempoPorArchivo});
 
   static const _espacio = 'adjuntos';
   // Una foto tarda más que una consulta: tiempo máximo por archivo.
   static const tiempoPorArchivo = Duration(seconds: 60);
-  static const _sinUsar = Duration(days: 30);
   static final _azar = Random();
 
-  static Directory carpetaEn(Directory base) =>
-      Directory(p.join(base.path, 'adjuntos_nube'));
-
   final ContextoNube _c;
-  // Raíz de la caché.
-  final Directory carpeta;
+  final CacheImagenes _cache;
   final Duration tiempoArchivo;
 
   final _descargas = <String, Future<void>>{};
-  bool _cerrado = false;
 
   StorageFileApi get _almacen => _c.cliente.storage.from(_espacio);
 
   String _ruta(int citaId, String nombre) => '${_c.negocioId}/$citaId/$nombre';
 
-  File _enCache(String ruta) =>
-      File(p.joinAll([carpeta.path, ...ruta.split('/')]));
-
   @override
-  File archivo(CitaAdjunto a) => _enCache(_ruta(a.citaId, a.archivo));
+  File archivo(CitaAdjunto a) => _cache.archivo(_ruta(a.citaId, a.archivo));
 
   @override
   Stream<List<CitaAdjunto>> verAdjuntos(int citaId) => _c.avisos.ver(
@@ -75,25 +65,13 @@ class AdjuntosNube implements DatosAdjuntos {
   }
 
   Future<void> _descargar(String ruta) async {
-    if (await _enCache(ruta).exists()) return;
+    if (await _cache.archivo(ruta).exists()) return;
     try {
       final bytes = await _almacen.download(ruta).timeout(tiempoArchivo);
-      await _guardarEnCache(ruta, bytes);
+      await _cache.guardar(ruta, bytes);
     } catch (e) {
       throw traducirErrorDatos(e);
     }
-  }
-
-  // Escribe con otro nombre y renombra: nunca queda una imagen a medias.
-  Future<void> _guardarEnCache(String ruta, Uint8List bytes) async {
-    if (_cerrado) return;
-    final destino = _enCache(ruta);
-    await destino.parent.create(recursive: true);
-    final parcial = File('${destino.path}.parcial');
-    await parcial.writeAsBytes(bytes, flush: true);
-    await parcial.rename(destino.path);
-    // Se cerró la sesión mientras se escribía.
-    if (_cerrado) await _borrarSinFallar(destino);
   }
 
   // Sube las imágenes una por una. Si una falla, las anteriores se quedan y el
@@ -141,7 +119,7 @@ class AdjuntosNube implements DatosAdjuntos {
       );
       // La copia local evita volver a bajarla; si falla, se bajará.
       try {
-        await _guardarEnCache(ruta, bytes);
+        await _cache.guardar(ruta, bytes);
       } on FileSystemException {
         // Sin espacio en el equipo: la imagen ya está en el servidor.
       }
@@ -155,7 +133,7 @@ class AdjuntosNube implements DatosAdjuntos {
         // El servidor rechazó la fila: el archivo sobra. Con un fallo de red no
         // se borra, porque la fila pudo haberse guardado.
         await _borrarDelServidor(ruta);
-        await _borrarSinFallar(_enCache(ruta));
+        await _cache.borrar(ruta);
         rethrow;
       }
     },
@@ -177,8 +155,9 @@ class AdjuntosNube implements DatosAdjuntos {
     );
     for (final f in filas) {
       final a = adjuntoDeJson(f);
-      await _borrarDelServidor(_ruta(a.citaId, a.archivo));
-      await _borrarSinFallar(archivo(a));
+      final ruta = _ruta(a.citaId, a.archivo);
+      await _borrarDelServidor(ruta);
+      await _cache.borrar(ruta);
     }
   }
 
@@ -187,37 +166,6 @@ class AdjuntosNube implements DatosAdjuntos {
       await _almacen.remove([ruta]).timeout(const Duration(seconds: 10));
     } catch (_) {
       // Lo recoge la limpieza del servidor.
-    }
-  }
-
-  // Al salir de la cuenta no quedan fotos de clientes en el equipo.
-  Future<void> cerrar() {
-    _cerrado = true;
-    return _borrarSinFallar(carpeta);
-  }
-
-  // Quita de la caché lo que lleva más de 30 días (si hace falta se vuelve a
-  // bajar). Nunca lanza.
-  static Future<void> limpiarCache(Directory base, {DateTime? ahora}) async {
-    try {
-      final raiz = carpetaEn(base);
-      if (!await raiz.exists()) return;
-      final limite = (ahora ?? DateTime.now()).subtract(_sinUsar);
-      await for (final f in raiz.list(recursive: true)) {
-        if (f is File && (await f.lastModified()).isBefore(limite)) {
-          await _borrarSinFallar(f);
-        }
-      }
-    } on FileSystemException {
-      // La caché no es indispensable.
-    }
-  }
-
-  static Future<void> _borrarSinFallar(FileSystemEntity f) async {
-    try {
-      await f.delete(recursive: true);
-    } on FileSystemException {
-      // Ya no estaba.
     }
   }
 

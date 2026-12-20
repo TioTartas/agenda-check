@@ -856,10 +856,4 @@ void main() {
       expect(horario.url.queryParameters['dia_semana'], 'eq.1');
     });
   });
-
-  test('el logo sigue en la base local', () async {
-    expect(await datos.logo.leerLogoNegocio(), isNull);
-    expect(identical(datos.baseLocal, bd), isTrue);
-    expect(servidor.peticiones, isEmpty);
-  });
 }
