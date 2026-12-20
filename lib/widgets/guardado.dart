@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'mensajes.dart';
@@ -11,6 +12,11 @@ String textoErrorGuardado(
   Object e, {
   String generico = textoErrorGuardadoGenerico,
 }) => e is ArgumentError ? '${e.message}' : generico;
+
+// Enter en un campo de una línea guarda el formulario. Solo en web: en Android
+// esa tecla cierra el teclado.
+ValueChanged<String>? alEnter(VoidCallback guardar) =>
+    kIsWeb ? (_) => guardar() : null;
 
 // Para formularios y acciones que guardan: ignora los toques mientras hay un
 // guardado en curso ([guardando] sirve para deshabilitar el botón) y, si falla,

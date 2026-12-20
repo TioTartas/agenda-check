@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/sesion.dart';
 import '../widgets/marco_acceso.dart';
 
 const largoMinimoContrasena = 8;
+
+// Para que el navegador no rellene aquí la contraseña de siempre.
+const _pistas = kIsWeb ? [AutofillHints.newPassword] : <String>[];
 
 // Cambio de contraseña. Obligatorio en el primer ingreso con la contraseña
 // temporal (sin forma de saltarlo: solo se puede cerrar sesión) y voluntario
@@ -98,6 +102,7 @@ class _EligeContrasenaPaginaState extends State<EligeContrasenaPagina> {
             controller: _nueva,
             obscureText: !_ver,
             textInputAction: TextInputAction.next,
+            autofillHints: _pistas,
             enabled: !_cargando,
             decoration: InputDecoration(
               labelText: 'Contraseña nueva',
@@ -115,6 +120,7 @@ class _EligeContrasenaPaginaState extends State<EligeContrasenaPagina> {
             controller: _repetir,
             obscureText: !_ver,
             textInputAction: TextInputAction.done,
+            autofillHints: _pistas,
             enabled: !_cargando,
             onSubmitted: (_) => _guardar(),
             decoration: const InputDecoration(

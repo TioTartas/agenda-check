@@ -518,6 +518,7 @@ class _BloqueoFormularioState extends State<BloqueoFormulario>
         const SizedBox(height: 8),
         TextField(
           controller: _motivo,
+          onSubmitted: alEnter(_guardar),
           decoration: const InputDecoration(labelText: 'Motivo (opcional)'),
           onChanged: (_) => setState(() {}),
         ),

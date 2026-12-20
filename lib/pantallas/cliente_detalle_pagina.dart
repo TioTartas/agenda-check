@@ -139,6 +139,7 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina>
                 children: [
                   TextFormField(
                     controller: _nombre,
+                    onFieldSubmitted: alEnter(_guardar),
                     decoration: const InputDecoration(labelText: 'Nombre'),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? 'Escribe el nombre'
@@ -147,6 +148,7 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina>
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _telefono,
+                    onFieldSubmitted: alEnter(_guardar),
                     decoration: const InputDecoration(
                       labelText: 'Teléfono (opcional)',
                     ),

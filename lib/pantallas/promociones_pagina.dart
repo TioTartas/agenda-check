@@ -235,6 +235,7 @@ class _PromocionFormularioState extends State<PromocionFormulario>
         children: [
           TextFormField(
             controller: _nombre,
+            onFieldSubmitted: alEnter(_guardar),
             decoration: const InputDecoration(labelText: 'Nombre'),
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Escribe un nombre' : null,
@@ -242,6 +243,7 @@ class _PromocionFormularioState extends State<PromocionFormulario>
           const SizedBox(height: 16),
           TextFormField(
             controller: _visitas,
+            onFieldSubmitted: alEnter(_guardar),
             decoration: const InputDecoration(labelText: 'Visitas necesarias'),
             keyboardType: TextInputType.number,
             validator: (v) {
@@ -275,6 +277,7 @@ class _PromocionFormularioState extends State<PromocionFormulario>
             const SizedBox(height: 16),
             TextFormField(
               controller: _descuento,
+              onFieldSubmitted: alEnter(_guardar),
               decoration: const InputDecoration(labelText: '% de descuento'),
               keyboardType: TextInputType.number,
               validator: (v) {

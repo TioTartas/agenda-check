@@ -234,6 +234,7 @@ class _ServicioFormularioState extends State<ServicioFormulario>
         children: [
           TextFormField(
             controller: _nombre,
+            onFieldSubmitted: alEnter(_guardar),
             decoration: const InputDecoration(labelText: 'Nombre del servicio'),
             validator: (v) =>
                 (v == null || v.trim().isEmpty) ? 'Escribe un nombre' : null,
@@ -241,6 +242,7 @@ class _ServicioFormularioState extends State<ServicioFormulario>
           const SizedBox(height: 16),
           TextFormField(
             controller: _duracion,
+            onFieldSubmitted: alEnter(_guardar),
             decoration: const InputDecoration(labelText: 'Duración (minutos)'),
             keyboardType: TextInputType.number,
             validator: (v) {
@@ -254,6 +256,7 @@ class _ServicioFormularioState extends State<ServicioFormulario>
           const SizedBox(height: 16),
           TextFormField(
             controller: _precio,
+            onFieldSubmitted: alEnter(_guardar),
             decoration: const InputDecoration(labelText: 'Precio (opcional)'),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (v) {
