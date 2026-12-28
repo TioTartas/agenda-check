@@ -244,7 +244,7 @@ void main() {
     await crear(lun(9));
     final r = await verCitasEntre(bd, lun(0), DateTime(2026, 12, 8)).first;
     expect(r.map((c) => c.cita.inicio.hour), [9, 10]);
-    expect(r.first.cliente.nombre, 'Ana');
+    expect(r.first.nombre, 'Ana');
     expect(r.first.nombresServicios, ['Manicure']);
     expect(
       await verCitasEntre(

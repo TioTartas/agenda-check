@@ -24,7 +24,7 @@ class BaseDeDatos extends _$BaseDeDatos {
   BaseDeDatos(super.e);
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -104,6 +104,18 @@ class BaseDeDatos extends _$BaseDeDatos {
       from8To9: (m, schema) async {
         await m.createTable(schema.citaAdjuntos);
         await m.create(schema.citaAdjuntosCita);
+      },
+      from9To10: (m, schema) async {
+        // Citas de invitado: cliente_id pasa a aceptar nulos y se agrega
+        // invitado_nombre. Se recrea la tabla conservando ids y filas (Drift
+        // apaga las relaciones durante la migración, así que las tablas hijas
+        // siguen apuntando a los mismos ids).
+        await m.alterTable(
+          TableMigration(
+            schema.citas,
+            newColumns: [schema.citas.invitadoNombre],
+          ),
+        );
       },
     ),
     beforeOpen: (details) async {

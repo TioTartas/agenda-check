@@ -7,6 +7,7 @@ import '../datos/fidelidad_repo.dart';
 import '../datos/promociones_repo.dart';
 import '../datos/tablas.dart' show EstadoCita, EstadoCitaEtiqueta;
 import '../logica/formato.dart';
+import '../logica/tema.dart';
 import '../widgets/texto_servicios.dart';
 import '../widgets/avatar_iniciales.dart';
 import '../widgets/error_carga.dart';
@@ -15,13 +16,24 @@ import '../widgets/fila_tarjeta.dart';
 import '../widgets/guardado.dart';
 import 'cita_detalle_pagina.dart';
 import 'cita_formulario_pagina.dart';
+import 'elegir_promocion.dart';
 
 // Ficha de un cliente: crear (si no se pasa cliente) o editar, con su historial de citas.
 class ClienteDetallePagina extends StatefulWidget {
-  const ClienteDetallePagina({super.key, required this.datos, this.cliente});
+  const ClienteDetallePagina({
+    super.key,
+    required this.datos,
+    this.cliente,
+    this.nombreInicial,
+    this.citaALigar,
+  });
 
   final Datos datos;
   final Cliente? cliente;
+  // Nombre que se precarga en el alta (p. ej. el de un invitado).
+  final String? nombreInicial;
+  // Texto de la cita de invitado que se ligará al guardar (solo en el alta).
+  final String? citaALigar;
 
   @override
   State<ClienteDetallePagina> createState() => _ClienteDetallePaginaState();
@@ -31,7 +43,7 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina>
     with GuardadoEnCurso {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nombre = TextEditingController(
-    text: widget.cliente?.nombre ?? '',
+    text: widget.cliente?.nombre ?? widget.nombreInicial ?? '',
   );
   late final TextEditingController _telefono = TextEditingController(
     text: widget.cliente?.telefono ?? '',
@@ -132,6 +144,10 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina>
               ),
               const SizedBox(height: 24),
             ],
+            if (!editando && widget.citaALigar != null) ...[
+              _AvisoLigar(cita: widget.citaALigar!),
+              const SizedBox(height: 16),
+            ],
             Form(
               key: _formKey,
               child: Column(
@@ -180,7 +196,11 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina>
                   const SizedBox(height: 24),
                   FilledButton(
                     onPressed: guardando ? null : _guardar,
-                    child: const Text('Guardar'),
+                    child: Text(
+                      !editando && widget.citaALigar != null
+                          ? 'Guardar y ligar la cita'
+                          : 'Guardar',
+                    ),
                   ),
                 ],
               ),
@@ -321,6 +341,41 @@ class _ClienteDetallePaginaState extends State<ClienteDetallePagina>
 Future<void> _intentar(BuildContext context, Future<void> Function() f) =>
     intentarGuardar(context, f);
 
+// Aviso ámbar del alta que viene de una cita de invitado.
+class _AvisoLigar extends StatelessWidget {
+  const _AvisoLigar({required this.cita});
+
+  final String cita;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final b = tema.brightness;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: fondoInvitado(b)
+            .withValues(alpha: b == Brightness.dark ? 0.16 : 0.35),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: fondoInvitado(b), width: 1.5),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 18, color: tema.colorScheme.onSurface),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Al guardar se ligará solo esta cita: $cita.',
+              style: tema.textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // Tarjeta de fidelidad del cliente, con su promoción.
 class _TarjetaFidelidad extends StatelessWidget {
   const _TarjetaFidelidad({required this.datos, required this.clienteId});
@@ -365,86 +420,10 @@ class _TarjetaFidelidad extends StatelessWidget {
     );
     if (todas == null || !context.mounted) return;
     final promos = todas.where((p) => p.id != actual?.id).toList();
-    int? seleccion;
-    var conservar = true;
-    final res = await showDialog<(int, bool)>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Elegir promoción'),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (promos.isEmpty)
-                    const Text('No hay promociones. Créalas en Promociones.'),
-                  if (promos.isNotEmpty)
-                    DropdownButtonFormField<int>(
-                      initialValue: seleccion,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Promoción'),
-                      hint: const Text('Elige una promoción'),
-                      items: [
-                        for (final p in promos)
-                          DropdownMenuItem<int>(
-                            value: p.id,
-                            child: Text(
-                              '${p.nombre} · Después de ${p.visitasNecesarias} visitas: ${descripcionPremio(p)}',
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                            ),
-                          ),
-                      ],
-                      onChanged: (v) => setLocal(() => seleccion = v),
-                    ),
-                  if (seleccion != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(() {
-                        final p = promos.firstWhere((p) => p.id == seleccion);
-                        return '${p.nombre}: después de ${p.visitasNecesarias} visitas, ${descripcionPremio(p)}';
-                      }(), style: Theme.of(ctx).textTheme.bodySmall),
-                    ),
-                  if (r.visitas > 0) ...[
-                    const Divider(),
-                    RadioGroup<bool>(
-                      groupValue: conservar,
-                      onChanged: (v) => setLocal(() => conservar = v ?? true),
-                      child: Column(
-                        children: [
-                          RadioListTile<bool>(
-                            value: true,
-                            title: Text('Conservar sus ${r.visitas} visitas'),
-                          ),
-                          const RadioListTile<bool>(
-                            value: false,
-                            title: Text('Empezar desde 0'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: seleccion == null
-                  ? null
-                  : () => Navigator.pop(ctx, (seleccion!, conservar)),
-              child: const Text('Suscribir'),
-            ),
-          ],
-        ),
-      ),
+    final res = await elegirPromocion(
+      context,
+      promociones: promos,
+      visitas: r.visitas,
     );
     if (res == null || !context.mounted) return;
     await _intentar(

@@ -20,6 +20,13 @@ const contrasteMinimo = 4.5;
 Color colorSobre(Color fondo) =>
     contraste(Colors.white, fondo) >= 4.0 ? Colors.white : Colors.black;
 
+// Ámbar de lo "invitado" (citas sin cliente registrado): el mismo fondo claro
+// en ambos modos, para que se distinga sobre los bloques oscuros; la tinta es
+// café oscuro (contraste mayor a 4.5).
+Color fondoInvitado(Brightness b) => const Color(0xFFFFE29A);
+Color tintaInvitado(Brightness b) =>
+    b == Brightness.dark ? const Color(0xFF5A3D00) : const Color(0xFF6B4A00);
+
 // Color de las tarjetas (y del contenedor del calendario): blanco en modo
 // claro (la sombra las separa del fondo) y, en oscuro, el fondo aclarado un 7%
 // hacia el blanco, sin tinte del principal.

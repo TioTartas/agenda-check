@@ -369,7 +369,7 @@ Future<int> _insertarCita(
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clienteId: clienteId,
+          clienteId: Value(clienteId),
           inicio: DateTime(h.dia.year, h.dia.month, h.dia.day, 0, h.inicioMin),
           fin: DateTime(
             h.dia.year,

@@ -19,11 +19,17 @@ import '../widgets/esqueleto.dart';
 import '../widgets/guardado.dart';
 import '../widgets/imagen_adjunta.dart';
 import '../widgets/imagenes_cita.dart';
+import '../widgets/invitado.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/palomita_animada.dart';
 import '../widgets/presionable.dart';
 import 'cita_formulario_pagina.dart';
+import 'cliente_detalle_pagina.dart';
+import 'elegir_cliente_pagina.dart';
+import 'elegir_promocion.dart';
 import 'visor_imagenes_pagina.dart';
+
+enum _RespuestaInvitado { ahoraNo, registrar, yaEsCliente }
 
 // Detalle de una cita con acciones (reprogramar, cancelar, marcar estado).
 class CitaDetallePagina extends StatelessWidget {
@@ -42,7 +48,7 @@ class CitaDetallePagina extends StatelessWidget {
   // Abre la galería (se inyecta en pruebas).
   final ElegirImagenes elegirImagenes;
 
-  Future<void> _accion(BuildContext context, Future<void> Function() f) =>
+  Future<bool> _accion(BuildContext context, Future<void> Function() f) =>
       intentarGuardar(context, f);
 
   Future<void> _cancelar(BuildContext context) async {
@@ -76,9 +82,9 @@ class CitaDetallePagina extends StatelessWidget {
     if (d.cita.estado == estado) return;
     final completada = estado == EstadoCita.completada;
     var pendientes = 0;
-    if (completada) {
+    if (completada && d.cliente != null) {
       try {
-        final resumen = await datos.fidelidad.leerFidelidad(d.cliente.id);
+        final resumen = await datos.fidelidad.leerFidelidad(d.cliente!.id);
         pendientes = resumen.premiosPendientes;
       } catch (e) {
         if (context.mounted) {
@@ -110,7 +116,7 @@ class CitaDetallePagina extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${d.cliente.nombre} · ${textoServicios(d.nombresServicios)} · ${hora(d.cita.inicio)}',
+                '${d.nombre} · ${textoServicios(d.nombresServicios)} · ${hora(d.cita.inicio)}',
               ),
               if (pendientes > 0)
                 CheckboxListTile(
@@ -144,9 +150,9 @@ class CitaDetallePagina extends StatelessWidget {
     Premio? ganado;
     Promocion? usado;
     await _accion(context, () async {
-      if (usarPremio) {
+      if (usarPremio && d.cliente != null) {
         // Se reclama el pendiente más antiguo (el último de la lista).
-        final pend = (await datos.fidelidad.leerPremios(d.cliente.id))
+        final pend = (await datos.fidelidad.leerPremios(d.cliente!.id))
             .where((p) => p.reclamadoEl == null)
             .toList();
         if (pend.isNotEmpty) {
@@ -171,25 +177,17 @@ class CitaDetallePagina extends StatelessWidget {
       final premio = ganado;
       if (premio != null) {
         // Premio ganado: solo la celebración (sin segundo diálogo).
-        Promocion? promo;
-        try {
-          final promos = await datos.promociones.leerPromociones(
-            soloActivas: false,
-          );
-          for (final pr in promos) {
-            if (pr.id == premio.promocionId) promo = pr;
-          }
-        } catch (_) {
-          // El premio ya se registró: sin el detalle, el aviso sigue siendo cierto.
-        }
+        await _celebrar(context, premio, d.nombre);
+        return;
+      }
+      if (d.esInvitado) {
+        final r = await _dialogoInvitado(context, d);
         if (!context.mounted) return;
-        await mostrarCelebracion(
-          context,
-          titulo: '¡${d.cliente.nombre} ganó un premio!',
-          detalle: promo == null
-              ? 'Queda guardado como premio pendiente.'
-              : '${descripcionPremio(promo)}\nQueda guardado como premio pendiente.',
-        );
+        if (r == _RespuestaInvitado.registrar) {
+          await _registrar(context, d);
+        } else if (r == _RespuestaInvitado.yaEsCliente) {
+          await _ligarExistente(context, d);
+        }
         return;
       }
       await showDialog<void>(
@@ -202,15 +200,15 @@ class CitaDetallePagina extends StatelessWidget {
             children: [
               const Center(child: PalomitaAnimada(tamano: 56)),
               const SizedBox(height: 12),
-              Text(
-                '${d.cliente.nombre} · ${textoServicios(d.nombresServicios)}',
-              ),
-              const SizedBox(height: 16),
-              _ResumenFidelidadCita(
-                datos: datos,
-                clienteId: d.cliente.id,
-                premioUsado: usado,
-              ),
+              Text('${d.nombre} · ${textoServicios(d.nombresServicios)}'),
+              if (d.cliente != null) ...[
+                const SizedBox(height: 16),
+                _ResumenFidelidadCita(
+                  datos: datos,
+                  clienteId: d.cliente!.id,
+                  premioUsado: usado,
+                ),
+              ],
             ],
           ),
           actions: [
@@ -224,6 +222,234 @@ class CitaDetallePagina extends StatelessWidget {
     } else {
       mostrarMensaje(context, 'Cita marcada como no asistió.');
     }
+  }
+
+  // Celebración de un premio ganado (con su descripción si se puede leer).
+  Future<void> _celebrar(
+    BuildContext context,
+    Premio premio,
+    String nombre,
+  ) async {
+    Promocion? promo;
+    try {
+      final promos = await datos.promociones.leerPromociones(
+        soloActivas: false,
+      );
+      for (final pr in promos) {
+        if (pr.id == premio.promocionId) promo = pr;
+      }
+    } catch (_) {
+      // El premio ya se registró: sin el detalle, el aviso sigue siendo cierto.
+    }
+    if (!context.mounted) return;
+    await mostrarCelebracion(
+      context,
+      titulo: '¡$nombre ganó un premio!',
+      detalle: promo == null
+          ? 'Queda guardado como premio pendiente.'
+          : '${descripcionPremio(promo)}\nQueda guardado como premio pendiente.',
+    );
+  }
+
+  String _textoCita(CitaDetalle d) =>
+      '${fechaConDia(d.cita.inicio)} · ${hora(d.cita.inicio)} · ${textoServicios(d.nombresServicios)}';
+
+  // Diálogo que se muestra al completar la cita de un invitado.
+  Future<_RespuestaInvitado?> _dialogoInvitado(
+    BuildContext context,
+    CitaDetalle d,
+  ) {
+    return showDialog<_RespuestaInvitado>(
+      context: context,
+      builder: (context) {
+        final tema = Theme.of(context);
+        final e = tema.colorScheme;
+        return AlertDialog(
+          title: const Text('Se completó la cita'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Center(child: PalomitaAnimada(tamano: 56)),
+                const SizedBox(height: 12),
+                Text('¿Quieres registrar a ${d.nombre} como cliente?'),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: e.surfaceContainerHighest.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: e.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Solo se ligará esta cita. Sus otras citas de '
+                          'invitado no cambian.',
+                          style: tema.textTheme.bodySmall?.copyWith(
+                            color: e.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(context, _RespuestaInvitado.ahoraNo),
+              child: const Text('Ahora no'),
+            ),
+            OutlinedButton(
+              onPressed: () =>
+                  Navigator.pop(context, _RespuestaInvitado.yaEsCliente),
+              child: const Text('Ya es cliente'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(context, _RespuestaInvitado.registrar),
+              child: const Text('Registrar cliente'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // Liga la cita y celebra el premio si lo hay. Devuelve true si se ligó.
+  Future<bool> _ligar(
+    BuildContext context,
+    CitaDetalle d,
+    int clienteId,
+  ) async {
+    Premio? premio;
+    final ok = await _accion(context, () async {
+      premio = await datos.citas.ligarCitaInvitado(citaId, clienteId);
+    });
+    if (!ok || !context.mounted) return false;
+    vibrarSuave();
+    final ganado = premio;
+    if (ganado != null) await _celebrar(context, ganado, d.nombre);
+    return true;
+  }
+
+  // Alta de un cliente nuevo con el nombre del invitado y liga solo esta cita.
+  Future<void> _registrar(BuildContext context, CitaDetalle d) async {
+    final id = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ClienteDetallePagina(
+          datos: datos,
+          nombreInicial: d.nombre,
+          citaALigar: _textoCita(d),
+        ),
+      ),
+    );
+    if (id == null || !context.mounted) return;
+    if (!await _ligar(context, d, id) || !context.mounted) return;
+
+    // Ofrece una promoción solo si hay alguna activa.
+    final promos = await intentarObtener(
+      context,
+      () => datos.promociones.leerPromociones(),
+    );
+    if (promos != null && promos.isNotEmpty && context.mounted) {
+      final resumen = await intentarObtener(
+        context,
+        () => datos.fidelidad.leerFidelidad(id),
+      );
+      if (resumen != null && context.mounted) {
+        final res = await elegirPromocion(
+          context,
+          promociones: promos,
+          visitas: resumen.visitas,
+          titulo: '¿Suscribir a ${d.nombre} a una promoción?',
+          textoCancelar: 'Ahora no',
+        );
+        if (res != null && context.mounted) {
+          await _accion(
+            context,
+            () =>
+                datos.fidelidad.suscribir(id, res.$1, conservarVisitas: res.$2),
+          );
+        }
+      }
+    }
+    if (context.mounted) {
+      mostrarMensaje(context, 'Cita ligada a ${d.nombre}.');
+    }
+  }
+
+  // Liga la cita a un cliente que ya existe (sin ofrecer promoción).
+  Future<void> _ligarExistente(BuildContext context, CitaDetalle d) async {
+    final cliente = await Navigator.push<Cliente>(
+      context,
+      MaterialPageRoute(builder: (_) => ElegirClientePagina(datos: datos)),
+    );
+    if (cliente == null || !context.mounted) return;
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('¿Ligar esta cita a ${cliente.nombre}?'),
+        content: const Text(
+          'Se contará como una visita suya. Sus datos no cambian.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Ligar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !context.mounted) return;
+    if (!await _ligar(context, d, cliente.id) || !context.mounted) return;
+    mostrarMensaje(context, 'Cita ligada a ${cliente.nombre}.');
+  }
+
+  // Sección del detalle de una cita de invitado ya completada.
+  Widget _seccionLigar(BuildContext context, CitaDetalle d) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Esta cita no está ligada a ningún cliente.'),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton(
+                  onPressed: () => _registrar(context, d),
+                  child: const Text('Registrar cliente'),
+                ),
+                OutlinedButton(
+                  onPressed: () => _ligarExistente(context, d),
+                  child: const Text('Ligar a cliente existente'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _fila(
@@ -254,7 +480,9 @@ class CitaDetallePagina extends StatelessWidget {
           tag: 'cita-${c.id}',
           child: Material(
             type: MaterialType.transparency,
-            child: AvatarIniciales(nombre: d.cliente.nombre, tamano: 60),
+            child: d.esInvitado
+                ? const AvatarInvitado(tamano: 60)
+                : AvatarIniciales(nombre: d.nombre, tamano: 60),
           ),
         ),
         const SizedBox(width: 16),
@@ -262,7 +490,17 @@ class CitaDetallePagina extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(d.cliente.nombre, style: tema.textTheme.titleLarge),
+              if (d.esInvitado)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    Text(d.nombre, style: tema.textTheme.titleLarge),
+                    const EtiquetaInvitado(),
+                  ],
+                )
+              else
+                Text(d.nombre, style: tema.textTheme.titleLarge),
               Text(
                 '${hora(c.inicio)} – ${hora(c.fin)} · ${textoServicios(d.nombresServicios)}',
                 style: tema.textTheme.bodyMedium?.copyWith(
@@ -307,9 +545,11 @@ class CitaDetallePagina extends StatelessWidget {
                   _fila(
                     Icons.person,
                     'Cliente',
-                    d.cliente.telefono == null
-                        ? d.cliente.nombre
-                        : '${d.cliente.nombre} · ${d.cliente.telefono}',
+                    d.esInvitado
+                        ? 'Invitado · sin registrar'
+                        : d.cliente?.telefono == null
+                        ? d.nombre
+                        : '${d.nombre} · ${d.cliente!.telefono}',
                   ),
                   _fila(
                     Icons.design_services,
@@ -364,6 +604,10 @@ class CitaDetallePagina extends StatelessWidget {
                         ),
                       ],
                     ),
+                  if (d.esInvitado && c.estado == EstadoCita.completada) ...[
+                    const SizedBox(height: 16),
+                    _seccionLigar(context, d),
+                  ],
                   if (c.estado != EstadoCita.cancelada) ...[
                     const SizedBox(height: 16),
                     if (empezo)

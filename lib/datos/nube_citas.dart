@@ -33,7 +33,8 @@ class CitasNube implements DatosCitas {
 
   @override
   Future<int> crearCita({
-    required int clienteId,
+    int? clienteId,
+    String? invitadoNombre,
     required List<int> servicioIds,
     required DateTime inicio,
     String? notas,
@@ -45,6 +46,7 @@ class CitasNube implements DatosCitas {
         params: {
           'p_negocio_id': _c.negocioId,
           'p_cliente_id': clienteId,
+          'p_invitado_nombre': invitadoNombre,
           'p_servicio_ids': servicioIds,
           'p_inicio': instanteAJson(inicio),
           'p_notas': notas,
@@ -72,6 +74,20 @@ class CitasNube implements DatosCitas {
             'p_nuevo_inicio': instanteAJson(nuevoInicio),
           },
         );
+      });
+
+  @override
+  Future<Premio?> ligarCitaInvitado(int citaId, int clienteId) =>
+      _c.escribir({'citas', 'premios', 'clientes'}, () async {
+        final r = await _c.cliente.rpc(
+          'ligar_cita_invitado',
+          params: {
+            'p_negocio_id': _c.negocioId,
+            'p_cita_id': citaId,
+            'p_cliente_id': clienteId,
+          },
+        );
+        return r == null ? null : premioDeJson(r as Map<String, dynamic>);
       });
 
   @override

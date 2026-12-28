@@ -16,6 +16,7 @@ import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
 import 'generated/schema_v9.dart' as v9;
+import 'generated/schema_v10.dart' as v10;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -569,6 +570,83 @@ void main() {
             )
             .get();
         expect(indices, hasLength(1));
+      },
+    );
+  });
+
+  // Citas de invitado: las citas siguen igual (con la columna nueva en nulo),
+  // sus servicios siguen apuntando a ellas y la base ya acepta invitados.
+  test('migración de v9 a v10 conserva las citas y agrega invitado', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 9,
+      newVersion: 10,
+      createOld: v9.DatabaseAtV9.new,
+      createNew: v10.DatabaseAtV10.new,
+      openTestedDatabase: BaseDeDatos.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.clientes, [
+          v9.ClientesData(id: 1, nombre: 'Ana', creadaEn: 1700000000),
+        ]);
+        batch.insertAll(oldDb.servicios, [
+          v9.ServiciosData(
+            id: 1,
+            nombre: 'Manicure',
+            duracionMinutos: 45,
+            precio: 150.5,
+            activo: 1,
+          ),
+        ]);
+        batch.insertAll(oldDb.citas, [
+          v9.CitasData(
+            id: 1,
+            clienteId: 1,
+            inicio: 1800000000,
+            fin: 1800002700,
+            estado: 'completada',
+            notas: 'primera',
+          ),
+        ]);
+        batch.insertAll(oldDb.citaServicios, [
+          v9.CitaServiciosData(
+            id: 1,
+            citaId: 1,
+            servicioId: 1,
+            orden: 0,
+            duracionMinutos: 45,
+            precio: 150.5,
+          ),
+        ]);
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.citas).get(), [
+          v10.CitasData(
+            id: 1,
+            clienteId: 1,
+            inicio: 1800000000,
+            fin: 1800002700,
+            estado: 'completada',
+            notas: 'primera',
+            invitadoNombre: null,
+          ),
+        ]);
+        expect(await newDb.select(newDb.citaServicios).get(), hasLength(1));
+        final rotas = await newDb
+            .customSelect('PRAGMA foreign_key_check')
+            .get();
+        expect(rotas, isEmpty);
+        // Ya se puede guardar una cita sin cliente pero con nombre...
+        await newDb.customStatement(
+          "INSERT INTO citas (cliente_id, inicio, fin, estado, invitado_nombre) "
+          "VALUES (NULL, 1800003000, 1800005700, 'programada', 'Juan')",
+        );
+        // ...y la base rechaza una sin cliente y sin nombre.
+        await expectLater(
+          newDb.customStatement(
+            "INSERT INTO citas (cliente_id, inicio, fin, estado) "
+            "VALUES (NULL, 1800006000, 1800008700, 'programada')",
+          ),
+          throwsA(anything),
+        );
       },
     );
   });

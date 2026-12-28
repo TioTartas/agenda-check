@@ -7,6 +7,7 @@ import 'package:agenda_check/datos/base_de_datos.dart';
 import 'package:agenda_check/datos/citas_repo.dart';
 import 'package:agenda_check/pantallas/cita_formulario_pagina.dart';
 import 'package:agenda_check/widgets/fila_tarjeta.dart';
+import 'package:agenda_check/widgets/invitado.dart';
 
 import 'ayuda_citas.dart';
 
@@ -528,5 +529,164 @@ void main() {
     expect(find.text('Paso 3 de 4 · Día'), findsOneWidget);
 
     await _cerrar(tester, bd);
+  });
+
+  testWidgets('la fila Invitado va antes de Crear nuevo cliente', (
+    tester,
+  ) async {
+    final bd = await _crearBd(tester, manana);
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
+    );
+    await _esperar(tester);
+
+    expect(find.text('Primera visita, sin registrar'), findsOneWidget);
+    final invitado = tester.getTopLeft(find.text('Invitado')).dy;
+    final crear = tester.getTopLeft(find.text('Crear nuevo cliente')).dy;
+    expect(invitado, lessThan(crear));
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('Invitado pide nombre, Cambiar vuelve a la lista', (
+    tester,
+  ) async {
+    final bd = await _crearBd(tester, manana);
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
+    );
+    await _esperar(tester);
+    await tester.tap(find.text('Invitado'));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Nombre del invitado'), findsOneWidget);
+    expect(
+      find.text(
+        'Las citas de invitado no suman visitas ni premios hasta que '
+        'se ligan a un cliente.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.enterText(find.byType(TextField), 'Mariana');
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    expect(
+      find.widgetWithText(ActionChip, 'Invitado: Mariana'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Cambiar'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    expect(find.text('Crear nuevo cliente'), findsOneWidget);
+    expect(find.text('Nombre del invitado'), findsNothing);
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('guardar como invitado crea la cita sin cliente', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bd = await _crearBd(tester, manana);
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), fechaInicial: manana)),
+    );
+    await _esperar(tester);
+    await tester.tap(find.text('Invitado'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), '  Mariana  ');
+    await tester.pump();
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await _elegirServicio(tester);
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, '15:00'));
+    await tester.pump();
+    await tester.tap(find.text('Guardar cita'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    final citas = (await tester.runAsync(() => bd.select(bd.citas).get()))!;
+    final nueva = citas.firstWhere((c) => c.id != 1);
+    expect(nueva.clienteId, isNull);
+    expect(nueva.invitadoNombre, 'Mariana');
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('reprogramar una cita de invitado conserva su nombre', (
+    tester,
+  ) async {
+    final bd = await _crearBd(tester, manana);
+    await tester.runAsync(() async {
+      final inicio = DateTime(manana.year, manana.month, manana.day, 10);
+      await insertarCitaDirecta(
+        bd,
+        invitadoNombre: 'Mariana',
+        servicioId: 1,
+        inicio: inicio,
+        fin: inicio.add(const Duration(hours: 1)),
+      );
+    });
+    final detalle = (await tester.runAsync(() => leerCita(bd, 2)))!;
+    await tester.pumpWidget(
+      _app(CitaFormularioPagina(datos: DatosLocales(bd), reprogramar: detalle)),
+    );
+    await _esperar(tester);
+
+    expect(
+      find.widgetWithText(ActionChip, 'Invitado: Mariana'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Siguiente'));
+    await tester.pump(const Duration(seconds: 1));
+    await _esperar(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, '15:00'));
+    await tester.pump();
+    await tester.tap(find.text('Guardar cambio'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(
+      () => Future.delayed(const Duration(milliseconds: 300)),
+    );
+
+    final c = (await tester.runAsync(() => leerCita(bd, 2)))!;
+    expect(c.cita.inicio, DateTime(manana.year, manana.month, manana.day, 15));
+    expect(c.cita.invitadoNombre, 'Mariana');
+    expect(c.cita.clienteId, isNull);
+
+    await _cerrar(tester, bd);
+  });
+
+  testWidgets('AvatarInvitado y EtiquetaInvitado se dibujan', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        const Column(
+          children: [AvatarInvitado(tamano: 48), EtiquetaInvitado()],
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    expect(find.text('Invitado'), findsOneWidget);
+    expect(tester.getSize(find.byType(AvatarInvitado)).width, 48);
   });
 }

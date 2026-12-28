@@ -78,7 +78,7 @@ void main() {
     await cita(DateTime(2026, 12, 9, 14), 60);
     final r = await leer();
     expect(r.siguienteCita!.cita.inicio, DateTime(2026, 12, 9, 11, 30));
-    expect(r.siguienteCita!.cliente.nombre, 'Ana');
+    expect(r.siguienteCita!.nombre, 'Ana');
   });
 
   test('premios pendientes y servicios activos', () async {

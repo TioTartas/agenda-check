@@ -10,6 +10,7 @@ import '../datos/citas_repo.dart';
 import '../datos/errores_datos.dart';
 import '../datos/formato_imagen.dart';
 import '../logica/formato.dart';
+import '../logica/tema.dart';
 import '../logica/texto.dart';
 import '../servicios/navegador.dart';
 import '../widgets/avatar_iniciales.dart';
@@ -18,6 +19,7 @@ import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/imagen_adjunta.dart';
 import '../widgets/imagenes_cita.dart';
+import '../widgets/invitado.dart';
 import '../widgets/estado_vacio.dart';
 import '../widgets/fila_tarjeta.dart';
 import '../widgets/icono_redondeado.dart';
@@ -73,6 +75,9 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   late DateTime _fecha;
   late bool _diaElegido;
   Cliente? _cliente;
+  // Cita de invitado: sin cliente, con un nombre temporal.
+  bool _modoInvitado = false;
+  final _nombreInvitado = TextEditingController();
   // Servicios marcados, en el orden en que se marcaron.
   final List<Servicio> _seleccion = [];
   DateTime? _horaElegida;
@@ -126,6 +131,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     avisarAlSalir(false);
     _notas.dispose();
     _busqueda.dispose();
+    _nombreInvitado.dispose();
     super.dispose();
   }
 
@@ -141,14 +147,18 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       ? null
       : _seleccion.fold<int>(0, (a, s) => a + s.duracionMinutos);
 
+  String get _invitado => _nombreInvitado.text.trim();
+
   // Si ya hay algo que se perdería al recargar la página.
   bool get _empezada => _reprogramando
       ? _horaElegida != null
       : _seleccion.isNotEmpty ||
-            (_cliente != null && _cliente != widget.clienteInicial);
+            (_cliente != null && _cliente != widget.clienteInicial) ||
+            (_modoInvitado && _invitado.isNotEmpty);
 
   bool _completo(_Paso p) => switch (p) {
-    _Paso.cliente => _cliente != null,
+    _Paso.cliente =>
+      _cliente != null || (_modoInvitado && _invitado.isNotEmpty),
     _Paso.servicio => _seleccion.isNotEmpty,
     _Paso.dia => _diaElegido,
     _Paso.hora => _horaElegida != null,
@@ -233,8 +243,20 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
   }
 
   void _elegirCliente(Cliente c) {
-    setState(() => _cliente = c);
+    setState(() {
+      _cliente = c;
+      _modoInvitado = false;
+    });
     _irA(_pasos.indexOf(_Paso.servicio));
+  }
+
+  // Pasa a pedir el nombre del invitado; si había una búsqueda, la precarga.
+  void _elegirInvitado() {
+    setState(() {
+      _cliente = null;
+      _modoInvitado = true;
+      if (_invitado.isEmpty) _nombreInvitado.text = _busqueda.text.trim();
+    });
   }
 
   Future<void> _crearCliente() async {
@@ -281,7 +303,8 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
         );
       } else {
         await widget.datos.citas.crearCita(
-          clienteId: _cliente!.id,
+          clienteId: _cliente?.id,
+          invitadoNombre: _cliente == null ? _invitado : null,
           servicioIds: [for (final s in _seleccion) s.id],
           inicio: inicio,
           notas: _notas.text,
@@ -335,14 +358,19 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     final chips = <Widget>[];
     if (_reprogramando) {
       chips.add(
-        _pastilla(
-          texto: _cliente!.nombre,
-          avatar: AvatarIniciales(nombre: _cliente!.nombre, tamano: 22),
-        ),
+        r!.esInvitado
+            ? _pastilla(
+                texto: 'Invitado: ${r.nombre}',
+                avatar: const AvatarInvitado(tamano: 22),
+              )
+            : _pastilla(
+                texto: r.nombre,
+                avatar: AvatarIniciales(nombre: r.nombre, tamano: 22),
+              ),
       );
       chips.add(
         _pastilla(
-          texto: '${textoServicios(r!.nombresServicios)} · $_duracion min',
+          texto: '${textoServicios(r.nombresServicios)} · $_duracion min',
           icono: Icons.design_services,
         ),
       );
@@ -353,12 +381,19 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
       VoidCallback? ir() => _puedeIr(i) ? () => _irA(i) : null;
       switch (p) {
         case _Paso.cliente:
+          final c = _cliente;
           chips.add(
-            _pastilla(
-              texto: _cliente!.nombre,
-              avatar: AvatarIniciales(nombre: _cliente!.nombre, tamano: 22),
-              onTap: ir(),
-            ),
+            c == null
+                ? _pastilla(
+                    texto: 'Invitado: $_invitado',
+                    avatar: const AvatarInvitado(tamano: 22),
+                    onTap: ir(),
+                  )
+                : _pastilla(
+                    texto: c.nombre,
+                    avatar: AvatarIniciales(nombre: c.nombre, tamano: 22),
+                    onTap: ir(),
+                  ),
           );
         case _Paso.servicio:
           chips.add(
@@ -440,7 +475,89 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
     child: EsqueletoLista(avatar: avatar),
   );
 
+  // Paso de cliente cuando se eligió "Invitado": pide el nombre temporal.
+  Widget _pasoInvitado() {
+    final tema = Theme.of(context);
+    final e = tema.colorScheme;
+    return ListView(
+      padding: rellenoLista(conBotonFlotante: false),
+      children: [
+        FilaTarjeta(
+          inicio: const AvatarInvitado(),
+          titulo: 'Invitado',
+          subtitulo: 'Primera visita, sin registrar',
+          fin: TextButton(
+            onPressed: () => setState(() => _modoInvitado = false),
+            child: const Text('Cambiar'),
+          ),
+        ),
+        const SizedBox(height: 20),
+        TextField(
+          controller: _nombreInvitado,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(
+            labelText: 'Nombre del invitado',
+            helperText:
+                'Es un nombre temporal para reconocerlo en la agenda. Al '
+                'completar la cita podrás registrarlo como cliente.',
+            helperMaxLines: 3,
+          ),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) {
+            if (_completo(_Paso.cliente)) _irA(1);
+          },
+        ),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, size: 18, color: e.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Las citas de invitado no suman visitas ni premios hasta que '
+                'se ligan a un cliente.',
+                style: tema.textTheme.bodyMedium?.copyWith(
+                  color: e.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // Fila "Invitado" de la lista de clientes, con fondo y borde ámbar.
+  Widget _filaInvitado() {
+    final tema = Theme.of(context);
+    final b = tema.brightness;
+    return Theme(
+      data: tema.copyWith(
+        cardTheme: CardThemeData(
+          color: fondoInvitado(b).withValues(alpha: b == Brightness.dark ? 0.16 : 0.35),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: fondoInvitado(b), width: 1.5),
+          ),
+        ),
+      ),
+      child: FilaTarjeta(
+        // Mismo tamaño que el avatar de las filas de cliente.
+        inicio: const AvatarInvitado(tamano: 44),
+        titulo: 'Invitado',
+        subtitulo: 'Primera visita, sin registrar',
+        onTap: _elegirInvitado,
+      ),
+    );
+  }
+
   Widget _pasoCliente() {
+    if (_modoInvitado) return _pasoInvitado();
     return Column(
       children: [
         Padding(
@@ -475,11 +592,12 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
                   .toList();
               return ListView.separated(
                 padding: rellenoLista(conBotonFlotante: false),
-                itemCount: filtradas.length + 1,
+                itemCount: filtradas.length + 2,
                 separatorBuilder: (_, _) =>
                     const SizedBox(height: separacionFilas),
                 itemBuilder: (context, i) {
-                  if (i == 0) {
+                  if (i == 0) return _filaInvitado();
+                  if (i == 1) {
                     return FilaTarjeta(
                       inicio: const IconoRedondeado(
                         icono: Icons.person_add,
@@ -489,7 +607,7 @@ class _CitaFormularioPaginaState extends State<CitaFormularioPagina> {
                       onTap: _crearCliente,
                     );
                   }
-                  final c = filtradas[i - 1];
+                  final c = filtradas[i - 2];
                   return FilaTarjeta(
                     inicio: AvatarIniciales(nombre: c.nombre),
                     titulo: c.nombre,

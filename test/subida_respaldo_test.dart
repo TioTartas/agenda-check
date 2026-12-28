@@ -233,6 +233,43 @@ void main() {
     });
   });
 
+  group('citas de invitado', () {
+    Map<String, dynamic> invitada(int id, String inicio, String fin) => {
+      ..._cita(id, 1, inicio, fin),
+      'clienteId': null,
+      'invitadoNombre': 'Luz',
+    };
+
+    test('suben con cliente_id nulo e invitado_nombre', () {
+      final s = _preparar({
+        'clientes': [_cliente(1, 'Ana')],
+        'citas': [
+          invitada(1, '2026-03-11T10:00:00.000', '2026-03-11T11:00:00.000'),
+          _cita(2, 1, '2026-03-11T12:00:00.000', '2026-03-11T13:00:00.000'),
+        ],
+      });
+      final citas = _lista(s, 'citas');
+      expect(citas[0]['cliente_id'], isNull);
+      expect(citas[0]['invitado_nombre'], 'Luz');
+      expect(citas[1]['cliente_id'], 1);
+      expect(citas[1]['invitado_nombre'], isNull);
+      expect(() => jsonEncode(s.datos), returnsNormally);
+    });
+
+    test('una cita encimada de invitado usa su nombre', () {
+      final s = _preparar({
+        'clientes': [_cliente(1, 'Ana')],
+        'citas': [
+          _cita(1, 1, '2026-03-11T10:00:00.000', '2026-03-11T11:00:00.000'),
+          invitada(2, '2026-03-11T10:30:00.000', '2026-03-11T11:30:00.000'),
+        ],
+      });
+      expect(s.totalEncimadas, 1);
+      expect(s.encimadas.single.primera.cliente, 'Ana');
+      expect(s.encimadas.single.segunda.cliente, 'Luz');
+    });
+  });
+
   group('citas encimadas', () {
     final clientes = [_cliente(1, 'Ana'), _cliente(2, 'Bea')];
 
@@ -396,6 +433,23 @@ void main() {
         'citas': [
           {..._cita(1, 1, '2026-03-11T11:00:00.000', '2026-03-11T12:00:00.000')}
             ..remove('clienteId'),
+        ],
+      });
+    });
+
+    test('una cita de invitado con nombre vacío', () {
+      esDanado({
+        'citas': [
+          {
+            ..._cita(
+              1,
+              1,
+              '2026-03-11T11:00:00.000',
+              '2026-03-11T12:00:00.000',
+            ),
+            'clienteId': null,
+            'invitadoNombre': '  ',
+          },
         ],
       });
     });

@@ -9,7 +9,8 @@ import 'package:agenda_check/datos/tablas.dart';
 // no existe, la duración es fin - inicio).
 Future<int> insertarCitaDirecta(
   BaseDeDatos bd, {
-  required int clienteId,
+  int? clienteId,
+  String? invitadoNombre,
   required int servicioId,
   required DateTime inicio,
   required DateTime fin,
@@ -20,7 +21,8 @@ Future<int> insertarCitaDirecta(
       .into(bd.citas)
       .insert(
         CitasCompanion.insert(
-          clienteId: clienteId,
+          clienteId: Value(clienteId),
+          invitadoNombre: Value(invitadoNombre),
           inicio: inicio,
           fin: fin,
           estado: estado,

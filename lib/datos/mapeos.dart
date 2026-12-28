@@ -99,7 +99,8 @@ Promocion promocionDeJson(Map<String, dynamic> j) => Promocion(
 
 Cita citaDeJson(Map<String, dynamic> j) => Cita(
   id: _entero(j['id']),
-  clienteId: _entero(j['cliente_id']),
+  clienteId: _enteroONulo(j['cliente_id']),
+  invitadoNombre: j['invitado_nombre'] as String?,
   inicio: instanteDeJson(j['inicio']),
   fin: instanteDeJson(j['fin']),
   estado: EstadoCita.values.byName(j['estado'] as String),
@@ -116,7 +117,9 @@ CitaDetalle citaDetalleDeJson(Map<String, dynamic> j) {
   ]..sort((a, b) => _entero(a['orden']).compareTo(_entero(b['orden'])));
   return CitaDetalle(
     cita: citaDeJson(j),
-    cliente: clienteDeJson(j['clientes'] as Map<String, dynamic>),
+    cliente: j['clientes'] == null
+        ? null
+        : clienteDeJson(j['clientes'] as Map<String, dynamic>),
     servicios: [
       for (final s in filas)
         ServicioDeCita(

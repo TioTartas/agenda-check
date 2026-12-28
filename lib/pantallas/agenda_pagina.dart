@@ -8,6 +8,7 @@ import '../datos/tablas.dart';
 import '../logica/formato.dart';
 import '../widgets/texto_servicios.dart';
 import '../widgets/avatar_iniciales.dart';
+import '../widgets/invitado.dart';
 import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
 import '../widgets/estado_vacio.dart';
@@ -197,9 +198,12 @@ class _AgendaPaginaState extends State<AgendaPagina> {
               key: ValueKey(d.cita.id),
               animarEntrada: _animar.contains(d.cita.id),
               child: FilaTarjeta(
-                inicio: AvatarIniciales(nombre: d.cliente.nombre, tamano: 40),
+                inicio: d.esInvitado
+                    ? const AvatarInvitado(tamano: 40)
+                    : AvatarIniciales(nombre: d.nombre, tamano: 40),
                 titulo:
-                    '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.cliente.nombre}',
+                    '${hora(d.cita.inicio)} – ${hora(d.cita.fin)}  ·  ${d.nombre}',
+                etiqueta: d.esInvitado ? const EtiquetaInvitado() : null,
                 subtituloWidget: TextoServicios(
                   d.nombresServicios,
                   maxLines: 2,

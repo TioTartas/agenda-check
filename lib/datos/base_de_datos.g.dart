@@ -1376,9 +1376,9 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
   late final GeneratedColumn<int> clienteId = GeneratedColumn<int>(
     'cliente_id',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES clientes (id)',
     ),
@@ -1421,6 +1421,17 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _invitadoNombreMeta = const VerificationMeta(
+    'invitadoNombre',
+  );
+  @override
+  late final GeneratedColumn<String> invitadoNombre = GeneratedColumn<String>(
+    'invitado_nombre',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1429,6 +1440,7 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
     fin,
     estado,
     notas,
+    invitadoNombre,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1450,8 +1462,6 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
         _clienteIdMeta,
         clienteId.isAcceptableOrUnknown(data['cliente_id']!, _clienteIdMeta),
       );
-    } else if (isInserting) {
-      context.missing(_clienteIdMeta);
     }
     if (data.containsKey('inicio')) {
       context.handle(
@@ -1475,6 +1485,15 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
         notas.isAcceptableOrUnknown(data['notas']!, _notasMeta),
       );
     }
+    if (data.containsKey('invitado_nombre')) {
+      context.handle(
+        _invitadoNombreMeta,
+        invitadoNombre.isAcceptableOrUnknown(
+          data['invitado_nombre']!,
+          _invitadoNombreMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1491,7 +1510,7 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
       clienteId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}cliente_id'],
-      )!,
+      ),
       inicio: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}inicio'],
@@ -1510,6 +1529,10 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
         DriftSqlType.string,
         data['${effectivePrefix}notas'],
       ),
+      invitadoNombre: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}invitado_nombre'],
+      ),
     );
   }
 
@@ -1524,24 +1547,28 @@ class $CitasTable extends Citas with TableInfo<$CitasTable, Cita> {
 
 class Cita extends DataClass implements Insertable<Cita> {
   final int id;
-  final int clienteId;
+  final int? clienteId;
   final DateTime inicio;
   final DateTime fin;
   final EstadoCita estado;
   final String? notas;
+  final String? invitadoNombre;
   const Cita({
     required this.id,
-    required this.clienteId,
+    this.clienteId,
     required this.inicio,
     required this.fin,
     required this.estado,
     this.notas,
+    this.invitadoNombre,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['cliente_id'] = Variable<int>(clienteId);
+    if (!nullToAbsent || clienteId != null) {
+      map['cliente_id'] = Variable<int>(clienteId);
+    }
     map['inicio'] = Variable<DateTime>(inicio);
     map['fin'] = Variable<DateTime>(fin);
     {
@@ -1552,19 +1579,27 @@ class Cita extends DataClass implements Insertable<Cita> {
     if (!nullToAbsent || notas != null) {
       map['notas'] = Variable<String>(notas);
     }
+    if (!nullToAbsent || invitadoNombre != null) {
+      map['invitado_nombre'] = Variable<String>(invitadoNombre);
+    }
     return map;
   }
 
   CitasCompanion toCompanion(bool nullToAbsent) {
     return CitasCompanion(
       id: Value(id),
-      clienteId: Value(clienteId),
+      clienteId: clienteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clienteId),
       inicio: Value(inicio),
       fin: Value(fin),
       estado: Value(estado),
       notas: notas == null && nullToAbsent
           ? const Value.absent()
           : Value(notas),
+      invitadoNombre: invitadoNombre == null && nullToAbsent
+          ? const Value.absent()
+          : Value(invitadoNombre),
     );
   }
 
@@ -1575,13 +1610,14 @@ class Cita extends DataClass implements Insertable<Cita> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Cita(
       id: serializer.fromJson<int>(json['id']),
-      clienteId: serializer.fromJson<int>(json['clienteId']),
+      clienteId: serializer.fromJson<int?>(json['clienteId']),
       inicio: serializer.fromJson<DateTime>(json['inicio']),
       fin: serializer.fromJson<DateTime>(json['fin']),
       estado: $CitasTable.$converterestado.fromJson(
         serializer.fromJson<String>(json['estado']),
       ),
       notas: serializer.fromJson<String?>(json['notas']),
+      invitadoNombre: serializer.fromJson<String?>(json['invitadoNombre']),
     );
   }
   @override
@@ -1589,30 +1625,35 @@ class Cita extends DataClass implements Insertable<Cita> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'clienteId': serializer.toJson<int>(clienteId),
+      'clienteId': serializer.toJson<int?>(clienteId),
       'inicio': serializer.toJson<DateTime>(inicio),
       'fin': serializer.toJson<DateTime>(fin),
       'estado': serializer.toJson<String>(
         $CitasTable.$converterestado.toJson(estado),
       ),
       'notas': serializer.toJson<String?>(notas),
+      'invitadoNombre': serializer.toJson<String?>(invitadoNombre),
     };
   }
 
   Cita copyWith({
     int? id,
-    int? clienteId,
+    Value<int?> clienteId = const Value.absent(),
     DateTime? inicio,
     DateTime? fin,
     EstadoCita? estado,
     Value<String?> notas = const Value.absent(),
+    Value<String?> invitadoNombre = const Value.absent(),
   }) => Cita(
     id: id ?? this.id,
-    clienteId: clienteId ?? this.clienteId,
+    clienteId: clienteId.present ? clienteId.value : this.clienteId,
     inicio: inicio ?? this.inicio,
     fin: fin ?? this.fin,
     estado: estado ?? this.estado,
     notas: notas.present ? notas.value : this.notas,
+    invitadoNombre: invitadoNombre.present
+        ? invitadoNombre.value
+        : this.invitadoNombre,
   );
   Cita copyWithCompanion(CitasCompanion data) {
     return Cita(
@@ -1622,6 +1663,9 @@ class Cita extends DataClass implements Insertable<Cita> {
       fin: data.fin.present ? data.fin.value : this.fin,
       estado: data.estado.present ? data.estado.value : this.estado,
       notas: data.notas.present ? data.notas.value : this.notas,
+      invitadoNombre: data.invitadoNombre.present
+          ? data.invitadoNombre.value
+          : this.invitadoNombre,
     );
   }
 
@@ -1633,13 +1677,15 @@ class Cita extends DataClass implements Insertable<Cita> {
           ..write('inicio: $inicio, ')
           ..write('fin: $fin, ')
           ..write('estado: $estado, ')
-          ..write('notas: $notas')
+          ..write('notas: $notas, ')
+          ..write('invitadoNombre: $invitadoNombre')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, clienteId, inicio, fin, estado, notas);
+  int get hashCode =>
+      Object.hash(id, clienteId, inicio, fin, estado, notas, invitadoNombre);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1649,16 +1695,18 @@ class Cita extends DataClass implements Insertable<Cita> {
           other.inicio == this.inicio &&
           other.fin == this.fin &&
           other.estado == this.estado &&
-          other.notas == this.notas);
+          other.notas == this.notas &&
+          other.invitadoNombre == this.invitadoNombre);
 }
 
 class CitasCompanion extends UpdateCompanion<Cita> {
   final Value<int> id;
-  final Value<int> clienteId;
+  final Value<int?> clienteId;
   final Value<DateTime> inicio;
   final Value<DateTime> fin;
   final Value<EstadoCita> estado;
   final Value<String?> notas;
+  final Value<String?> invitadoNombre;
   const CitasCompanion({
     this.id = const Value.absent(),
     this.clienteId = const Value.absent(),
@@ -1666,16 +1714,17 @@ class CitasCompanion extends UpdateCompanion<Cita> {
     this.fin = const Value.absent(),
     this.estado = const Value.absent(),
     this.notas = const Value.absent(),
+    this.invitadoNombre = const Value.absent(),
   });
   CitasCompanion.insert({
     this.id = const Value.absent(),
-    required int clienteId,
+    this.clienteId = const Value.absent(),
     required DateTime inicio,
     required DateTime fin,
     this.estado = const Value.absent(),
     this.notas = const Value.absent(),
-  }) : clienteId = Value(clienteId),
-       inicio = Value(inicio),
+    this.invitadoNombre = const Value.absent(),
+  }) : inicio = Value(inicio),
        fin = Value(fin);
   static Insertable<Cita> custom({
     Expression<int>? id,
@@ -1684,6 +1733,7 @@ class CitasCompanion extends UpdateCompanion<Cita> {
     Expression<DateTime>? fin,
     Expression<String>? estado,
     Expression<String>? notas,
+    Expression<String>? invitadoNombre,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1692,16 +1742,18 @@ class CitasCompanion extends UpdateCompanion<Cita> {
       if (fin != null) 'fin': fin,
       if (estado != null) 'estado': estado,
       if (notas != null) 'notas': notas,
+      if (invitadoNombre != null) 'invitado_nombre': invitadoNombre,
     });
   }
 
   CitasCompanion copyWith({
     Value<int>? id,
-    Value<int>? clienteId,
+    Value<int?>? clienteId,
     Value<DateTime>? inicio,
     Value<DateTime>? fin,
     Value<EstadoCita>? estado,
     Value<String?>? notas,
+    Value<String?>? invitadoNombre,
   }) {
     return CitasCompanion(
       id: id ?? this.id,
@@ -1710,6 +1762,7 @@ class CitasCompanion extends UpdateCompanion<Cita> {
       fin: fin ?? this.fin,
       estado: estado ?? this.estado,
       notas: notas ?? this.notas,
+      invitadoNombre: invitadoNombre ?? this.invitadoNombre,
     );
   }
 
@@ -1736,6 +1789,9 @@ class CitasCompanion extends UpdateCompanion<Cita> {
     if (notas.present) {
       map['notas'] = Variable<String>(notas.value);
     }
+    if (invitadoNombre.present) {
+      map['invitado_nombre'] = Variable<String>(invitadoNombre.value);
+    }
     return map;
   }
 
@@ -1747,7 +1803,8 @@ class CitasCompanion extends UpdateCompanion<Cita> {
           ..write('inicio: $inicio, ')
           ..write('fin: $fin, ')
           ..write('estado: $estado, ')
-          ..write('notas: $notas')
+          ..write('notas: $notas, ')
+          ..write('invitadoNombre: $invitadoNombre')
           ..write(')'))
         .toString();
   }
@@ -5321,19 +5378,21 @@ typedef $$ServiciosTableProcessedTableManager =
     >;
 typedef $$CitasTableCreateCompanionBuilder = CitasCompanion Function({
   Value<int> id,
-  required int clienteId,
+  Value<int?> clienteId,
   required DateTime inicio,
   required DateTime fin,
   Value<EstadoCita> estado,
   Value<String?> notas,
+  Value<String?> invitadoNombre,
 });
 typedef $$CitasTableUpdateCompanionBuilder = CitasCompanion Function({
   Value<int> id,
-  Value<int> clienteId,
+  Value<int?> clienteId,
   Value<DateTime> inicio,
   Value<DateTime> fin,
   Value<EstadoCita> estado,
   Value<String?> notas,
+  Value<String?> invitadoNombre,
 });
 
 final class $$CitasTableReferences
@@ -5343,9 +5402,9 @@ final class $$CitasTableReferences
   static $ClientesTable _clienteIdTable(_$BaseDeDatos db) =>
       db.clientes.createAlias('citas__cliente_id__clientes__id');
 
-  $$ClientesTableProcessedTableManager get clienteId {
-    final $_column = $_itemColumn<int>('cliente_id')!;
-
+  $$ClientesTableProcessedTableManager? get clienteId {
+    final $_column = $_itemColumn<int>('cliente_id');
+    if ($_column == null) return null;
     final manager = $$ClientesTableTableManager(
       $_db,
       $_db.clientes,
@@ -5462,6 +5521,11 @@ class $$CitasTableFilterComposer extends Composer<_$BaseDeDatos, $CitasTable> {
 
   ColumnFilters<String> get notas => $composableBuilder(
     column: $table.notas,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get invitadoNombre => $composableBuilder(
+    column: $table.invitadoNombre,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5623,6 +5687,11 @@ class $$CitasTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get invitadoNombre => $composableBuilder(
+    column: $table.invitadoNombre,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ClientesTableOrderingComposer get clienteId {
     final $$ClientesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5670,6 +5739,11 @@ class $$CitasTableAnnotationComposer
 
   GeneratedColumn<String> get notas =>
       $composableBuilder(column: $table.notas, builder: (column) => column);
+
+  GeneratedColumn<String> get invitadoNombre => $composableBuilder(
+    column: $table.invitadoNombre,
+    builder: (column) => column,
+  );
 
   $$ClientesTableAnnotationComposer get clienteId {
     final $$ClientesTableAnnotationComposer composer = $composerBuilder(
@@ -5830,11 +5904,12 @@ class $$CitasTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                Value<int> clienteId = const Value.absent(),
+                Value<int?> clienteId = const Value.absent(),
                 Value<DateTime> inicio = const Value.absent(),
                 Value<DateTime> fin = const Value.absent(),
                 Value<EstadoCita> estado = const Value.absent(),
                 Value<String?> notas = const Value.absent(),
+                Value<String?> invitadoNombre = const Value.absent(),
               }) => CitasCompanion(
                 id: id,
                 clienteId: clienteId,
@@ -5842,15 +5917,17 @@ class $$CitasTableTableManager
                 fin: fin,
                 estado: estado,
                 notas: notas,
+                invitadoNombre: invitadoNombre,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                required int clienteId,
+                Value<int?> clienteId = const Value.absent(),
                 required DateTime inicio,
                 required DateTime fin,
                 Value<EstadoCita> estado = const Value.absent(),
                 Value<String?> notas = const Value.absent(),
+                Value<String?> invitadoNombre = const Value.absent(),
               }) => CitasCompanion.insert(
                 id: id,
                 clienteId: clienteId,
@@ -5858,6 +5935,7 @@ class $$CitasTableTableManager
                 fin: fin,
                 estado: estado,
                 notas: notas,
+                invitadoNombre: invitadoNombre,
               ),
           withReferenceMapper: (p0) => p0
               .map(
