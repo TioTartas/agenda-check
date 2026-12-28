@@ -150,7 +150,7 @@ void main() {
     expect(fa['citas']!.length, 5);
     expect(fa['premios']!.length, 2);
     expect(fb, fa);
-    final res = leerResumen(texto, versionBaseDeDatosActual: 9);
+    final res = leerResumen(texto, versionBaseDeDatosActual: 10);
     expect(res.clientes, 2);
     expect(res.citas, 5);
     expect(res.servicios, 2);
@@ -198,7 +198,7 @@ void main() {
         .into(a.citas)
         .insert(
           CitasCompanion.insert(
-            clienteId: (await a.select(a.clientes).get()).first.id,
+            clienteId: Value((await a.select(a.clientes).get()).first.id),
             inicio: inicio,
             fin: inicio.add(const Duration(minutes: 150)),
           ),
@@ -236,6 +236,116 @@ void main() {
     expect(fb['citaServicios']!.every((f) => f['orden'] == 0), isTrue);
     expect(fb['citas']!.every((f) => !f.containsKey('servicioId')), isTrue);
     expect(fb, await _foto(a));
+  });
+
+  group('citas de invitado', () {
+    Future<void> llenarConInvitados(BaseDeDatos bd) async {
+      await _llenar(bd);
+      final servicios = await bd.select(bd.servicios).get();
+      final cliente = (await bd.select(bd.clientes).get()).first;
+      await insertarCitaDirecta(
+        bd,
+        invitadoNombre: 'Luz',
+        servicioId: servicios.first.id,
+        inicio: DateTime(2026, 12, 1, 10),
+        fin: DateTime(2026, 12, 1, 11),
+      );
+      await insertarCitaDirecta(
+        bd,
+        invitadoNombre: 'Mía',
+        servicioId: servicios.last.id,
+        inicio: DateTime(2026, 12, 2, 10),
+        fin: DateTime(2026, 12, 2, 11, 30),
+        estado: const Value(EstadoCita.completada),
+      );
+      await insertarCitaDirecta(
+        bd,
+        clienteId: cliente.id,
+        servicioId: servicios.first.id,
+        inicio: DateTime(2026, 12, 3, 10),
+        fin: DateTime(2026, 12, 3, 11),
+      );
+    }
+
+    test('se exportan sin cliente y se restauran iguales', () async {
+      await llenarConInvitados(a);
+      final r = await exportarRespaldo(a, versionApp: '1');
+      final citas = [
+        for (final f in (r['tablas'] as Map)['citas'] as List)
+          f as Map<String, dynamic>,
+      ];
+      final invitadas = citas.where((f) => f['invitadoNombre'] != null);
+      expect(invitadas.length, 2);
+      expect(invitadas.every((f) => f['clienteId'] == null), isTrue);
+      expect(
+        citas.where(
+          (f) => f['invitadoNombre'] == null && f['clienteId'] != null,
+        ),
+        hasLength(6),
+      );
+
+      await importarRespaldo(b, respaldoATexto(r));
+      expect(await _foto(b), await _foto(a));
+      final lista = await b.select(b.citas).get();
+      final luz = lista.singleWhere((c) => c.invitadoNombre == 'Luz');
+      final mia = lista.singleWhere((c) => c.invitadoNombre == 'Mía');
+      expect(luz.clienteId, equals(null));
+      expect(luz.estado, EstadoCita.programada);
+      expect(mia.clienteId, equals(null));
+      expect(mia.estado, EstadoCita.completada);
+      expect((await leerCita(b, luz.id))!.nombresServicios, ['Manicure']);
+      expect((await leerCita(b, mia.id))!.nombresServicios, ['Gel']);
+      final normal = lista.singleWhere(
+        (c) => c.inicio == DateTime(2026, 12, 3, 10),
+      );
+      expect(normal.clienteId != null, isTrue);
+      expect(normal.invitadoNombre, equals(null));
+    });
+
+    test('un respaldo v9 sin invitadoNombre se sigue importando', () async {
+      await _llenar(a);
+      final r = await exportarRespaldo(a, versionApp: '1');
+      final tablas = Map<String, dynamic>.of(
+        r['tablas'] as Map<String, dynamic>,
+      );
+      tablas['citas'] = [
+        for (final f in tablas['citas'] as List)
+          {
+            for (final e in (f as Map<String, dynamic>).entries)
+              if (e.key != 'invitadoNombre') e.key: e.value,
+          },
+      ];
+      final viejo = jsonEncode({
+        ...r,
+        'versionBaseDeDatos': 9,
+        'tablas': tablas,
+      });
+      expect(viejo, isNot(contains('invitadoNombre')));
+      await importarRespaldo(b, viejo);
+      expect(await _foto(b), await _foto(a));
+    });
+
+    test('una cita sin cliente ni nombre revierte todo', () async {
+      await llenarConInvitados(b);
+      final antes = await _foto(b);
+      await llenarConInvitados(a);
+      final r = await exportarRespaldo(a, versionApp: '1');
+      final cita = ((r['tablas'] as Map)['citas'] as List).firstWhere(
+        (f) => f['invitadoNombre'] == 'Luz',
+      );
+      cita['invitadoNombre'] = null;
+      await expectLater(
+        importarRespaldo(b, respaldoATexto(r)),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('Tus datos actuales no se modificaron'),
+          ),
+        ),
+      );
+      expect(await _foto(b), antes);
+    });
   });
 
   test('importar reemplaza los datos existentes', () async {

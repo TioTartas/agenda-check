@@ -17,6 +17,16 @@ const textoCitasEncimadasSubida =
 // cuenta aparte).
 const maximoParesEncimados = 200;
 
+// Una cita lleva un cliente o, si es de invitado, un nombre no vacío; si no
+// trae ninguno de los dos, el respaldo está dañado.
+String? _nombreInvitado(Map<String, dynamic> cita) {
+  final nombre = cita['invitadoNombre'] as String?;
+  if (cita['clienteId'] == null && (nombre == null || nombre.trim().isEmpty)) {
+    throw _danado();
+  }
+  return nombre;
+}
+
 ArgumentError _danado() => ArgumentError(textoRespaldoDanadoSubida);
 
 // Una cita de un par encimado: hora local y nombre del cliente.
@@ -180,7 +190,8 @@ SubidaPreparada _convertir(
     for (final f in filasCitas)
       {
         'id': f['id'] as int,
-        'cliente_id': f['clienteId'] as int,
+        'cliente_id': f['clienteId'] as int?,
+        'invitado_nombre': _nombreInvitado(f),
         'inicio': _instante(f['inicio']),
         'fin': _instante(f['fin']),
         'estado': f['estado'] as String,
@@ -296,7 +307,9 @@ SubidaPreparada _convertir(
         CitaEncimada(
           inicio: inicio.toLocal(),
           fin: fin.toLocal(),
-          cliente: nombres[f['clienteId'] as int] ?? '',
+          cliente:
+              nombres[f['clienteId'] as int?] ??
+              ((f['invitadoNombre'] as String?) ?? ''),
         ),
       ),
     );

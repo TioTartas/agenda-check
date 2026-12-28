@@ -121,7 +121,7 @@ void main() {
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
-            clienteId: ana,
+            clienteId: Value(ana),
             inicio: inicio,
             fin: inicio.add(const Duration(hours: 2)),
             estado: const Value(EstadoCita.completada),

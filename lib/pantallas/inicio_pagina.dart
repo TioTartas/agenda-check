@@ -586,7 +586,9 @@ class _Encabezado extends StatelessWidget {
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    'Siguiente: ${siguiente.cliente.nombre}',
+                    siguiente.esInvitado
+                        ? 'Siguiente: ${siguiente.nombre} · Invitado'
+                        : 'Siguiente: ${siguiente.nombre}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: tema.textTheme.bodyMedium?.copyWith(

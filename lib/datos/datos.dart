@@ -185,12 +185,14 @@ abstract class DatosCitas {
   // [imagenes] son los bytes de cada foto. Si la cita se guarda pero no
   // todas sus imágenes, lanza [ErrorImagenesCita].
   Future<int> crearCita({
-    required int clienteId,
+    int? clienteId,
+    String? invitadoNombre,
     required List<int> servicioIds,
     required DateTime inicio,
     String? notas,
     List<Uint8List> imagenes = const [],
   });
+  // Cita de invitado: sin [clienteId] y con [invitadoNombre] (uno de los dos).
   Future<void> reprogramarCita(int citaId, DateTime nuevoInicio);
   Future<void> cancelarCita(int citaId);
   Future<Premio?> marcarEstado(
@@ -198,6 +200,8 @@ abstract class DatosCitas {
     EstadoCita estado, {
     bool usarPremio = false,
   });
+  // Liga una cita de invitado completada a un cliente (solo esa cita).
+  Future<Premio?> ligarCitaInvitado(int citaId, int clienteId);
   Stream<List<CitaDetalle>> verCitasEntre(DateTime desde, DateTime hasta);
   Stream<List<CitaDetalle>> verCitasDeCliente(int clienteId);
   Stream<CitaDetalle?> verCita(int citaId);

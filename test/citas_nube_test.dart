@@ -185,7 +185,7 @@ void main() {
       expect(d.cita.inicio.isUtc, isFalse);
       expect(d.cita.inicio.toUtc(), DateTime.utc(2030, 12, 23, 16));
       expect(d.cita.fin.toUtc(), DateTime.utc(2030, 12, 23, 17, 30));
-      expect(d.cliente.nombre, 'Ana');
+      expect(d.nombre, 'Ana');
       expect(d.nombresServicios, ['Corte', 'Barba']);
       expect([for (final s in d.servicios) s.servicioId], [11, 12]);
       expect(d.servicios.first.duracionMinutos, 60);
@@ -254,10 +254,76 @@ void main() {
       expect(servidor.cuerpoUltima, {
         'p_negocio_id': 5,
         'p_cliente_id': 3,
+        'p_invitado_nombre': null,
         'p_servicio_ids': [12, 11],
         'p_inicio': inicio.toUtc().toIso8601String(),
         'p_notas': 'Hola',
       });
+    });
+
+    test('crearCita de invitado: manda el nombre y no el cliente', () async {
+      servidor.responder = (_) => _Servidor.json(43);
+      final inicio = DateTime(2030, 12, 23, 10);
+      final id = await datos.citas.crearCita(
+        invitadoNombre: 'Maria Perez',
+        servicioIds: [11],
+        inicio: inicio,
+      );
+      expect(id, 43);
+      expect(servidor.ultima.url.path, '/rest/v1/rpc/crear_cita');
+      expect(servidor.cuerpoUltima, {
+        'p_negocio_id': 5,
+        'p_cliente_id': null,
+        'p_invitado_nombre': 'Maria Perez',
+        'p_servicio_ids': [11],
+        'p_inicio': inicio.toUtc().toIso8601String(),
+        'p_notas': null,
+      });
+    });
+
+    test('ligarCitaInvitado: llama la función y devuelve el premio', () async {
+      servidor.responder = (_) => _Servidor.json(_premioJson());
+      final premio = await datos.citas.ligarCitaInvitado(7, 3);
+      expect(servidor.ultima.url.path, '/rest/v1/rpc/ligar_cita_invitado');
+      expect(servidor.cuerpoUltima, {
+        'p_negocio_id': 5,
+        'p_cita_id': 7,
+        'p_cliente_id': 3,
+      });
+      expect(premio!.id, 4);
+      expect(premio.citaGanadaId, 7);
+
+      servidor.responder = (_) => _Servidor.json(null);
+      expect(await datos.citas.ligarCitaInvitado(8, 3), isNull);
+    });
+
+    test('ligarCitaInvitado: el error del servidor llega en español', () async {
+      servidor.responder = (_) =>
+          _Servidor.error('P0001', details: 'La cita ya tiene cliente.');
+      await expectLater(
+        datos.citas.ligarCitaInvitado(7, 3),
+        throwsA(
+          isA<ErrorDatos>().having(
+            (e) => e.message,
+            'message',
+            'La cita ya tiene cliente.',
+          ),
+        ),
+      );
+    });
+
+    test('verCita: una cita de invitado llega sin cliente', () async {
+      servidor.responder = (_) => _Servidor.json({
+        ..._citaJson(),
+        'cliente_id': null,
+        'invitado_nombre': 'Maria Perez',
+        'clientes': null,
+      });
+      final d = await datos.citas.verCita(7).first;
+      expect(d!.esInvitado, isTrue);
+      expect(d.cita.clienteId, isNull);
+      expect(d.cliente, isNull);
+      expect(d.nombre, 'Maria Perez');
     });
 
     test('reprogramar y cancelar', () async {

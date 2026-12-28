@@ -34,6 +34,26 @@ void main() {
   });
 
   group('filas', () {
+    test('cita de invitado: sin cliente y con nombre', () {
+      final d = citaDetalleDeJson({
+        'id': 9,
+        'negocio_id': 1,
+        'cliente_id': null,
+        'invitado_nombre': 'Maria Perez',
+        'inicio': '2030-12-23T16:00:00+00:00',
+        'fin': '2030-12-23T17:00:00+00:00',
+        'estado': 'completada',
+        'notas': null,
+        'clientes': null,
+        'cita_servicios': <Object?>[],
+      });
+      expect(d.cita.clienteId, isNull);
+      expect(d.cita.invitadoNombre, 'Maria Perez');
+      expect(d.cliente, isNull);
+      expect(d.esInvitado, isTrue);
+      expect(d.nombre, 'Maria Perez');
+    });
+
     test('cliente con todo y con nulos', () {
       final c = clienteDeJson({
         'id': 7,

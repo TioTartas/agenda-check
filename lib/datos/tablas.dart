@@ -92,7 +92,8 @@ extension EstadoCitaEtiqueta on EstadoCita {
 @DataClassName('Cita')
 class Citas extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get clienteId => integer().references(Clientes, #id)();
+  // Nulo en las citas de invitado (sin cliente registrado).
+  IntColumn get clienteId => integer().nullable().references(Clientes, #id)();
   DateTimeColumn get inicio => dateTime()();
   DateTimeColumn get fin => dateTime()();
   // CHECK en SQL: la base rechaza cualquier texto que no sea un EstadoCita.
@@ -100,6 +101,14 @@ class Citas extends Table {
       .withDefault(Constant(EstadoCita.programada.name))
       .check(estado.isIn(EstadoCita.values.map((e) => e.name)))();
   TextColumn get notas => text().nullable()();
+  // Nombre temporal de la persona cuando la cita es de invitado (sin cliente).
+  TextColumn get invitadoNombre => text().nullable()();
+
+  // Toda cita tiene un cliente o, si es de invitado, un nombre temporal.
+  @override
+  List<String> get customConstraints => [
+    'CHECK (cliente_id IS NOT NULL OR invitado_nombre IS NOT NULL)',
+  ];
 }
 
 // Servicios de cada cita, en el orden en que se marcaron. Guarda la duración y

@@ -357,7 +357,8 @@ class _CitasLocales implements DatosCitas {
 
   @override
   Future<int> crearCita({
-    required int clienteId,
+    int? clienteId,
+    String? invitadoNombre,
     required List<int> servicioIds,
     required DateTime inicio,
     String? notas,
@@ -373,6 +374,7 @@ class _CitasLocales implements DatosCitas {
       return await citas_repo.crearCita(
         _bd,
         clienteId: clienteId,
+        invitadoNombre: invitadoNombre,
         servicioIds: servicioIds,
         inicio: inicio,
         notas: notas,
@@ -387,6 +389,10 @@ class _CitasLocales implements DatosCitas {
   @override
   Future<void> reprogramarCita(int citaId, DateTime nuevoInicio) =>
       citas_repo.reprogramarCita(_bd, citaId, nuevoInicio);
+
+  @override
+  Future<Premio?> ligarCitaInvitado(int citaId, int clienteId) =>
+      citas_repo.ligarCitaInvitado(_bd, citaId, clienteId);
 
   @override
   Future<void> cancelarCita(int citaId) => citas_repo.cancelarCita(_bd, citaId);

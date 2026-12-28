@@ -33,6 +33,7 @@ class FilaTarjeta extends StatelessWidget {
     this.subtitulo,
     this.subtituloWidget,
     this.fin,
+    this.etiqueta,
     this.onTap,
     this.tachado = false,
     this.atenuado = false,
@@ -40,6 +41,8 @@ class FilaTarjeta extends StatelessWidget {
 
   final Widget? inicio;
   final String titulo;
+  // Píldora que va pegada al final del título (p. ej. EtiquetaInvitado).
+  final Widget? etiqueta;
   final String? subtitulo;
   // Reemplaza al subtítulo de texto (para contenido que se adapta al ancho).
   final Widget? subtituloWidget;
@@ -57,6 +60,10 @@ class FilaTarjeta extends StatelessWidget {
         (onTap != null
             ? Icon(Icons.chevron_right, color: e.onSurfaceVariant)
             : null);
+    final estiloTitulo = tema.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      decoration: tachado ? TextDecoration.lineThrough : null,
+    );
     Widget tarjeta = Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -73,15 +80,32 @@ class FilaTarjeta extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      titulo,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: tema.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        decoration: tachado ? TextDecoration.lineThrough : null,
+                    if (etiqueta == null)
+                      Text(
+                        titulo,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: estiloTitulo,
+                      )
+                    else
+                      // La etiqueta fluye con el texto: si no cabe, baja de renglón.
+                      Text.rich(
+                        TextSpan(
+                          text: titulo,
+                          children: [
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: etiqueta,
+                              ),
+                            ),
+                          ],
+                        ),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: estiloTitulo,
                       ),
-                    ),
                     if (subtituloWidget != null)
                       DefaultTextStyle(
                         style: (tema.textTheme.bodyMedium ?? const TextStyle())

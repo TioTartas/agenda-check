@@ -26,7 +26,8 @@ class ServicioDeCita {
 // marcaron; siempre hay al menos uno).
 class CitaDetalle {
   final Cita cita;
-  final Cliente cliente;
+  // Nulo en las citas de invitado.
+  final Cliente? cliente;
   final List<ServicioDeCita> servicios;
 
   const CitaDetalle({
@@ -36,6 +37,11 @@ class CitaDetalle {
   });
 
   List<String> get nombresServicios => [for (final s in servicios) s.nombre];
+
+  bool get esInvitado => cita.clienteId == null;
+
+  // Nombre del cliente o, en una cita de invitado, su nombre temporal.
+  String get nombre => cliente?.nombre ?? cita.invitadoNombre ?? '';
 }
 
 // Crea una cita con uno o más servicios (en el orden dado, sin repetidos). El
@@ -45,13 +51,23 @@ class CitaDetalle {
 // creación falla, quien llama debe borrarlos (ver borrarArchivos).
 Future<int> crearCita(
   BaseDeDatos bd, {
-  required int clienteId,
+  int? clienteId,
+  String? invitadoNombre,
   required List<int> servicioIds,
   required DateTime inicio,
   String? notas,
   DateTime? ahora,
   List<String> adjuntos = const [],
 }) async {
+  if ((clienteId == null) == (invitadoNombre == null)) {
+    throw ArgumentError(
+      'La cita lleva un cliente o un invitado, pero no ambos ni ninguno.',
+    );
+  }
+  final nombreInvitado = invitadoNombre?.trim();
+  if (nombreInvitado != null && nombreInvitado.isEmpty) {
+    throw ArgumentError('Escribe el nombre del invitado.');
+  }
   if (servicioIds.isEmpty) {
     throw ArgumentError('Elige al menos un servicio.');
   }
@@ -84,7 +100,8 @@ Future<int> crearCita(
         .into(bd.citas)
         .insert(
           CitasCompanion.insert(
-            clienteId: clienteId,
+            clienteId: Value(clienteId),
+            invitadoNombre: Value(nombreInvitado),
             inicio: inicio,
             fin: inicio.add(Duration(minutes: dur)),
             notas: Value(_limpiar(notas)),
@@ -179,6 +196,10 @@ Future<Premio?> marcarEstado(
   }
   return bd.transaction(() async {
     final cita = await _leerFila(bd, citaId);
+    final clienteId = cita.clienteId;
+    if (clienteId == null && usarPremio) {
+      throw ArgumentError('Las citas de invitado no tienen premios.');
+    }
     if (cita.estado == EstadoCita.cancelada) {
       throw ArgumentError('La cita está cancelada.');
     }
@@ -187,7 +208,9 @@ Future<Premio?> marcarEstado(
       throw ArgumentError('La cita todavía no empieza.');
     }
 
-    if (estado == EstadoCita.noAsistio &&
+    // Una cita de invitado nunca da ni reclama premios: no hay nada que deshacer.
+    if (clienteId != null &&
+        estado == EstadoCita.noAsistio &&
         cita.estado == EstadoCita.completada) {
       // Deshacer lo que esta cita provocó, antes de cambiarla.
       final ganado = await (bd.select(
@@ -229,7 +252,7 @@ Future<Premio?> marcarEstado(
         )..where((t) => t.id.equals(ganado.id))).go();
         await (bd.update(
           bd.clientes,
-        )..where((t) => t.id.equals(cita.clienteId))).write(
+        )..where((t) => t.id.equals(clienteId))).write(
           ClientesCompanion(fidelidadDesde: Value(ganado.cicloDesdeAnterior)),
         );
       }
@@ -241,8 +264,7 @@ Future<Premio?> marcarEstado(
           await (bd.select(bd.premios)
                 ..where(
                   (t) =>
-                      t.clienteId.equals(cita.clienteId) &
-                      t.reclamadoEl.isNull(),
+                      t.clienteId.equals(clienteId!) & t.reclamadoEl.isNull(),
                 )
                 ..orderBy([
                   (t) => OrderingTerm.asc(t.ganadoEl),
@@ -271,7 +293,35 @@ Future<Premio?> marcarEstado(
       );
       return null;
     }
-    final creados = await otorgarPremiosPendientes(bd, cita.clienteId);
+    if (clienteId == null) return null;
+    final creados = await otorgarPremiosPendientes(bd, clienteId);
+    return creados.isEmpty ? null : creados.last;
+  });
+}
+
+// Liga una cita de invitado YA completada a un cliente: solo cambia esa fila
+// (por id, nunca por nombre) y la cita pasa a contar como visita del cliente.
+// Devuelve el premio ganado por esta acción (o null), como [marcarEstado].
+Future<Premio?> ligarCitaInvitado(BaseDeDatos bd, int citaId, int clienteId) {
+  return bd.transaction(() async {
+    final cita = await _leerFila(bd, citaId);
+    if (cita.clienteId != null) {
+      throw ArgumentError('La cita ya tiene cliente.');
+    }
+    if (cita.estado != EstadoCita.completada) {
+      throw ArgumentError('Solo se pueden ligar citas completadas.');
+    }
+    final cliente = await (bd.select(
+      bd.clientes,
+    )..where((t) => t.id.equals(clienteId))).getSingleOrNull();
+    if (cliente == null) throw ArgumentError('El cliente no existe.');
+    await (bd.update(bd.citas)..where((t) => t.id.equals(citaId))).write(
+      CitasCompanion(
+        clienteId: Value(clienteId),
+        invitadoNombre: const Value(null),
+      ),
+    );
+    final creados = await otorgarPremiosPendientes(bd, clienteId);
     return creados.isEmpty ? null : creados.last;
   });
 }
@@ -334,7 +384,7 @@ Future<Cita> _leerFila(BaseDeDatos bd, int citaId) async {
 // [ordenServiciosDeCita] y convertir las filas con [agruparDetalles].
 JoinedSelectStatement<HasResultSet, dynamic> consultaDetalle(BaseDeDatos bd) {
   return bd.select(bd.citas).join([
-    innerJoin(bd.clientes, bd.clientes.id.equalsExp(bd.citas.clienteId)),
+    leftOuterJoin(bd.clientes, bd.clientes.id.equalsExp(bd.citas.clienteId)),
     leftOuterJoin(
       bd.citaServicios,
       bd.citaServicios.citaId.equalsExp(bd.citas.id),
@@ -356,12 +406,12 @@ List<OrderingTerm> ordenServiciosDeCita(BaseDeDatos bd) => [
 // Une las filas de [consultaDetalle] en un detalle por cita, conservando el
 // orden en que aparecen las citas.
 List<CitaDetalle> agruparDetalles(BaseDeDatos bd, List<TypedResult> filas) {
-  final citas = <int, (Cita, Cliente, List<ServicioDeCita>)>{};
+  final citas = <int, (Cita, Cliente?, List<ServicioDeCita>)>{};
   for (final f in filas) {
     final cita = f.readTable(bd.citas);
     final entrada = citas.putIfAbsent(
       cita.id,
-      () => (cita, f.readTable(bd.clientes), <ServicioDeCita>[]),
+      () => (cita, f.readTableOrNull(bd.clientes), <ServicioDeCita>[]),
     );
     final cs = f.readTableOrNull(bd.citaServicios);
     final s = f.readTableOrNull(bd.servicios);

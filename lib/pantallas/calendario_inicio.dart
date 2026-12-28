@@ -16,6 +16,7 @@ import '../logica/texto.dart';
 import '../widgets/texto_servicios.dart';
 import '../widgets/error_carga.dart';
 import '../widgets/esqueleto.dart';
+import '../widgets/invitado.dart';
 import '../widgets/mensajes.dart';
 import '../widgets/palomita_animada.dart';
 import '../widgets/presionable.dart';
@@ -980,11 +981,17 @@ class _BloqueCita extends StatefulWidget {
 
 class _BloqueCitaState extends State<_BloqueCita> {
   static const _altoFidelidad = 110.0;
+  // Ancho mínimo de la columna del nombre para añadir la etiqueta "Invitado".
+  static const _anchoParaEtiqueta = 170.0;
+  // En una sola línea también va el detalle (hora y servicio): pide más ancho.
+  static const _anchoEtiquetaCompacto = 280.0;
   Stream<ResumenFidelidad>? _fidelidad;
   int? _clienteFid;
 
   bool get _quiereFidelidad =>
-      widget.siguiente && widget.alto >= _altoFidelidad;
+      widget.siguiente &&
+      !widget.detalle.esInvitado &&
+      widget.alto >= _altoFidelidad;
 
   // Una sola suscripción, solo para la siguiente cita.
   void _preparar() {
@@ -993,7 +1000,7 @@ class _BloqueCitaState extends State<_BloqueCita> {
       _clienteFid = null;
       return;
     }
-    final id = widget.detalle.cliente.id;
+    final id = widget.detalle.cliente!.id;
     if (_fidelidad == null || _clienteFid != id) {
       _fidelidad = widget.datos.fidelidad.verFidelidad(id);
       _clienteFid = id;
@@ -1037,32 +1044,35 @@ class _BloqueCitaState extends State<_BloqueCita> {
 
     var tam = sig ? 40.0 : (compacto ? 32.0 : 36.0);
     if (tam > widget.alto - 8) tam = widget.alto - 8;
-    final circulo = tam >= 24
+    // El ícono del invitado se lee aun en un círculo chico; las iniciales no.
+    final circulo = tam >= (d.esInvitado ? 16 : 24)
         ? Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Hero(
               tag: 'cita-${d.cita.id}',
               child: Material(
                 type: MaterialType.transparency,
-                child: Container(
-                  width: tam,
-                  height: tam,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: neutra
-                        ? c.surfaceContainerHighest
-                        : c.surfaceContainerLow,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    iniciales(d.cliente.nombre),
-                    style: TextStyle(
-                      color: texto,
-                      fontSize: compacto ? 12 : 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
+                child: d.esInvitado
+                    ? AvatarInvitado(tamano: tam)
+                    : Container(
+                        width: tam,
+                        height: tam,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: neutra
+                              ? c.surfaceContainerHighest
+                              : c.surfaceContainerLow,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          iniciales(d.nombre),
+                          style: TextStyle(
+                            color: texto,
+                            fontSize: compacto ? 12 : 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
               ),
             ),
           )
@@ -1130,32 +1140,74 @@ class _BloqueCitaState extends State<_BloqueCita> {
 
     final Widget centro;
     if (compacto) {
-      centro = Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(text: d.cliente.nombre, style: estiloNombre),
-            TextSpan(text: ' · $detalle', style: estiloDetalle),
-          ],
+      // Una sola línea: la etiqueta va tras el nombre si el ancho sobra.
+      centro = LayoutBuilder(
+        builder: (context, caja) => Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: d.nombre, style: estiloNombre),
+              if (d.esInvitado && caja.maxWidth >= _anchoEtiquetaCompacto)
+                const WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: EtiquetaInvitado(),
+                  ),
+                ),
+              TextSpan(text: ' · $detalle', style: estiloDetalle),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
       );
     } else {
       centro = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            d.cliente.nombre,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: estiloNombre,
-          ),
+          if (d.esInvitado)
+            // La etiqueta solo si hay ancho de sobra; si no, queda el avatar.
+            LayoutBuilder(
+              builder: (context, caja) => Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      d.nombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: estiloNombre,
+                    ),
+                  ),
+                  if (caja.maxWidth >= _anchoParaEtiqueta) ...[
+                    const SizedBox(width: 8),
+                    const EtiquetaInvitado(),
+                  ],
+                ],
+              ),
+            )
+          else
+            Text(
+              d.nombre,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: estiloNombre,
+            ),
           TextoServicios(
             d.nombresServicios,
             prefijo: '${hora(d.cita.inicio)} – ${hora(d.cita.fin)} · ',
             style: estiloDetalle,
           ),
+          if (sig && d.esInvitado && widget.alto >= _altoFidelidad)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Primera visita · sin registrar',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: estiloDetalle,
+              ),
+            ),
           if (_fidelidad != null)
             StreamBuilder<ResumenFidelidad>(
               stream: _fidelidad,
@@ -1281,9 +1333,15 @@ class _VistaSemana extends StatelessWidget {
                       animar: animarCheck.contains(d.cita.id),
                     ),
                   ),
+                // Chip chico: solo el avatar, sin etiqueta.
+                if (d.esInvitado)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 3),
+                    child: AvatarInvitado(tamano: 14),
+                  ),
                 Expanded(
                   child: Text(
-                    '${hora(d.cita.inicio)} ${d.cliente.nombre}',
+                    '${hora(d.cita.inicio)} ${d.nombre}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -1597,12 +1655,36 @@ class _ListaSemanaState extends State<_ListaSemana> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        d.cliente.nombre,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: negrita?.copyWith(fontSize: 15),
-                      ),
+                      if (d.esInvitado)
+                        // La etiqueta solo si el ancho sobra (celular angosto,
+                        // o con "Siguiente" a la derecha): si no, el avatar.
+                        LayoutBuilder(
+                          builder: (context, caja) => Row(
+                            children: [
+                              const AvatarInvitado(tamano: 20),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  d.nombre,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: negrita?.copyWith(fontSize: 15),
+                                ),
+                              ),
+                              if (caja.maxWidth >= 200) ...[
+                                const SizedBox(width: 8),
+                                const EtiquetaInvitado(),
+                              ],
+                            ],
+                          ),
+                        )
+                      else
+                        Text(
+                          d.nombre,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: negrita?.copyWith(fontSize: 15),
+                        ),
                       TextoServicios(d.nombresServicios, style: chico),
                     ],
                   ),
